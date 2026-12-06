@@ -1,0 +1,9 @@
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+~$*
+
+# Claude Code local settings
+.claude/settings.local.json
