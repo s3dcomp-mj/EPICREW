@@ -1851,3 +1851,16 @@
 .rp-more:hover{color:var(--text);background:var(--panel-2);}
 .rp-right{align-items:center;}
 #pinfo input,#pinfo textarea{width:100%;min-width:0;box-sizing:border-box;}
+
+  /* AI 사용 비용 팝업 */
+  #aicost{position:fixed;right:calc(var(--aiw,0px) + 14px);bottom:16px;z-index:310;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;}
+  .aicost-pop{pointer-events:auto;cursor:pointer;min-width:190px;max-width:280px;background:#202020;border:1px solid #363636;border-radius:11px;padding:9px 12px;box-shadow:0 10px 28px rgba(0,0,0,.5);
+    font-size:11.5px;line-height:1.55;color:#cfcfcf;transition:opacity .35s,transform .35s;}
+  .aicost-pop.out{opacity:0;transform:translateY(8px);}
+  .aicost-pop .ac-t{font-weight:700;color:#f0f0f0;font-size:12px;margin-bottom:2px;}
+  .aicost-pop .ac-t span{font-weight:500;color:var(--muted);font-size:11px;}
+  .aicost-pop .ac-v{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .aicost-pop .ac-v b{color:#9fd7ad;font-size:12.5px;}
+  .aicost-pop .ac-s{color:var(--muted);font-size:10.5px;}
+  .aicost-pop .ac-spin{width:10px;height:10px;border:2px solid #555;border-top-color:#ddd;border-radius:50%;animation:acspin .8s linear infinite;}
+  @keyframes acspin{to{transform:rotate(360deg)}}
