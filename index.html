@@ -68,6 +68,25 @@
     </div>
   </div>
 
+  <div id="pinfo">
+    <div class="tt-panel">
+      <div class="tt-head">작품 정보</div>
+      <div class="tt-field"><label>작품 제목</label><input type="text" id="pi-title" placeholder="작품 제목" autocomplete="off"></div>
+      <div class="tt-field"><label>로그라인</label><textarea id="pi-logline" rows="3" placeholder="한 문장으로 된 작품 요약"></textarea></div>
+      <div class="pi-grid">
+        <div class="tt-field"><label>장르</label><input type="text" id="pi-genre" placeholder="예: 드라마 · 멜로" autocomplete="off"></div>
+        <div class="tt-field"><label>러닝타임</label><input type="text" id="pi-runtime" placeholder="예: 14분 30초" autocomplete="off"></div>
+        <div class="tt-field"><label>화면비</label><input type="text" id="pi-aspect" list="sf-aspect" placeholder="예: 2.39:1" autocomplete="off"></div>
+        <div class="tt-field"><label>해상도</label><input type="text" id="pi-res" list="sf-res" placeholder="예: 3840×2160" autocomplete="off"></div>
+      </div>
+      <div class="tt-foot">
+        <button class="tt-btn danger" id="pi-delete">작품 삭제</button>
+        <span class="grow"></span>
+        <button class="tt-btn" id="pi-cancel">취소</button>
+        <button class="tt-btn primary" id="pi-save">저장</button>
+      </div>
+    </div>
+  </div>
   <div id="ttedit">
     <div class="tt-panel">
       <div class="tt-head">썸네일 제목</div>
@@ -194,11 +213,6 @@
           <div id="editor-hl" class="editor-hl" aria-hidden="true"></div>
           <textarea id="editor" spellcheck="false" placeholder="여기에 스토리를 작성하세요.
 
-예)
-S#1. 신애의 방 / 낮 / 1999년 12월
-창밖으로 눈이 내린다. 신애(9)가 책상에 앉아 편지를 쓴다.
-노란 고양이가 창틀에 앉아 신애를 바라본다.
-
 · 드래그한 부분을 장면·대사·본문·주석으로 지정할 수 있습니다.
 · 가운데 ‘장면 분석’으로 자동 분할됩니다."></textarea>
         </div>
@@ -258,6 +272,7 @@ S#1. 신애의 방 / 낮 / 1999년 12월
       <div class="pp-hero">
         <div class="pp-hero-bg" id="pp-hero-bg"></div>
         <button class="pp-imgclear" id="pp-imgclear" hidden>✕ 이미지 제거</button>
+        <button class="pp-upload pp-infobtn" id="pp-info">✎ 작품 정보 · 삭제</button>
         <button class="pp-upload" id="pp-upload">＋ 대표 이미지</button>
         <input type="file" id="pp-file" accept="image/*" hidden>
         <div class="pp-hero-body">
@@ -281,10 +296,6 @@ S#1. 신애의 방 / 낮 / 1999년 12월
         <input type="file" id="pp-char-file" accept="image/*" hidden>
       </div>
       <div class="pp-section">
-        <div class="pp-sec-title">크루 <span class="pp-sec-sub">활성 크루의 연출 스타일이 생성에 반영됩니다</span><span class="grow"></span><button class="pp-crew-add" id="pp-crew-add">＋ 크루 추가</button></div>
-        <div class="pp-crew-grid" id="pp-crew-list"></div>
-      </div>
-      <div class="pp-section">
         <div class="pp-sec-title">산출물 <span class="pp-sec-sub">스킬로 만든 스토리보드·시트가 여기에 쌓입니다</span></div>
         <div class="pp-deliv-grid" id="pp-deliv"></div>
       </div>
@@ -305,8 +316,6 @@ S#1. 신애의 방 / 낮 / 1999년 12월
       </div>
       <div class="sb-controls">
         <div class="sb-actions" id="sb-actions"></div>
-        <select class="sw-crewsel" id="sw-crewsel" title="촬영 크루"></select>
-        <span class="sw-sbchip" id="sw-sbchip"></span>
         <span class="grow"></span>
         <div class="sb-viewtoggle" id="sb-viewtoggle">
           <button data-sbview="card" class="on" title="카드 보기"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3" width="11" height="4" rx="1"/><rect x="2.5" y="9" width="11" height="4" rx="1"/></svg></button>
@@ -519,7 +528,7 @@ S#1. 신애의 방 / 낮 / 1999년 12월
       </div>
       <div class="ai-ctx"><span class="dot"></span><span>지금 보는 곳</span><b id="ai-ctx-label">홈</b></div>
       <div class="ai-log" id="ai-log">
-        <div class="ai-empty">현재 화면의 맥락을 이해하는 어시스턴트예요.<br>예: "이 장면 공간을 더 넓게 바꿔줘"</div>
+        <div class="ai-empty">말로 지시하면 앱을 직접 조작하는 어시스턴트예요.<br>예: "짧은 웹툰 시나리오를 써줘"</div>
       </div>
       <div class="ai-inputbar">
         <div class="ai-inputinner">
@@ -551,15 +560,6 @@ S#1. 신애의 방 / 낮 / 1999년 12월
         <div class="cp-hint">빈 곳을 드래그해 이동 · 노드 헤더를 끌어 배치 · 오른쪽 점에서 다른 노드로 드래그해 연결</div>
       </div>
     </div>
-  </div>
-
-  <div id="crewpage">
-    <div class="cp-head">
-      <button class="sw-back" id="cw-back">← 돌아가기</button>
-      <div class="sw-title">크루 · AI 스태프</div>
-      <span class="grow"></span>
-    </div>
-    <div class="cw-body" id="cw-body"></div>
   </div>
 
   <div id="userpop">
@@ -696,11 +696,11 @@ S#1. 신애의 방 / 낮 / 1999년 12월
       <div class="ne-step" id="ne-step2" hidden>
         <button class="ne-back" id="ne-back">← 유형 다시 선택</button>
         <div class="ne-h">기획 정보 입력</div>
-        <div class="ne-sub"><span id="ne-typelabel"></span> 프로젝트의 기본 기획을 입력하세요</div>
+        <span id="ne-typelabel" hidden></span>
         <div class="ne-form">
           <label class="ne-field">
             <span class="ne-lab">작품명 <i>*</i></span>
-            <input class="ne-input" id="ne-name" type="text" placeholder="예: 1999, 신애에게" autocomplete="off">
+            <input class="ne-input" id="ne-name" type="text" autocomplete="off">
           </label>
           <label class="ne-field">
             <span class="ne-lab">로그라인</span>

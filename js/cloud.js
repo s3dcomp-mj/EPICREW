@@ -148,6 +148,11 @@
       });
     }, Promise.resolve());
   }
+  function deleteKeys(c, keys, st) {
+    return keys.reduce(function (p, k) {
+      return p.then(function () { return call("/rest/v1/" + TABLE + "?key=eq." + encodeURIComponent(k), { method: "DELETE", headers: hdr(c, { Prefer: "return=minimal" }) }).then(function () { if (st.remoteAt) delete st.remoteAt[k]; }); });
+    }, Promise.resolve());
+  }
   function pullKeys(c, keys, st) {
     st.remoteAt = st.remoteAt || {};
     return remoteValues(c, keys).then(function (rows) {
@@ -176,13 +181,19 @@
         if (remoteChanged && (!localChanged || rAt >= localAt)) pull.push(k);
         else if (localChanged && (!remoteChanged || localAt > rAt)) push.push(k);
       });
-      Object.keys(remote).forEach(function (k) { if (syncable(k) && Store.getItem(k) == null) pull.push(k); });
+      // 이 브라우저에서 지운 데이터(작품 삭제 등)는 클라우드에서도 지운다. 클라우드 쪽이 더 최근에 바뀌었으면 다시 받는다.
+      var del = [];
+      Object.keys(remote).forEach(function (k) {
+        if (!syncable(k) || Store.getItem(k) != null) return;
+        var goneAt = Store.modTime(k);
+        if (goneAt && goneAt > remote[k]) del.push(k); else pull.push(k);
+      });
       var p = Promise.resolve();
       if (pull.length) {
         if (opts.allowPull && (opts.force || !appStarted)) p = p.then(function () { return Store.takeSnapshot("클라우드에서 받기 전"); }).then(function () { return pullKeys(c, pull, st); }).then(function (n) { result.pulled = n; });
         else { result.pending = pull; push = push.filter(function (k) { return pull.indexOf(k) < 0; }); }
       }
-      return p.then(function () { return pushKeys(c, push, st); }).then(function () { result.pushed = push.length; });
+      return p.then(function () { return pushKeys(c, push, st); }).then(function () { result.pushed = push.length; return deleteKeys(c, del, st); });
     }).then(function () {
       st.lastSyncAt = Date.now(); saveState(st);
       setStatus(result.pending.length ? "pending" : "ok", result.pending.length ? "다른 기기에서 바뀐 내용이 있습니다." : "동기화 완료");
