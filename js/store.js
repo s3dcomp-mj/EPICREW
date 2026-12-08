@@ -26,7 +26,10 @@
          S.set("sceneWorkspace.save.v2", JSON.stringify(d)); } } */
   var MIGRATIONS = [];
 
-  var cache = new Map(), dirty = new Map(), db = null, timer = null, mode = "indexeddb";
+  // 창을 닫거나 새로고침하는 순간에는 IndexedDB 쓰기가 끝나기 전에 페이지가 사라질 수 있다.
+  // 그래서 그때 아직 저장이 끝나지 않은 값을 localStorage(즉시 저장됨)에 임시로 적어 두고, 다음 실행 때 다시 반영한다.
+  var JOURNAL_KEY = "__epicrew_pending";
+  var cache = new Map(), dirty = new Map(), pending = new Map(), db = null, timer = null, mode = "indexeddb";
   var listeners = [], locked = false, modTimes = {};
 
   function req(r) { return new Promise(function (res, rej) { r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
@@ -60,7 +63,7 @@
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
-        if (k != null && !cache.has(k)) { cache.set(k, localStorage.getItem(k)); dirty.set(k, localStorage.getItem(k)); }
+        if (k != null && k !== JOURNAL_KEY && !cache.has(k)) { cache.set(k, localStorage.getItem(k)); dirty.set(k, localStorage.getItem(k)); }
       }
     } catch (_) {}
     cache.set(MIGRATED_KEY, new Date().toISOString());
@@ -74,9 +77,35 @@
     var batch = dirty; dirty = new Map();
     try {
       var tx = db.transaction(STORE_NAME, "readwrite"), os = tx.objectStore(STORE_NAME);
-      batch.forEach(function (v, k) { if (v === null) os.delete(k); else os.put(v, k); });
+      batch.forEach(function (v, k) { pending.set(k, v); if (v === null) os.delete(k); else os.put(v, k); });
+      tx.oncomplete = function () {
+        batch.forEach(function (v, k) { if (pending.get(k) === v) pending.delete(k); });
+        if (!pending.size && !dirty.size) { try { localStorage.removeItem(JOURNAL_KEY); } catch (_) {} }
+      };
       tx.onerror = function () { console.error("[Store] 저장 실패", tx.error); batch.forEach(function (v, k) { if (!dirty.has(k)) dirty.set(k, v); }); };
     } catch (e) { console.error("[Store] 저장 실패", e); batch.forEach(function (v, k) { if (!dirty.has(k)) dirty.set(k, v); }); }
+  }
+  // 페이지가 사라지기 직전: 남은 쓰기를 보내고, 아직 끝나지 않은 값은 localStorage에 임시로 적어 둔다.
+  function flushOnExit() {
+    if (mode !== "indexeddb" || !db) return;
+    flush();
+    if (!pending.size) return;
+    var list = []; pending.forEach(function (v, k) { list.push([k, v]); });
+    try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(list)); } catch (e) { console.warn("[Store] 임시 저장 실패", e); }
+  }
+  // 지난번에 끝나지 못한 쓰기가 있으면 다시 반영한다.
+  function replayJournal() {
+    var raw = null; try { raw = localStorage.getItem(JOURNAL_KEY); } catch (_) {}
+    if (!raw) return;
+    try {
+      JSON.parse(raw).forEach(function (e) {
+        var k = String(e[0]), v = e[1];
+        if (v === null) cache.delete(k); else cache.set(k, String(v));
+        dirty.set(k, v === null ? null : String(v));
+      });
+    } catch (e) { console.warn("[Store] 임시 저장 복구 실패", e); }
+    try { localStorage.removeItem(JOURNAL_KEY); } catch (_) {}
+    flush();
   }
   function schedule() { if (!timer) timer = setTimeout(flush, 150); }
 
@@ -225,6 +254,7 @@
   Store.ready = openDB()
     .then(function (d) { db = d; return loadAll(); })
     .then(migrateFromLocalStorage)
+    .then(replayJournal)
     .catch(function (e) { console.warn("[Store] IndexedDB를 쓸 수 없어 localStorage로 동작합니다.", e); mode = "local"; })
     .then(function () { try { modTimes = JSON.parse(getRaw(MODTIME_KEY) || "{}") || {}; } catch (_) { modTimes = {}; } })
     .then(runMigrations)
@@ -233,8 +263,8 @@
     .catch(function (e) { console.error("[Store] 시작 중 오류", e); });
 
   // 탭을 닫거나 숨길 때 남은 쓰기를 바로 저장한다.
-  window.addEventListener("pagehide", flush);
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
+  window.addEventListener("pagehide", flushOnExit);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushOnExit(); });
 
   window.Store = Store;
 })();
