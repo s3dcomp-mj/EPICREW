@@ -2044,7 +2044,6 @@
          '</div>';
     });
     h+='</div>';
-    if(!items.length) h+='<div class="rp-empty">아직 작품이 없어요. 위 입력창에 아이디어를 적거나 ‘새 작품 만들기’를 눌러 첫 작품을 만들어 보세요.</div>';
     h+='</div>';
     $("#idx-sections").innerHTML=h;
     { const nb=$("#idx-new"); if(nb)nb.addEventListener("click",()=>{ neIdeaPrefill=null; openNewEpic(); }); }
