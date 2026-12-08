@@ -632,37 +632,123 @@
     text:"",scenes:[],cutsByScene:{},style:{size:14,align:"left"}};}
   function loadActiveIntoUI(){
     const a=active(); if(!a)return;
-    editor.value=a.text||""; scenes=a.scenes; cutsByScene=a.cutsByScene;
+    editor.value=a.text||""; scenes=a.scenes; cutsByScene=a.cutsByScene; uiStale=false;
     applyEdStyle(a.style||{size:14,align:"left"});
     selectedSceneId=null;editingSceneId=null;highlightedCut=null;
     refreshCount();renderScenes();renderCuts();updateHighlight();
   }
-  function saveActiveFromUI(){const a=active();if(a){a.text=editor.value;a.style={...edStyle};}}
-  /* ===== auto local persistence (works in downloaded file; no-op where storage is blocked) ===== */
-  const LS_KEY="sceneWorkspace.save.v2";
+  // uiStale: 데이터를 새로 불러왔지만 아직 편집기에 띄우기 전. 이때 편집기의 빈 값을 저장하면 글이 지워지므로 건너뛴다.
+  let uiStale=false;
+  function saveActiveFromUI(){if(uiStale)return;const a=active();if(a){a.text=editor.value;a.style={...edStyle};}}
+  /* ===== 작품(프로젝트) 저장 =====
+     작품마다 따로 저장한다.
+     - "epicrew_projects.v1"        : 작품 목록 {active, items:[{id,title,logline,genre,empty,createdAt,updatedAt}]}
+     - "epicrew_project.<작품 id>"   : 작품 한 개의 전체 내용 (스토리·장면·컷·인물·장소·휴지통·기획 정보)
+     예전 버전의 한 개짜리 저장("sceneWorkspace.save.v2")은 처음 열 때 "p_legacy" 작품으로 옮긴다(내용은 그대로 보존).
+     클라우드 저장은 키 단위로 동기화하므로 작품마다 따로 올라간다. */
+  const LS_KEY="sceneWorkspace.save.v2";            // 예전 형식 (옮긴 뒤에는 쓰지 않음)
+  const PIDX_KEY="epicrew_projects.v1", PDATA_PREFIX="epicrew_project.";
+  let curProjectId=null, projReady=false, lastSavedStr="";
+  function newProjectId(){ return "p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+  function loadIdx(){
+    try{ const d=JSON.parse(Store.getItem(PIDX_KEY)||"null");
+      if(d&&Array.isArray(d.items)) return {active:d.active||null, items:d.items.filter(x=>x&&x.id)}; }catch(_){}
+    return null;
+  }
+  function saveIdx(idx){ try{ Store.setItem(PIDX_KEY, JSON.stringify(idx)); }catch(_){} }
+  function readProjectData(id){ try{ return JSON.parse(Store.getItem(PDATA_PREFIX+id)||"null"); }catch(_){ return null; } }
+  function projectPayload(){ return {scenarios,activeId,trash,projectTitle,projectMeta,projectCast,projectLocs}; }
   function persistLocal(){
+    if(!projReady||!curProjectId)return;
     try{ saveActiveFromUI();
-      Store.setItem(LS_KEY, JSON.stringify({scenarios,activeId,trash,projectTitle,projectMeta,projectCast,projectLocs}));
+      const str=JSON.stringify(projectPayload());
+      if(str===lastSavedStr)return;
+      Store.setItem(PDATA_PREFIX+curProjectId, str); lastSavedStr=str;
+      const idx=loadIdx()||{active:curProjectId,items:[]};
+      let it=idx.items.find(x=>x.id===curProjectId);
+      if(!it){ it={id:curProjectId,createdAt:Date.now()}; idx.items.push(it); }
+      it.title=(projectTitle||"").trim(); it.logline=(projectMeta.logline||"").trim(); it.genre=(projectMeta.genre||"").trim();
+      it.empty=!hasProject(); it.updatedAt=Date.now(); idx.active=curProjectId;
+      saveIdx(idx);
     }catch(_){}
   }
-  function restoreLocal(){
-    try{
-      const raw=Store.getItem(LS_KEY); if(!raw)return false;
-      const d=JSON.parse(raw);
-      if(!Array.isArray(d.scenarios)||!d.scenarios.length)return false;
-      scenarios=d.scenarios.map(s=>({id:s.id||nid("doc"),name:s.name||"스토리",text:s.text||"",
-        scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
-        style:s.style||{size:14,align:"left"}}));
-      activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
-      trash=Array.isArray(d.trash)?d.trash:[];
-      if(d.projectTitle)projectTitle=d.projectTitle;
-      if(d.projectMeta&&typeof d.projectMeta==="object")projectMeta={...projectMeta,...d.projectMeta};
-      if(d.projectCast&&typeof d.projectCast==="object")projectCast={chars:Array.isArray(d.projectCast.chars)?d.projectCast.chars:[],rels:Array.isArray(d.projectCast.rels)?d.projectCast.rels:[],relpos:d.projectCast.relpos||{}};
-      if(d.projectLocs&&typeof d.projectLocs==="object")projectLocs={locs:Array.isArray(d.projectLocs.locs)?d.projectLocs.locs:[]};
-      scenes=active().scenes; cutsByScene=active().cutsByScene;
-      uid+=100000;
-      return true;
-    }catch(_){ return false; }
+  // 저장된 작품 내용(d)을 화면 상태로 불러온다. 없는 값은 빈 기본값으로 채운다.
+  function applyProjectData(d){
+    d=(d&&typeof d==="object")?d:{};
+    const list=Array.isArray(d.scenarios)?d.scenarios:[];
+    scenarios=list.map(s=>({id:s.id||nid("doc"),name:s.name||"스토리",text:s.text||"",
+      scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
+      style:s.style||{size:14,align:"left"}}));
+    if(!scenarios.length) scenarios.push(newScenarioObj("스토리 1"));
+    activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
+    trash=Array.isArray(d.trash)?d.trash:[];
+    projectTitle=d.projectTitle||"";
+    projectMeta={genre:"",logline:"",cast:"",aspect:"",resolution:"",runtime:"",...((d.projectMeta&&typeof d.projectMeta==="object")?d.projectMeta:{})};
+    const pc=(d.projectCast&&typeof d.projectCast==="object")?d.projectCast:{};
+    projectCast={chars:Array.isArray(pc.chars)?pc.chars:[],rels:Array.isArray(pc.rels)?pc.rels:[],relpos:pc.relpos||{}};
+    const pl=(d.projectLocs&&typeof d.projectLocs==="object")?d.projectLocs:{};
+    projectLocs={locs:Array.isArray(pl.locs)?pl.locs:[]};
+    scenes=active().scenes; cutsByScene=active().cutsByScene;
+    uid+=100000; uiStale=true;
+  }
+  // 앱 시작 시: 작품 목록을 읽고(없으면 예전 데이터를 옮겨 만들고) 마지막으로 연 작품을 불러온다.
+  function initProjects(){
+    let idx=loadIdx();
+    if(!idx){
+      idx={active:null,items:[]};
+      const legacy=Store.getItem(LS_KEY);
+      if(legacy){
+        let d=null; try{ d=JSON.parse(legacy); }catch(_){}
+        if(d&&typeof d==="object"){
+          const id="p_legacy";
+          Store.setItem(PDATA_PREFIX+id, legacy);
+          idx.items.push({id,title:(d.projectTitle||"").trim(),logline:((d.projectMeta||{}).logline||"").trim(),genre:((d.projectMeta||{}).genre||"").trim(),empty:false,createdAt:Date.now(),updatedAt:Date.now()});
+          idx.active=id;
+        }
+      }
+      saveIdx(idx);
+      if(idx.items.length) Store.removeItem(LS_KEY);
+    }
+    let id=idx.active&&idx.items.some(x=>x.id===idx.active)?idx.active:null;
+    if(!id&&idx.items.length) id=idx.items.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0].id;
+    const d=id?readProjectData(id):null;
+    if(!id||!d){ id=id||newProjectId(); }
+    curProjectId=id; applyProjectData(d); lastSavedStr="";
+    projReady=true;
+  }
+  // 다른 작품으로 바꾼다 (지금 작품은 먼저 저장).
+  function switchProject(id){
+    persistLocal();
+    if(id===curProjectId)return;
+    curProjectId=id; applyProjectData(readProjectData(id)); lastSavedStr="";
+    const idx=loadIdx(); if(idx){ idx.active=id; saveIdx(idx); }
+    refreshProjectUI();
+  }
+  // 새 빈 작품을 만들고 그 작품으로 바꾼다. 지금 작품이 비어 있으면 그대로 다시 쓴다.
+  function newProject(){
+    persistLocal();
+    if(hasProject()){ curProjectId=newProjectId(); }
+    applyProjectData(null); lastSavedStr="";
+    refreshProjectUI(); persistLocal();
+  }
+  function deleteProject(id){
+    const idx=loadIdx()||{active:null,items:[]};
+    idx.items=idx.items.filter(x=>x.id!==id);
+    try{ Store.removeItem(PDATA_PREFIX+id); }catch(_){}
+    const tt=ttStore(); if(tt[id]){ delete tt[id]; ttSaveStore(tt); }
+    if(id===curProjectId){
+      const next=idx.items.filter(x=>!x.empty).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+      curProjectId=next?next.id:newProjectId(); idx.active=curProjectId;
+      applyProjectData(next?readProjectData(next.id):null); lastSavedStr="";
+      if(next) lastSavedStr=JSON.stringify(projectPayload());
+      refreshProjectUI();
+    }
+    saveIdx(idx); persistLocal(); renderIndex();
+  }
+  function refreshProjectUI(){
+    selectedSceneId=null; editingSceneId=null; highlightedCut=null;
+    treeOpen.add("grp-scn"); treeOpen.add(activeId);
+    loadActiveIntoUI(); applyEdStyle(); fillProjectForm(); setTopTitle(); renderTree();
   }
   function switchScenario(id){ if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage(); if(id===activeId)return; saveActiveFromUI(); activeId=id;
     treeOpen.add("grp-scn"); treeOpen.add(id); loadActiveIntoUI(); }
@@ -1867,10 +1953,7 @@
     const avail=availWidth();
     widths.tree=avail*0.18; widths.scenario=avail*0.46; widths.scenes=avail*0.36;
     // 첫 스토리 생성 (저장된 작업이 있으면 복원)
-    if(!restoreLocal()){
-      const first=newScenarioObj("스토리 1"); scenarios.push(first); activeId=first.id;
-      scenes=first.scenes; cutsByScene=first.cutsByScene;
-    }
+    initProjects();
     treeOpen.add("grp-scn"); treeOpen.add(activeId);
     // 예전 버전이 넣어 두던 샘플 데이터를 한 번 정리한다 (사용자가 만든 내용은 건드리지 않음)
     cleanSampleData();
@@ -1912,61 +1995,70 @@
     if(projectCast.chars.length||projectLocs.locs.length)return true;
     return !!((projectMeta.logline||"").trim()||projectMeta.keyImage);
   }
-  // 프로젝트 전체를 지우고 빈 상태로 되돌린다 (크루 기본 설정은 다시 자동으로 채워짐).
-  function resetProject(){
-    saveActiveFromUI();
-    const first=newScenarioObj("스토리 1");
-    scenarios=[first]; activeId=first.id; scenes=first.scenes; cutsByScene=first.cutsByScene;
-    trash=[]; projectTitle="";
-    projectMeta={genre:"",logline:"",cast:"",aspect:"",resolution:"",runtime:""};
-    projectCast={chars:[],rels:[],relpos:{}}; projectLocs={locs:[]};
-    try{ Store.removeItem(TT_KEY); }catch(_){}
-    treeOpen.add("grp-scn"); treeOpen.add(activeId);
-    loadActiveIntoUI(); fillProjectForm(); setTopTitle(); renderTree();
-    persistLocal(); renderIndex();
+  // 저장된 작품 내용에서 대표 이미지를 찾는다 (대표 이미지 → 확정된 컷 이미지 → 장면 갤러리 순)
+  function keyImageOf(d){
+    if(!d)return null;
+    const pm=d.projectMeta||{}; if(pm.keyImage)return{url:pm.keyImage};
+    for(const s of (d.scenarios||[])){ const cb=s.cutsByScene||{};
+      for(const scn of (s.scenes||[])){ for(const c of (cb[scn.id]||[])){
+        const p=c.pipe; if(p&&p.image&&p.image.lockedId){const v=(p.image.versions||[]).find(x=>x.id===p.image.lockedId); if(v&&v.svg)return{svg:v.svg};}
+      }}}
+    for(const s of (d.scenarios||[])){ for(const scn of (s.scenes||[])){ const g=(scn.gallery||[]).find(it=>!it.sample&&it.svg); if(g)return{svg:g.svg}; }}
+    return null;
+  }
+  function relTime(ms){
+    if(!ms)return "";
+    const m=Math.floor((Date.now()-ms)/60000);
+    if(m<1)return "방금 전"; if(m<60)return m+"분 전";
+    const h=Math.floor(m/60); if(h<24)return h+"시간 전";
+    const d=Math.floor(h/24); if(d<30)return d+"일 전";
+    return new Date(ms).toLocaleDateString("ko-KR");
   }
   function renderIndex(){
+    persistLocal();
     const store=ttStore();
-    const has=hasProject();
-    const title=(projectTitle||"").trim()||"제목 없는 프로젝트";
-    const ki=has?ppKeyImage(null):null;
-    let h='<div class="rp-section"><div class="rp-h">내 프로젝트</div><div class="rp-grid">';
+    const idx=loadIdx()||{items:[]};
+    const items=idx.items.filter(x=>!x.empty||x.id===curProjectId&&hasProject()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    let h='<div class="rp-section"><div class="rp-h">내 프로젝트'+(items.length?' <span class="rp-count">'+items.length+'</span>':'')+'</div><div class="rp-grid">';
     h+='<div class="rp-newcard" id="idx-new">'+
          '<div class="rp-newthumb"><span class="rp-newplus">+</span></div>'+
-         '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title">시작하기 →</div></div><div class="rp-sub" style="margin-top:2px">아이디어로 바로 시작하기</div></div>'+
+         '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title">새 작품 만들기 →</div></div><div class="rp-sub" style="margin-top:2px">아이디어로 바로 시작하기</div></div>'+
        '</div>';
-    if(has){
-      const lg=(projectMeta.logline||"").trim(), gr=(projectMeta.genre||"").trim();
+    const thumbs={};
+    items.forEach((it,i)=>{
+      const title=(it.title||"").trim()||"제목 없는 작품";
+      const ki=it.id===curProjectId?ppKeyImage(null):keyImageOf(readProjectData(it.id));
+      thumbs[it.id]=ki;
       const kiHTML=ki?(ki.url?'<img class="rp-img" src="'+esc(ki.url)+'" alt="">':'<div class="rp-img rp-svgimg">'+ki.svg+'</div>'):'';
-      h+='<div class="rp-card first" id="idx-proj">'+
+      h+='<div class="rp-card'+(i===0?" first":"")+'" data-pid="'+esc(it.id)+'">'+
          '<div class="rp-thumb" style="background:'+PROJ_GRAD+'">'+kiHTML+
-           ttOverlayHTML(store[title])+
+           ttOverlayHTML(store[it.id])+
            '<button class="rp-ttedit" data-ttedit title="썸네일 제목 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>'+
            '<div class="rp-ov"><div class="rp-ov-title">'+esc(title)+'</div>'+
-             (lg?'<div class="rp-ov-logline">'+esc(lg)+'</div>':'')+
-             '<div class="rp-ov-tags">'+(gr?'<span class="rp-ov-tag">'+esc(gr)+'</span>':'')+'</div>'+
+             (it.logline?'<div class="rp-ov-logline">'+esc(it.logline)+'</div>':'')+
+             '<div class="rp-ov-tags">'+(it.genre?'<span class="rp-ov-tag">'+esc(it.genre)+'</span>':'')+'</div>'+
            '</div>'+
          '</div>'+
-         '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title rp-title-link">'+esc(title)+'</div><button class="rp-del" data-projdel title="프로젝트 삭제">삭제</button></div></div>'+
+         '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title rp-title-link">'+esc(title)+'</div>'+
+           '<div class="rp-right"><button class="rp-del" data-projdel title="작품 삭제">삭제</button><div class="rp-date">'+esc(relTime(it.updatedAt))+'</div></div></div></div>'+
          '</div>';
-    }
+    });
     h+='</div>';
-    if(!has) h+='<div class="rp-empty">아직 프로젝트가 없어요. 위 입력창에 아이디어를 적거나 ‘시작하기’를 눌러 첫 작품을 만들어 보세요.</div>';
+    if(!items.length) h+='<div class="rp-empty">아직 작품이 없어요. 위 입력창에 아이디어를 적거나 ‘새 작품 만들기’를 눌러 첫 작품을 만들어 보세요.</div>';
     h+='</div>';
     $("#idx-sections").innerHTML=h;
     { const nb=$("#idx-new"); if(nb)nb.addEventListener("click",()=>{ neIdeaPrefill=null; openNewEpic(); }); }
-    const card=$("#idx-proj");
-    if(card){
-      const c={t:title,g:PROJ_GRAD}, img=(ki&&ki.url)||null;
-      const ttb=card.querySelector("[data-ttedit]"); if(ttb)ttb.addEventListener("click",e=>{e.stopPropagation();openThumbTitle(c,img);});
-      const open=e=>{e.stopPropagation();navLoad(()=>openPlanPage());};
+    $("#idx-sections").querySelectorAll(".rp-card[data-pid]").forEach(card=>{
+      const id=card.dataset.pid, it=items.find(x=>x.id===id), title=(it.title||"").trim()||"제목 없는 작품", ki=thumbs[id];
+      const ttb=card.querySelector("[data-ttedit]"); if(ttb)ttb.addEventListener("click",e=>{e.stopPropagation();openThumbTitle({t:id,g:PROJ_GRAD},(ki&&ki.url)||null);});
+      const open=e=>{e.stopPropagation();navLoad(()=>{ switchProject(id); openPlanPage(); });};
       card.querySelector(".rp-title").addEventListener("click",open);
       const thumbEl=card.querySelector(".rp-thumb"); thumbEl.style.cursor="pointer"; thumbEl.addEventListener("click",open);
       card.querySelector("[data-projdel]").addEventListener("click",async e=>{e.stopPropagation();
-        const ok=await confirmDialog("‘"+title+"’ 프로젝트를 삭제할까요? 스토리·장면·컷·인물·장소·휴지통이 모두 지워지고 되돌릴 수 없어요.");
-        if(!ok)return; resetProject(); toast("프로젝트를 삭제했습니다. 새로 시작해 보세요.");
+        const ok=await confirmDialog("‘"+title+"’ 작품을 삭제할까요? 이 작품의 스토리·장면·컷·인물·장소·휴지통이 모두 지워지고 되돌릴 수 없어요.");
+        if(!ok)return; deleteProject(id); toast("‘"+title+"’ 작품을 삭제했습니다.");
       });
-    }
+    });
   }
   /* ===== 썸네일 제목 오버레이 ===== */
   const TT_KEY="epicrew_thumbtitles";
@@ -2120,7 +2212,7 @@
     const transcript=neIdeaPrefill&&neIdeaPrefill.transcript;
     const autoSplit=$("#ne-autosplit").checked;
     neIdeaPrefill=null;
-    closeNewEpic(); enterWorkspace(name);
+    closeNewEpic(); newProject(); enterWorkspace(name);
     const a=active(); if(a) a.name=name;
     renderTree();
     if(newEpicPlan.logline){
