@@ -77,7 +77,7 @@
     }[swStage];
   }
   function swSyncStage(){renderSWStepper();updateStageHint();renderSWGallery();}
-  let projectTitle="1999, 신애에게", treeQuery="";
+  let projectTitle="", treeQuery="";
   let projectMeta={genre:"",logline:"",cast:"",aspect:"",resolution:"",runtime:""};
   const brandLogoSrc=(document.querySelector(".brand-logo")||{}).src||"";
   const nid=p=>p+(++uid);
@@ -1872,22 +1872,10 @@
       scenes=first.scenes; cutsByScene=first.cutsByScene;
     }
     treeOpen.add("grp-scn"); treeOpen.add(activeId);
-    // 휴지통 디자인 확인용 샘플 (휴지통이 비어 있을 때 1회 추가)
-    if(!trash.length){
-      const now=Date.now(), D=86400000;
-      const demo=newScenarioObj("[샘플] 지워진 스토리");
-      trash=[
-        {tid:nid("t"),kind:"cut",label:"[샘플] 민준의 뒷모습을 따라가는 트래킹 샷",ts:now-2*3600000,docId:"demo-x",sceneId:"demo-x",data:{number:1,description:"샘플 컷",shot:"",camera:"",dialogue:"",audio:"",prompt:"",duration:5}},
-        {tid:nid("t"),kind:"scene",label:"[샘플] 골목 입구 - 밤",ts:now-5*3600000,docId:"demo-x",data:{scene:{id:"demo-s",number:1,title:"샘플",summary:"",description:"",location:"",characters:""},cuts:[]}},
-        {tid:nid("t"),kind:"cut",label:"[샘플] 술집 간판이 깜빡이는 인서트",ts:now-D-3*3600000,docId:"demo-x",sceneId:"demo-x",data:{number:2,description:"샘플 컷",shot:"",camera:"",dialogue:"",audio:"",prompt:"",duration:3}},
-        {tid:nid("t"),kind:"scenario",label:"[샘플] 지워진 스토리",ts:now-D-8*3600000,data:demo},
-        {tid:nid("t"),kind:"scene",label:"[샘플] 회사 로비 - 낮 (구버전)",ts:now-3*D,docId:"demo-x",data:{scene:{id:"demo-s2",number:2,title:"샘플",summary:"",description:"",location:"",characters:""},cuts:[]}},
-        {tid:nid("t"),kind:"cut",label:"[샘플] 날짜 정보가 없는 옛 항목",ts:0,docId:"demo-x",sceneId:"demo-x",data:{number:3,description:"샘플 컷",shot:"",camera:"",dialogue:"",audio:"",prompt:"",duration:4}}
-      ];
-      persistLocal();
-    }
+    // 예전 버전이 넣어 두던 샘플 데이터를 한 번 정리한다 (사용자가 만든 내용은 건드리지 않음)
+    cleanSampleData();
     normalize(); renderTree(); applyLayout(); loadActiveIntoUI(); applyEdStyle(); updateHighlight();
-    fillProjectForm();
+    fillProjectForm(); renderIndex();
     setInterval(persistLocal, 4000);
     window.addEventListener("beforeunload", persistLocal);
     document.addEventListener("visibilitychange",()=>{ if(document.hidden) persistLocal(); });
@@ -1900,88 +1888,85 @@
     full:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M16 21h5v-5M8 21H3v-5"/></svg>',
     dots:'<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>'
   };
-  var BAKED_IMAGES=["assets/home/project-1.jpg","assets/home/project-2.jpg","assets/home/project-3.jpg","assets/home/project-4.jpg","assets/home/project-5.jpg","assets/home/project-6.jpg","assets/home/project-7.jpg"]; // 홈 화면 샘플 프로젝트 썸네일
-  const HOME=[
-    {h:"제작 중인 프로젝트", cards:[
-      {t:"여름의 끝, Summer's End", e:"Edited 3 days ago", g:"linear-gradient(135deg,#3a4654 0%,#10151b 72%)", time:"0:07 / 0:15", p:46, open:true, lg:"이사를 앞둔 마지막 여름, 소녀는 사라진 친구의 흔적을 쫓는다.", gr:"드라마 · 성장", ch:"윤하"},
-      {t:"고양이의 방 (Room No.7)", e:"Edited 7 days ago", g:"linear-gradient(160deg,#8a3a18 0%,#190d09 72%)", time:"0:05 / 0:15", p:33, lg:"고시원 7호실에 나타난 검은 고양이가 밤마다 문을 두드린다.", gr:"미스터리 · 스릴러", ch:"준호"},
-      {t:"심연 : DEEP DIVE", e:"Edited 20 days ago", g:"linear-gradient(135deg,#41546a 0%,#161e26 78%)", time:"0:05 / 0:07", p:71, lg:"침몰선을 조사하던 잠수사가 바다 밑에서 자신을 마주한다.", gr:"SF · 스릴러", ch:"해수"},
-      {t:"안개의 정원 : ELARIA", e:"Edited 3 days ago", g:"linear-gradient(135deg,#c98fb6 0%,#3a2436 76%)", time:"0:07 / 0:15", p:46, lg:"안개가 걷히면 사라지는 정원에서 소년은 잊힌 왕국을 되찾는다.", gr:"판타지", ch:"리안"},
-      {t:"모래시계 : Hourglass", e:"Edited 2 days ago", g:"linear-gradient(160deg,#caa46a 0%,#2e2416 76%)", time:"0:06 / 0:12", p:52, lg:"하루를 반복하는 남자가 마지막 한 번의 기회를 손에 쥔다.", gr:"타임루프 · 드라마", ch:"도현"},
-    ]},
-    {h:"최근 작업한 작품", cards:[
-      {t:"Rosewood, 붉은 외투", e:"Edited 7 days ago", g:"linear-gradient(160deg,#7d3b2e 0%,#231310 76%)", time:"0:04 / 0:11", p:36, lg:"붉은 외투의 여자가 마을에 나타난 뒤 사람들이 하나씩 사라진다.", gr:"미스터리 · 시대극", ch:"서린"},
-      {t:"파랑, Blue Hour", e:"Edited 1 day ago", g:"linear-gradient(135deg,#3b6ea5 0%,#101b28 78%)", time:"0:03 / 0:10", p:28, lg:"새벽 4시, 라디오 DJ와 청취자가 나누는 마지막 통화.", gr:"멜로 · 드라마", ch:"민서"},
-      {t:"유리 정원 GLASS", e:"Edited 9 days ago", g:"linear-gradient(160deg,#6fae9b 0%,#12211d 76%)", time:"0:02 / 0:08", p:22, lg:"식물만 키우던 은둔 과학자가 처음으로 사람을 들인다.", gr:"드라마", ch:"재이"},
-      {t:"자정의 라디오", e:"Edited 11 days ago", g:"linear-gradient(135deg,#5a4a7d 0%,#14101f 78%)", time:"0:07 / 0:11", p:70, lg:"자정에만 잡히는 주파수에서 죽은 형의 목소리가 흘러나온다.", gr:"미스터리", ch:"태오"},
-      {t:"소년, 바다, 카메라", e:"Edited 28 days ago", g:"linear-gradient(160deg,#5e8fa8 0%,#12202a 76%)", time:"0:08 / 0:15", p:57, lg:"필름 카메라를 든 소년이 새벽 바다에서 하얀 원피스 소녀를 만난다.", gr:"멜로 · 성장", ch:"신애"},
-    ]},
-    {h:"완성이 가까운 프로젝트", cards:[
-      {t:"차가운 별 Polaris", e:"Edited 16 days ago", g:"linear-gradient(135deg,#4a6b8a 0%,#111a24 78%)", time:"0:10 / 0:15", p:88, lg:"북극 관측소에 고립된 두 대원이 마지막 교신을 시도한다.", gr:"SF · 재난", ch:"한결"},
-      {t:"겨울 소나타 : Frostlight", e:"Edited 20 days ago", g:"linear-gradient(135deg,#828d96 0%,#2a3138 82%)", time:"0:12 / 0:15", p:80, lg:"눈에 갇힌 산장에서 낯선 손님과 하룻밤을 보내게 된다.", gr:"멜로 · 스릴러", ch:"지우"},
-      {t:"붉은 등대, Lighthouse", e:"Edited 5 days ago", g:"linear-gradient(135deg,#a23b3b 0%,#1b0f0f 78%)", time:"0:09 / 0:15", p:64, lg:"외딴 섬 등대지기가 밀려온 편지 한 통에 과거로 끌려간다.", gr:"드라마 · 미스터리", ch:"명우"},
-    ]},
-    {h:"초안 · 아이디어 단계", cards:[
-      {t:"터널 너머의 너, Beyond", e:"Edited 17 days ago", g:"linear-gradient(160deg,#bfdcec 0%,#577d92 100%)", time:"0:02 / 0:12", p:17, lg:"긴 터널을 지날 때마다 조금씩 다른 세계가 펼쳐진다.", gr:"SF · 멜로", ch:"하늘"},
-      {t:"이름 없는 도시 NEON", e:"Edited 17 days ago", g:"linear-gradient(160deg,#5c5640 0%,#15130f 76%)", time:"0:01 / 0:07", p:14, lg:"기억을 사고파는 도시에서 형사는 자신의 과거를 추적한다.", gr:"느와르 · SF", ch:"강토"},
-      {t:"먼지의 왕국 : DUST", e:"Edited 13 days ago", g:"linear-gradient(160deg,#b08a5a 0%,#241a10 76%)", time:"0:04 / 0:14", p:31, lg:"모래폭풍이 삼킨 도시에서 마지막 정원사가 씨앗을 지킨다.", gr:"포스트아포칼립스", ch:"루아"},
-      {t:"복도 끝의 방", e:"Edited 21 days ago", g:"linear-gradient(160deg,#7a5c48 0%,#1a1310 76%)", time:"0:01 / 0:06", p:12, lg:"이사 온 집 복도 끝, 열리지 않는 방에서 소리가 새어 나온다.", gr:"호러", ch:"수민"},
-      {t:"여섯 번째 계절", e:"Edited 24 days ago", g:"linear-gradient(135deg,#8a6f9e 0%,#1c1622 78%)", time:"0:05 / 0:13", p:44, lg:"계절이 다섯 개인 세계에 나타난 여섯 번째 계절의 아이.", gr:"판타지 · 드라마", ch:"세아"},
-    ]},
-  ];
-  function relKo(e){
-    const s=String(e||"");
-    let m=/(\d+)\s*day/.exec(s); if(m)return m[1]+"일 전";
-    m=/(\d+)\s*hour/.exec(s); if(m)return m[1]+"시간 전";
-    m=/(\d+)\s*week/.exec(s); if(m)return m[1]+"주 전";
-    m=/(\d+)\s*month/.exec(s); if(m)return m[1]+"개월 전";
-    if(/yesterday/i.test(s))return "어제";
-    if(/today/i.test(s))return "오늘";
-    return s.replace(/^Edited\s*/i,"");
+  /* 홈 화면: 예전의 가짜 샘플 프로젝트 카드는 모두 없애고, 실제로 작업 중인 프로젝트만 보여준다. */
+  const PROJ_GRAD="linear-gradient(135deg,#3a4654 0%,#10151b 72%)";
+  // 예전 버전에 들어 있던 샘플 제목·로그라인 (이미 저장된 데이터에서 찾아 지우는 용도)
+  const OLD_SAMPLE_TITLES=["1999, 신애에게","여름의 끝, Summer's End","고양이의 방 (Room No.7)","심연 : DEEP DIVE","안개의 정원 : ELARIA","모래시계 : Hourglass","Rosewood, 붉은 외투","파랑, Blue Hour","유리 정원 GLASS","자정의 라디오","소년, 바다, 카메라","차가운 별 Polaris","겨울 소나타 : Frostlight","붉은 등대, Lighthouse","터널 너머의 너, Beyond","이름 없는 도시 NEON","먼지의 왕국 : DUST","복도 끝의 방","여섯 번째 계절"];
+  const OLD_SAMPLE_LOGLINE="1999년 여름 새벽 바다, 필름 카메라를 든 소년이 하얀 원피스의 소녀를 마주치고 차마 셔터를 누르지 못한 채 첫 마음을 품는다.";
+  const SAMPLE_CLEAN_KEY="epicrew_sampleCleanup.v1";
+  function cleanSampleData(){
+    if(Store.getItem(SAMPLE_CLEAN_KEY))return;
+    trash=(trash||[]).filter(t=>!(t&&(t.docId==="demo-x"||/^\[샘플\]/.test(t.label||""))));
+    scenarios.forEach(s=>(s.scenes||[]).forEach(sc=>{ if(Array.isArray(sc.gallery)) sc.gallery=sc.gallery.filter(g=>!(g&&g.sample)); }));
+    if(OLD_SAMPLE_TITLES.includes(projectTitle)) projectTitle="";
+    if((projectMeta.logline||"").trim()===OLD_SAMPLE_LOGLINE) projectMeta.logline="";
+    const tt=ttStore(); let ttChanged=false;
+    OLD_SAMPLE_TITLES.forEach(t=>{ if(tt[t]){ delete tt[t]; ttChanged=true; } });
+    if(ttChanged) ttSaveStore(tt);
+    persistLocal();
+    Store.setItem(SAMPLE_CLEAN_KEY, new Date().toISOString());
+  }
+  function hasProject(){
+    if((projectTitle||"").trim())return true;
+    if(scenarios.some(s=>(s.text||"").trim()||(s.scenes||[]).length))return true;
+    if(projectCast.chars.length||projectLocs.locs.length)return true;
+    return !!((projectMeta.logline||"").trim()||projectMeta.keyImage);
+  }
+  // 프로젝트 전체를 지우고 빈 상태로 되돌린다 (크루 기본 설정은 다시 자동으로 채워짐).
+  function resetProject(){
+    saveActiveFromUI();
+    const first=newScenarioObj("스토리 1");
+    scenarios=[first]; activeId=first.id; scenes=first.scenes; cutsByScene=first.cutsByScene;
+    trash=[]; projectTitle="";
+    projectMeta={genre:"",logline:"",cast:"",aspect:"",resolution:"",runtime:""};
+    projectCast={chars:[],rels:[],relpos:{}}; projectLocs={locs:[]};
+    try{ Store.removeItem(TT_KEY); }catch(_){}
+    treeOpen.add("grp-scn"); treeOpen.add(activeId);
+    loadActiveIntoUI(); fillProjectForm(); setTopTitle(); renderTree();
+    persistLocal(); renderIndex();
   }
   function renderIndex(){
     const store=ttStore();
-    let h='';
-    HOME.forEach((sec,si)=>{
-      h+='<div class="rp-section"><div class="rp-h">'+esc(sec.h)+'</div><div class="rp-grid">';
-      if(si===0){
-        h+='<div class="rp-newcard" id="idx-new">'+
-             '<div class="rp-newthumb"><span class="rp-newplus">+</span></div>'+
-             '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title">시작하기 →</div></div><div class="rp-sub" style="margin-top:2px">아이디어로 바로 시작하기</div></div>'+
-           '</div>';
-      }
-      sec.cards.forEach((c,ci)=>{
-        h+='<div class="rp-card'+(ci===0?" first":"")+'" data-s="'+si+'" data-c="'+ci+'">'+
-           '<div class="rp-thumb" style="background:'+c.g+'">'+
-             ttOverlayHTML(store[c.t])+
-             '<button class="rp-ttedit" data-ttedit title="썸네일 제목 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>'+
-             '<div class="rp-ov"><div class="rp-ov-title">'+esc(c.t)+'</div>'+
-               (c.lg?'<div class="rp-ov-logline">'+esc(c.lg)+'</div>':'')+
-               '<div class="rp-ov-tags">'+(c.gr?'<span class="rp-ov-tag">'+esc(c.gr)+'</span>':'')+(c.ch?'<span class="rp-ov-tag ch">주연 '+esc(c.ch)+'</span>':'')+'</div>'+
-             '</div>'+
+    const has=hasProject();
+    const title=(projectTitle||"").trim()||"제목 없는 프로젝트";
+    const ki=has?ppKeyImage(null):null;
+    let h='<div class="rp-section"><div class="rp-h">내 프로젝트</div><div class="rp-grid">';
+    h+='<div class="rp-newcard" id="idx-new">'+
+         '<div class="rp-newthumb"><span class="rp-newplus">+</span></div>'+
+         '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title">시작하기 →</div></div><div class="rp-sub" style="margin-top:2px">아이디어로 바로 시작하기</div></div>'+
+       '</div>';
+    if(has){
+      const lg=(projectMeta.logline||"").trim(), gr=(projectMeta.genre||"").trim();
+      const kiHTML=ki?(ki.url?'<img class="rp-img" src="'+esc(ki.url)+'" alt="">':'<div class="rp-img rp-svgimg">'+ki.svg+'</div>'):'';
+      h+='<div class="rp-card first" id="idx-proj">'+
+         '<div class="rp-thumb" style="background:'+PROJ_GRAD+'">'+kiHTML+
+           ttOverlayHTML(store[title])+
+           '<button class="rp-ttedit" data-ttedit title="썸네일 제목 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>'+
+           '<div class="rp-ov"><div class="rp-ov-title">'+esc(title)+'</div>'+
+             (lg?'<div class="rp-ov-logline">'+esc(lg)+'</div>':'')+
+             '<div class="rp-ov-tags">'+(gr?'<span class="rp-ov-tag">'+esc(gr)+'</span>':'')+'</div>'+
            '</div>'+
-           '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title">'+esc(c.t)+'</div><div class="rp-date">'+esc(relKo(c.e))+'</div></div></div>'+
-           '</div>';
-      });
-      h+='</div></div>';
-    });
+         '</div>'+
+         '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title rp-title-link">'+esc(title)+'</div><button class="rp-del" data-projdel title="프로젝트 삭제">삭제</button></div></div>'+
+         '</div>';
+    }
+    h+='</div>';
+    if(!has) h+='<div class="rp-empty">아직 프로젝트가 없어요. 위 입력창에 아이디어를 적거나 ‘시작하기’를 눌러 첫 작품을 만들어 보세요.</div>';
+    h+='</div>';
     $("#idx-sections").innerHTML=h;
     { const nb=$("#idx-new"); if(nb)nb.addEventListener("click",()=>{ neIdeaPrefill=null; openNewEpic(); }); }
-    $("#idx-sections").querySelectorAll(".rp-card").forEach((card,idx)=>{
-      const img=(typeof BAKED_IMAGES!=="undefined"&&BAKED_IMAGES[idx])?BAKED_IMAGES[idx]:null;
-      if(img){
-        const thumb=card.querySelector(".rp-thumb");
-        const im=document.createElement("img"); im.className="rp-img"; im.src=img; im.alt="";
-        thumb.insertBefore(im,thumb.firstChild);
-      }
-      const c=HOME[+card.dataset.s].cards[+card.dataset.c];
+    const card=$("#idx-proj");
+    if(card){
+      const c={t:title,g:PROJ_GRAD}, img=(ki&&ki.url)||null;
       const ttb=card.querySelector("[data-ttedit]"); if(ttb)ttb.addEventListener("click",e=>{e.stopPropagation();openThumbTitle(c,img);});
-      const titleEl=card.querySelector(".rp-title");
-      titleEl.classList.add("rp-title-link");
-      titleEl.addEventListener("click",e=>{e.stopPropagation();navLoad(()=>openPlanPage(c&&c.t, img));});
-      const thumbEl=card.querySelector(".rp-thumb");
-      if(thumbEl){thumbEl.style.cursor="pointer"; thumbEl.addEventListener("click",e=>{e.stopPropagation();navLoad(()=>openPlanPage(c&&c.t, img));});}
-    });
+      const open=e=>{e.stopPropagation();navLoad(()=>openPlanPage());};
+      card.querySelector(".rp-title").addEventListener("click",open);
+      const thumbEl=card.querySelector(".rp-thumb"); thumbEl.style.cursor="pointer"; thumbEl.addEventListener("click",open);
+      card.querySelector("[data-projdel]").addEventListener("click",async e=>{e.stopPropagation();
+        const ok=await confirmDialog("‘"+title+"’ 프로젝트를 삭제할까요? 스토리·장면·컷·인물·장소·휴지통이 모두 지워지고 되돌릴 수 없어요.");
+        if(!ok)return; resetProject(); toast("프로젝트를 삭제했습니다. 새로 시작해 보세요.");
+      });
+    }
   }
   /* ===== 썸네일 제목 오버레이 ===== */
   const TT_KEY="epicrew_thumbtitles";
@@ -2192,7 +2177,7 @@
     renderTree();
     requestAnimationFrame(()=>{normalize();applyLayout();});
   }
-  function goIndex(){if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage(); $("#index").classList.remove("hidden"); if(typeof closePlanPage==="function")closePlanPage();}
+  function goIndex(){if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage(); $("#index").classList.remove("hidden"); if(typeof closePlanPage==="function")closePlanPage(); persistLocal(); renderIndex();}
   function navLoad(cb,delay){
     const el=$("#navload");
     if(!el){cb();return;}
@@ -2467,10 +2452,6 @@
   function openPlanPage(title,img){
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
     if(title)projectTitle=title;
-    if(!projectMeta.logline||!projectMeta.logline.trim()){
-      projectMeta.logline="1999년 여름 새벽 바다, 필름 카메라를 든 소년이 하얀 원피스의 소녀를 마주치고 차마 셔터를 누르지 못한 채 첫 마음을 품는다.";
-      persistLocal();
-    }
     ppFallbackImg=img||null;
     if($("#charpage").classList.contains("show"))closeCharPage();if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
     if($("#sw").classList.contains("show"))closeSceneWorkspace();
@@ -2553,7 +2534,6 @@
     if($("#charpage").classList.contains("show"))closeCharPage();if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
     swSceneId=id; swSelCut=-1; swStage="storyboard"; swMode="image"; swRefs=[]; swSceneEdit=false; swEditCut=-1; sbSel.clear();
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
-    if(sc&&(!sc.gallery||!sc.gallery.length)) sc.gallery=sampleGallery();
     setTopTitle();
     if(swPrevTreeCol===null)swPrevTreeCol=collapsed.tree;
     swVInit=false; swHInit=false;
@@ -2580,7 +2560,6 @@
     if(!id||id===swSceneId)return;
     swSceneId=id; swSelCut=-1; swStage="storyboard"; swMode="image"; swRefs=[]; swSceneEdit=false; swEditCut=-1;
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
-    if(sc&&(!sc.gallery||!sc.gallery.length)) sc.gallery=sampleGallery();
     setTopTitle();
     renderSWCrew(); renderSWSceneSel(); updateSWContext();
     setSWStage("storyboard");
@@ -3402,56 +3381,6 @@
       vt.querySelectorAll("[data-sbview]").forEach(x=>x.classList.toggle("on",x.dataset.sbview===sbView));
       renderSBBoard();
     })); }
-  function sampleGallery(){
-    const sets=[
-      {a:"#2b3a57",b:"#0d1626",t:"교실 창가",sun:1},
-      {a:"#5a4026",b:"#1d130a",t:"골목 노을",sun:1},
-      {a:"#2f5040",b:"#0e1f17",t:"놀이터",sun:0},
-      {a:"#532f3c",b:"#1c0e15",t:"신애 클로즈업",sun:0},
-      {a:"#3a2f55",b:"#140e24",t:"버스 안",sun:0},
-      {a:"#554a26",b:"#1d190a",t:"문방구",sun:1},
-      {a:"#26455a",b:"#0a181f",t:"비 오는 거리",sun:0},
-      {a:"#42532a",b:"#161d0b",t:"운동장",sun:1},
-      {a:"#5a2a2a",b:"#1d0a0a",t:"정우 뒷모습",sun:0},
-      {a:"#2a2a35",b:"#0b0b11",t:"밤 골목",sun:0},
-      {a:"#1f3a4a",b:"#0a161d",t:"눈 내리는 창",sun:0},
-      {a:"#4a3552",b:"#180f1f",t:"복도",sun:0},
-      {a:"#4f4030",b:"#1c1509",t:"오락실",sun:1},
-      {a:"#2c4a3a",b:"#0d1c14",t:"공원 벤치",sun:1},
-      {a:"#3f2a45",b:"#150c18",t:"신애 방",sun:0},
-      {a:"#52473a",b:"#1c160e",t:"분식집",sun:1},
-      {a:"#243f52",b:"#0a161d",t:"육교 위",sun:0},
-      {a:"#46502c",b:"#171c0d",t:"학교 정문",sun:1},
-      {a:"#4f3030",b:"#1c0e0e",t:"골목 모퉁이",sun:0},
-      {a:"#30303f",b:"#0c0c14",t:"가로등 아래",sun:0},
-      {a:"#2b4555",b:"#0a181f",t:"버스 정류장",sun:0},
-      {a:"#5a4a2a",b:"#1d180a",t:"노을 옥상",sun:1},
-      {a:"#2f4a44",b:"#0e1c19",t:"분수대",sun:0},
-      {a:"#4a2f48",b:"#180e17",t:"정우 클로즈업",sun:0},
-      {a:"#3a3258",b:"#100e22",t:"기차 안",sun:0},
-      {a:"#55502c",b:"#1d1a0a",t:"슈퍼 앞",sun:1},
-      {a:"#264a50",b:"#0a1b1d",t:"비 갠 거리",sun:0},
-      {a:"#3f5230",b:"#141c0c",t:"공터",sun:1},
-      {a:"#5a3030",b:"#1d0c0c",t:"두 사람",sun:0},
-      {a:"#27272f",b:"#0a0a10",t:"눈길",sun:0}
-    ];
-    return sets.map((s,i)=>{
-      const g="sg"+i+Math.random().toString(36).slice(2,6);
-      const sun=s.sun?'<circle cx="236" cy="60" r="22" fill="#ffd79a" opacity=".5"/><circle cx="236" cy="60" r="40" fill="#ffd79a" opacity=".12"/>':"";
-      const fig=(i%3===0)?'<ellipse cx="160" cy="158" rx="26" ry="40" fill="#000" opacity=".4"/><circle cx="160" cy="120" r="13" fill="#000" opacity=".4"/>':"";
-      const svg='<svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">'+
-        '<defs><linearGradient id="'+g+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+s.a+'"/><stop offset="1" stop-color="'+s.b+'"/></linearGradient>'+
-        '<radialGradient id="v'+g+'" cx="50%" cy="46%" r="72%"><stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>'+
-        '<rect width="320" height="180" fill="url(#'+g+')"/>'+sun+
-        '<rect x="0" y="118" width="320" height="62" fill="#000" opacity=".26"/>'+fig+
-        '<rect width="320" height="180" fill="url(#v'+g+')"/>'+
-        '<text x="12" y="25" font-family="monospace" font-size="11" fill="#fff" opacity=".82">SHOT '+String(i+1).padStart(2,"0")+'</text>'+
-        '<text x="12" y="169" font-family="sans-serif" font-size="11" fill="#fff" opacity=".8">'+s.t+'</text>'+
-        '<text x="296" y="169" text-anchor="end" font-family="monospace" font-size="9.5" fill="#fff" opacity=".5">16:9</text>'+
-        '</svg>';
-      return {svg, sample:true, kind:"image"};
-    });
-  }
   function closeSceneWorkspace(){
     $("#sw").classList.remove("show"); document.body.classList.remove("sw-open"); $("#sw").style.left=""; swSceneId=null; setTopTitle();
     if(swPrevTreeCol!==null){collapsed.tree=swPrevTreeCol; swPrevTreeCol=null; normalize(); applyLayout();}
