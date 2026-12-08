@@ -120,6 +120,77 @@
     const base={401:"API 키가 올바르지 않습니다. 설정에서 키를 확인하세요.",403:"이 API 키로는 해당 모델을 쓸 수 없습니다.",404:"모델을 찾을 수 없습니다.",429:"요청이 많거나 사용 한도에 도달했습니다. 잠시 후 다시 시도하세요.",529:"API 서버가 혼잡합니다. 잠시 후 다시 시도하세요."}[status];
     return (base||("요청 실패 ("+status+")"))+(msg&&!base?(": "+msg):"");
   }
+  /* ===== AI 사용 비용 표시 =====
+     Claude를 부르는 작업마다 화면 아래에 작은 팝업을 띄운다.
+     - 시작할 때: 보내는 글의 길이로 계산한 '예상 비용'
+     - 끝났을 때: API 응답의 usage(입력·출력 토큰)로 계산한 '실제 비용'과 오늘 누적
+     단가는 Anthropic 공식 가격(1백만 토큰당 달러, 2026-12 기준), 원화는 고정 환율로 대략 환산한다.
+     여러 번 호출하는 작업(AI 채팅의 도구 실행 등)은 aiCostBegin()~aiCostEnd() 사이를 한 작업으로 묶는다. */
+  const AI_PRICE={"claude-opus-5-5":{in:4,out:20},"claude-sonnet-5-5":{in:2,out:10},"claude-fable-5-1":{in:10,out:50},
+    "claude-opus-5":{in:5,out:25},"claude-opus-4-8":{in:5,out:25},"claude-sonnet-5":{in:2,out:10},"claude-haiku-5-5":{in:0.1,out:0.5}};
+  const AI_WEB_SEARCH_USD=0.01;     // 웹 검색 1회 ($10 / 1,000회)
+  const USD_KRW=1450;               // 원화 환산용 대략 환율
+  const AI_EST_OUT=2000;            // 예상 출력 토큰 (생각 + 답변, 작업마다 다름)
+  const AI_USAGE_KEY="epicrew_aiusage.v1";
+  function aiPrice(m){ return AI_PRICE[m]||AI_PRICE[AI_DEFAULT_MODEL]; }
+  function aiKrw(usd){ const w=usd*USD_KRW; if(!w)return "0원"; return (w<1?"1원 미만":(w<10?w.toFixed(1):Math.round(w).toLocaleString("ko-KR"))+"원"); }
+  function aiCostUsd(model,u){
+    const p=aiPrice(model); if(!u)return 0;
+    const inTok=(u.input_tokens||0)+(u.cache_creation_input_tokens||0)*1.25+(u.cache_read_input_tokens||0)*0.1;
+    const web=((u.server_tool_use||{}).web_search_requests||0)*AI_WEB_SEARCH_USD;
+    return inTok/1e6*p.in+(u.output_tokens||0)/1e6*p.out+web;
+  }
+  // 입력 토큰 추정: 한글은 대략 글자당 1토큰, 그 밖은 3.5글자당 1토큰. 실제 값과 비교해 보정 비율을 계속 맞춘다.
+  function aiUsageStore(){ try{ const d=JSON.parse(Store.getItem(AI_USAGE_KEY)||"null"); if(d&&typeof d==="object")return d; }catch(_){} return {}; }
+  function aiEstInTokens(body){
+    const t=JSON.stringify(body); let ko=0; for(let i=0;i<t.length;i++){ const c=t.charCodeAt(i); if(c>=0xAC00&&c<=0xD7A3)ko++; }
+    const raw=ko+(t.length-ko)/3.5;
+    const r=Number(aiUsageStore().ratio)||1;
+    return Math.round(raw*Math.max(0.3,Math.min(3,r))+ (body.tools?body.tools.length*120:0));
+  }
+  function aiRecordUsage(usd,estIn,realIn){
+    const d=aiUsageStore(), today=new Date().toLocaleDateString("sv-SE");
+    if(d.day!==today){ d.day=today; d.usd=0; d.calls=0; }
+    d.usd=(d.usd||0)+usd; d.calls=(d.calls||0)+1;
+    if(estIn>0&&realIn>0){ const r0=Number(d.ratio)||1, rNow=r0*realIn/estIn; d.ratio=Math.round((r0*0.6+rNow*0.4)*1000)/1000; }
+    try{ Store.setItem(AI_USAGE_KEY,JSON.stringify(d)); }catch(_){}
+    return d.usd;
+  }
+  // 팝업
+  let aiCostCur=null;
+  function aiCostWrap(){ let w=document.getElementById("aicost"); if(!w){ w=document.createElement("div"); w.id="aicost"; document.body.appendChild(w); } return w; }
+  function aiJobLabel(){
+    const b=document.getElementById("busy"), m=document.getElementById("busy-msg");
+    let t=(b&&!b.hidden&&m)?(m.textContent||""):"";
+    t=t.replace(/\s*(하는|는)?\s*중입니다[….]*\s*$/,"").replace(/[….]+$/,"").trim();
+    return t||"AI 작업";
+  }
+  function aiCostBegin(label){
+    const el=document.createElement("div"); el.className="aicost-pop run";
+    el.addEventListener("click",()=>el.remove());
+    aiCostWrap().appendChild(el);
+    const job={label:label||aiJobLabel(),el,est:0,usd:0,inTok:0,outTok:0,calls:0,model:"",failed:false};
+    aiCostCur=job; aiCostRender(job); return job;
+  }
+  function aiCostRender(job){
+    const run=job.el.classList.contains("run");
+    let h='<div class="ac-t">'+esc(job.label)+(job.model?' <span>· '+esc(AI_MODELS[job.model]||job.model)+'</span>':'')+'</div>';
+    if(run) h+='<div class="ac-v">예상 약 '+aiKrw(job.est)+(job.multi?'부터':'')+(job.calls?' · 지금까지 '+aiKrw(job.usd):'')+'<span class="ac-spin"></span></div>';
+    else if(job.cancelled&&!job.calls) h+='<div class="ac-v">취소 · 비용 없음</div>';
+    else if(job.failed&&!job.calls) h+='<div class="ac-v">실패 · 비용 없음</div>';
+    else h+='<div class="ac-v"><b>실제 '+aiKrw(job.usd)+'</b> <span class="ac-s">(예상 '+aiKrw(job.est)+')</span></div>'+
+      '<div class="ac-s">입력 '+job.inTok.toLocaleString("ko-KR")+' · 출력 '+job.outTok.toLocaleString("ko-KR")+' 토큰'+(job.calls>1?' · '+job.calls+'회 호출':'')+'</div>'+
+      '<div class="ac-s">오늘 누적 '+aiKrw(Number(aiUsageStore().usd)||0)+' · 1달러≈'+USD_KRW.toLocaleString("ko-KR")+'원</div>';
+    job.el.innerHTML=h;
+  }
+  function aiCostEnd(job){
+    job=job||aiCostCur; if(!job)return;
+    if(aiCostCur===job)aiCostCur=null;
+    job.el.classList.remove("run"); aiCostRender(job);
+    setTimeout(()=>{ job.el.classList.add("out"); setTimeout(()=>job.el.remove(),400); }, job.calls?9000:4000);
+  }
+
+  const AI_CANCELLED="사용자가 취소했습니다.";
   async function aiRequest(o){
     const key=(loadApiKeys().anthropic||"").trim();
     if(!key)throw new Error("NO_KEY");
@@ -127,15 +198,35 @@
     const body={model,max_tokens:o.maxTokens||16000,messages:o.messages,fallbacks:"default"};
     if(o.system)body.system=o.system;
     if(o.tools&&o.tools.length)body.tools=o.tools;
-    const res=await fetch(AI_ENDPOINT,{
-      method:"POST",
-      headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-beta":"server-side-fallback-2026-07-01",
-        "anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},
-      body:JSON.stringify(body)});
-    if(!res.ok){ const tx=await res.text().catch(()=>""); throw new Error(aiErrorText(res.status,tx)); }
-    const data=await res.json();
-    if(data.stop_reason==="refusal")throw new Error("AI가 이 요청을 처리하지 않았습니다. 표현을 바꿔 다시 시도해 보세요.");
-    return data;
+    // 비용 표시: 진행 중인 작업이 없으면 이 호출 하나를 작업으로 삼는다.
+    const own=!aiCostCur, job=aiCostCur||aiCostBegin();
+    const estIn=aiEstInTokens(body), p=aiPrice(model);
+    const estUsd=estIn/1e6*p.in+Math.min(body.max_tokens,AI_EST_OUT)/1e6*p.out;
+    if(!job.calls||own)job.est+=estUsd; job.model=model; aiCostRender(job);
+    // 작업마다 처음 한 번, 예상 비용을 보여 주고 진행할지 묻는다.
+    if(!job.asked){
+      job.asked=true;
+      const ok=await confirmDialog("["+job.label+"] "+(AI_MODELS[model]||model)+"\n예상 비용: 약 "+aiKrw(job.est)+(job.multi?" 부터 (단계가 많으면 늘어날 수 있어요)":"")+
+        "\n오늘 누적: "+aiKrw(Number(aiUsageStore().usd)||0)+"\n\n진행할까요?","진행");
+      if(!ok){ job.cancelled=true; if(own)aiCostEnd(job); throw new Error(AI_CANCELLED); }
+    }
+    try{
+      const res=await fetch(AI_ENDPOINT,{
+        method:"POST",
+        headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-beta":"server-side-fallback-2026-07-01",
+          "anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},
+        body:JSON.stringify(body)});
+      if(!res.ok){ const tx=await res.text().catch(()=>""); throw new Error(aiErrorText(res.status,tx)); }
+      const data=await res.json();
+      const u=data.usage||{}, realModel=data.model||model, usd=aiCostUsd(realModel,u);
+      job.calls++; job.usd+=usd; job.model=realModel;
+      job.inTok+=(u.input_tokens||0)+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0); job.outTok+=(u.output_tokens||0);
+      aiRecordUsage(usd,estIn,(u.input_tokens||0)+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0));
+      aiCostRender(job);
+      if(data.stop_reason==="refusal")throw new Error("AI가 이 요청을 처리하지 않았습니다. 표현을 바꿔 다시 시도해 보세요.");
+      return data;
+    }catch(e){ job.failed=true; throw e; }
+    finally{ if(own)aiCostEnd(job); }
   }
   function aiText(data){ return ((data&&data.content)||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim(); }
 
@@ -169,7 +260,10 @@
 
   /* ===== Toast / loading ===== */
   let toastT;
-  function toast(msg,err){const el=$("#toast");el.textContent=msg;el.classList.toggle("err",!!err);
+  function toast(msg,err){
+    // AI 작업을 비용 확인 창에서 취소한 경우는 오류가 아니라 안내로 보여 준다.
+    if(typeof msg==="string"&&msg.indexOf("사용자가 취소했습니다")>=0){ msg="취소했습니다. 비용은 나가지 않았어요."; err=false; }
+    const el=$("#toast");el.textContent=msg;el.classList.toggle("err",!!err);
     el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("show"),2600);}
   let busyN=0;
   function showBusy(msg){busyN++; const m=$("#busy-msg"); if(m)m.textContent=msg||"작업 중…"; const b=$("#busy"); if(b)b.hidden=false;}
@@ -537,6 +631,7 @@
       renderScenes();renderCuts();updateHighlight();
       toast(scenes.length+"개 장면으로 분할했습니다.");
     }catch(e){
+      if(e&&e.message===AI_CANCELLED){ renderScenes(); toast("장면 분석을 취소했습니다."); return; }
       scenesBody.innerHTML='<div class="empty"><div class="big">분석에 실패했습니다</div><div class="sub">'+esc(e.message)+' — 잠시 후 다시 시도하세요.</div></div>';
       toast("장면 분석 실패: "+e.message,true);
     }finally{btnAnalyze.classList.remove("loading"); btnAnalyze.disabled=false; hideBusy();}
@@ -3681,9 +3776,10 @@
   $("#lb-close").addEventListener("click",closeLightbox);
   $("#lightbox").addEventListener("mousedown",e=>{if(e.target===$("#lightbox"))closeLightbox();});
   let cfResolve=null;
-  function confirmDialog(msg){
+  function confirmDialog(msg,okLabel){
     return new Promise(res=>{
-      const ov=$("#confirm"); $("#confirm-msg").textContent=msg; ov.classList.add("show"); cfResolve=res;
+      if(cfResolve){ const prev=cfResolve; cfResolve=null; prev(false); }
+      const ov=$("#confirm"); $("#confirm-msg").textContent=msg; $("#confirm-ok").textContent=okLabel||"계속"; ov.classList.add("show"); cfResolve=res;
     });
   }
   function cfClose(v){const ov=$("#confirm"); if(ov)ov.classList.remove("show"); const r=cfResolve; cfResolve=null; if(r)r(v);}
@@ -4460,6 +4556,8 @@
       aiMsgs.push({role:"user",content:"[현재 앱 상태]\n"+aiBuildContext()+"\n\n[사용자 요청]\n"+t});
       let thinking=aiAppend("bot","생각 중…");
       aiBusyFlag=true;
+      const costJob=aiCostBegin("AI 채팅");
+      costJob.multi=true;   // 도구를 실행하며 여러 번 호출할 수 있어 예상은 첫 호출 기준
       let snap=null, changed=false, lastText="";
       try{
         for(let step=0;step<16;step++){
@@ -4504,11 +4602,14 @@
         if(err&&err.message==="NO_KEY"){
           thinking.textContent="Anthropic API 키가 없어요. 아래에 키를 입력하면 바로 시작할 수 있어요.";
           aiRenderGate();
+        }else if(err&&err.message===AI_CANCELLED){
+          thinking.textContent="취소했어요. 비용은 나가지 않았어요.";
         }else{
           thinking.textContent="호출에 실패했습니다: "+(err&&err.message||"알 수 없는 오류");
         }
         if(changed&&snap)aiUndoButton(thinking,snap);
       }finally{
+        aiCostEnd(costJob);
         aiBusyFlag=false; log.scrollTop=log.scrollHeight;
       }
     }
