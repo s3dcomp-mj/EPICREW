@@ -2068,6 +2068,8 @@
     const heroTitle=$("#idx-hero-title"); if(heroTitle)heroTitle.textContent=GREET;
     const homeTa=$("#idea-home-ta"), homeSend=$("#idea-home-send"), pop=$("#ideapop"), popClose=$("#ideapop-close");
     let history=[{role:"assistant",content:GREET}], busy=false;
+    const ideaSid="idea"+Date.now();
+    function ideaArchive(){ if(!history.some(m=>m.role==="user"))return; const d=chatLoad(); const i=d.ideas.findIndex(x=>x.id===ideaSid); const e={id:ideaSid,at:Date.now(),msgs:history.slice()}; if(i>=0)d.ideas[i]=e; else d.ideas.push(e); chatSave(d); }
     function render(){
       let h="";
       history.forEach(m=>{h+='<div class="idea-bub '+(m.role==="user"?"u":"a")+'">'+(m.role==="user"?esc(m.content):renderRich(m.content))+'</div>';});
@@ -2083,7 +2085,7 @@
         const reply=await callChat(history.map(m=>({role:m.role,content:m.content})), IDEA_SYS);
         history.push({role:"assistant",content:reply});
       }catch(e){ history.push({role:"assistant",content:"(오류) "+e.message}); }
-      busy=false; send.disabled=false; render();
+      busy=false; send.disabled=false; render(); ideaArchive();
     }
     async function startFromIdea(){
       if(busy)return;
@@ -4203,6 +4205,10 @@
   function normSec(v){const n=parseInt(String(v==null?"":v).replace(/[^0-9]/g,""),10);return isFinite(n)&&n>0?n:null;}
 
   /* ===== AI 어시스턴트 패널 ===== */
+  /* AI 대화 기록 저장 (오케스트레이터 패널 + 홈 아이디어 대화). 백업·클라우드에도 함께 담긴다. */
+  const CHAT_KEY="epicrew_chats.v1";
+  function chatLoad(){ try{ const d=JSON.parse(Store.getItem(CHAT_KEY)||"null"); if(d&&typeof d==="object")return {panel:Array.isArray(d.panel)?d.panel:[],ideas:Array.isArray(d.ideas)?d.ideas:[]}; }catch(_){} return {panel:[],ideas:[]}; }
+  function chatSave(d){ try{ d.panel=d.panel.slice(-300); d.ideas=d.ideas.slice(-50); Store.setItem(CHAT_KEY,JSON.stringify(d)); }catch(_){} }
   const AI_LS="epicrew_aipanel";
   let aiPanel={w:320,collapsed:false,model:""};
   let aiGateRefresh=null;
@@ -4280,6 +4286,13 @@
     });
     log.addEventListener("keydown",e=>{ if(e.target.id==="ai-key-input"&&e.key==="Enter"){ e.preventDefault(); const b=$("#ai-key-save"); if(b)b.click(); } });
     let aiMsgs=[], aiBusyFlag=false;
+    function aiLogSave(role,text){ const d=chatLoad(); d.panel.push({role,content:text,at:Date.now()}); chatSave(d); }
+    (function restoreAiLog(){
+      const past=chatLoad().panel; if(!past.length)return;
+      past.forEach(m=>aiAppend(m.role==="user"?"user":"bot",m.content));
+      aiMsgs=past.filter(m=>m.content&&!/^\(/.test(m.content)).slice(-20).map(m=>({role:m.role,content:m.content}));
+      while(aiMsgs.length&&aiMsgs[0].role!=="user")aiMsgs.shift();
+    })();
     function aiBuildContext(){
       const parts=[];
       parts.push("프로젝트: "+(projectTitle||"무제"));
@@ -4313,7 +4326,7 @@
       const t=(input.value||"").trim(); if(!t||aiBusyFlag)return;
       if(!aiPanel.model){ aiRenderGate(); toast("먼저 오케스트레이터를 선택하세요.",true); return; }
       input.value=""; aiAppend("user",t);
-      aiMsgs.push({role:"user",content:t});
+      aiMsgs.push({role:"user",content:t}); aiLogSave("user",t);
       if(aiMsgs.length>20)aiMsgs=aiMsgs.slice(-20);
       const thinking=aiAppend("bot","생각 중…");
       aiBusyFlag=true;
@@ -4322,7 +4335,7 @@
         const res=await callClaude(system,aiMsgs);
         const text=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim()||"(응답이 비어 있습니다)";
         thinking.textContent=text;
-        aiMsgs.push({role:"assistant",content:text});
+        aiMsgs.push({role:"assistant",content:text}); aiLogSave("assistant",text);
       }catch(err){
         if(err&&err.message==="NO_KEY"){
           thinking.textContent="Anthropic API 키가 없어요. 아래에 키를 입력하면 바로 시작할 수 있어요.";
@@ -4341,4 +4354,6 @@
     applyAiPanel();
     aiRenderGate();
   })();
+  /* 데이터 패널(js/datapanel.js)에서 쓰는 도구 */
+  window.EPI={toast,confirmDialog,persistLocal,showBusy,hideBusy,openSettings};
 })();

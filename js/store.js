@@ -3,21 +3,47 @@
    - 앱은 Store.getItem / setItem / removeItem 을 localStorage와 똑같이 동기적으로 쓴다.
    - 시작할 때 IndexedDB 내용을 메모리로 모두 불러오고(Store.ready), 쓰기는 모아서 IndexedDB에 저장한다.
    - 처음 실행 시 기존 localStorage 데이터를 IndexedDB로 옮긴다(원본은 백업으로 남겨둔다).
-   - IndexedDB를 쓸 수 없는 환경(일부 사생활 보호 모드 등)에서는 localStorage로 동작한다. */
+   - IndexedDB를 쓸 수 없는 환경(일부 사생활 보호 모드 등)에서는 localStorage로 동작한다.
+
+   ── 데이터 보호 장치 ──
+   1) 데이터 버전(SCHEMA_VERSION)과 이주(MIGRATIONS)
+      코드를 고치다가 저장 형식을 바꿔야 할 때는 기존 데이터를 버리지 말고,
+      아래 MIGRATIONS 목록에 "옛 형식 → 새 형식" 변환을 한 칸 추가하고 SCHEMA_VERSION을 1 올린다.
+      앱이 시작될 때 자동으로 변환하고, 변환 직전에 스냅샷을 남긴다.
+   2) 자동 스냅샷: 하루 한 번, 그리고 가져오기·이주·클라우드 덮어쓰기 직전에 전체 데이터를 복사해 둔다(최근 SNAP_KEEP개).
+   3) 전체 백업 내보내기 / 가져오기: Store.exportBackup() / Store.importBackup(). */
 (function () {
-  var DB_NAME = "epicrew", STORE_NAME = "kv", MIGRATED_KEY = "__migratedFromLocalStorage";
+  var DB_NAME = "epicrew", STORE_NAME = "kv", SNAP_STORE = "snapshots", DB_VERSION = 2;
+  var MIGRATED_KEY = "__migratedFromLocalStorage", SCHEMA_KEY = "__schemaVersion", MODTIME_KEY = "__modTimes";
+  var SCHEMA_VERSION = 1, SNAP_KEEP = 5, BACKUP_FORMAT = "epicrew-backup";
+  // 백업/클라우드에서 기본으로 빼는 키: API 키(비밀)와 내부 관리용 키.
+  var SECRET_KEYS = ["epicrew_apikeys", "epicrew_cloud"];
+
+  /* 데이터 형식 변환 목록. 예)
+     { to: 2, note: "장면에 mood 필드 추가", run: function (S) {
+         var d = JSON.parse(S.get("sceneWorkspace.save.v2") || "null"); if (!d) return;
+         d.scenarios.forEach(function (sc) { sc.scenes.forEach(function (s) { if (s.mood == null) s.mood = ""; }); });
+         S.set("sceneWorkspace.save.v2", JSON.stringify(d)); } } */
+  var MIGRATIONS = [];
+
   var cache = new Map(), dirty = new Map(), db = null, timer = null, mode = "indexeddb";
+  var listeners = [], locked = false, modTimes = {};
 
   function req(r) { return new Promise(function (res, rej) { r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
 
   function openDB() {
     return new Promise(function (res, rej) {
       if (!window.indexedDB) { rej(new Error("no indexedDB")); return; }
-      var r = indexedDB.open(DB_NAME, 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore(STORE_NAME); };
-      r.onsuccess = function () { res(r.result); };
+      var r = indexedDB.open(DB_NAME, DB_VERSION);
+      r.onupgradeneeded = function () {
+        var d = r.result;
+        if (!d.objectStoreNames.contains(STORE_NAME)) d.createObjectStore(STORE_NAME);
+        if (!d.objectStoreNames.contains(SNAP_STORE)) d.createObjectStore(SNAP_STORE, { keyPath: "id" });
+      };
+      r.onsuccess = function () { var d = r.result; d.onversionchange = function () { flush(); d.close(); }; res(d); };
       r.onerror = function () { rej(r.error); };
-      r.onblocked = function () { rej(new Error("indexedDB blocked")); };
+      // 다른 탭에 옛 버전 EPICREW가 열려 있으면 그 탭이 닫힐 때까지 기다린다(데이터가 비어 보이는 일을 막기 위해).
+      r.onblocked = function () { try { alert("EPICREW가 다른 탭에도 열려 있습니다. 다른 탭을 닫으면 이 탭이 이어서 열립니다."); } catch (_) {} };
     });
   }
 
@@ -54,6 +80,113 @@
   }
   function schedule() { if (!timer) timer = setTimeout(flush, 150); }
 
+  function isInternal(k) { return k.slice(0, 2) === "__"; }
+  function touch(k) {
+    if (isInternal(k)) return;
+    modTimes[k] = Date.now();
+    rawSet(MODTIME_KEY, JSON.stringify(modTimes));
+    listeners.forEach(function (fn) { try { fn(k); } catch (e) { console.error(e); } });
+  }
+  // 내부 쓰기(이주·가져오기·클라우드 반영용). 변경 알림은 보내지 않는다.
+  function rawSet(k, v) {
+    if (mode === "local") { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} return; }
+    if (v === null) cache.delete(k); else cache.set(k, v);
+    dirty.set(k, v); schedule();
+  }
+
+  function allKeys() {
+    if (mode === "local") { var a = []; try { for (var i = 0; i < localStorage.length; i++) a.push(localStorage.key(i)); } catch (_) {} return a; }
+    return Array.from(cache.keys());
+  }
+  function getRaw(k) { return mode === "local" ? (function () { try { return localStorage.getItem(k); } catch (_) { return null; } })() : (cache.has(k) ? cache.get(k) : null); }
+
+  // 사용자 데이터만 모은다(내부 키 제외, 필요하면 비밀 키도 제외).
+  function collect(includeSecrets) {
+    var out = {};
+    allKeys().forEach(function (k) {
+      if (k == null || isInternal(k)) return;
+      if (!includeSecrets && SECRET_KEYS.indexOf(k) >= 0) return;
+      var v = getRaw(k); if (v != null) out[k] = v;
+    });
+    return out;
+  }
+
+  /* ----- 스냅샷 ----- */
+  function snapTx(m) { return db.transaction(SNAP_STORE, m).objectStore(SNAP_STORE); }
+  function listSnapshots() {
+    if (!db) return Promise.resolve([]);
+    return req(snapTx("readonly").getAll()).then(function (a) {
+      return a.map(function (s) { return { id: s.id, at: s.at, reason: s.reason, size: s.size, keys: Object.keys(s.data || {}).length }; })
+              .sort(function (x, y) { return y.at - x.at; });
+    });
+  }
+  function takeSnapshot(reason) {
+    if (!db) return Promise.resolve(null);
+    flush();
+    var data = collect(true), size = 0;
+    for (var k in data) size += data[k].length;
+    if (!Object.keys(data).length) return Promise.resolve(null);
+    var snap = { id: "s" + Date.now() + Math.random().toString(36).slice(2, 6), at: Date.now(), reason: reason || "수동", size: size, schema: SCHEMA_VERSION, data: data };
+    return req(snapTx("readwrite").put(snap)).then(function () {
+      return listSnapshots().then(function (list) {
+        var os = snapTx("readwrite");
+        list.slice(SNAP_KEEP).forEach(function (s) { os.delete(s.id); });
+        return snap.id;
+      });
+    }).catch(function (e) { console.warn("[Store] 스냅샷 실패", e); return null; });
+  }
+  function getSnapshot(id) { return db ? req(snapTx("readonly").get(id)) : Promise.resolve(null); }
+  function dailySnapshot() {
+    return listSnapshots().then(function (list) {
+      var lastDaily = list.filter(function (s) { return s.reason === "자동(하루 1회)"; })[0];
+      if (!lastDaily || Date.now() - lastDaily.at > 20 * 3600 * 1000) return takeSnapshot("자동(하루 1회)");
+    });
+  }
+
+  /* ----- 데이터 버전 이주 ----- */
+  function runMigrations() {
+    var cur = parseInt(getRaw(SCHEMA_KEY), 10) || 1;
+    if (cur > SCHEMA_VERSION) { console.warn("[Store] 데이터가 이 코드보다 새 버전입니다(" + cur + " > " + SCHEMA_VERSION + "). 데이터를 건드리지 않습니다."); Store.newerData = true; return; }
+    var todo = MIGRATIONS.filter(function (m) { return m.to > cur && m.to <= SCHEMA_VERSION; }).sort(function (a, b) { return a.to - b.to; });
+    var p = todo.length ? takeSnapshot("데이터 형식 업데이트 전 (v" + cur + ")") : Promise.resolve();
+    return p.then(function () {
+      var api = { get: getRaw, set: function (k, v) { rawSet(k, v == null ? null : String(v)); }, keys: allKeys };
+      todo.forEach(function (m) { console.info("[Store] 데이터 형식 v" + m.to + "로 변환: " + (m.note || "")); m.run(api); cur = m.to; });
+      rawSet(SCHEMA_KEY, String(SCHEMA_VERSION)); flush();
+    });
+  }
+
+  /* ----- 백업 내보내기 / 가져오기 ----- */
+  function exportBackup(opts) {
+    opts = opts || {}; flush();
+    return { format: BACKUP_FORMAT, formatVersion: 1, app: "EPICREW", schemaVersion: SCHEMA_VERSION,
+             exportedAt: new Date().toISOString(), includesSecrets: !!opts.includeSecrets, data: collect(!!opts.includeSecrets) };
+  }
+  function validateBackup(obj) {
+    if (!obj || typeof obj !== "object" || obj.format !== BACKUP_FORMAT || !obj.data || typeof obj.data !== "object") throw new Error("EPICREW 백업 파일이 아닙니다.");
+    if ((obj.schemaVersion || 1) > SCHEMA_VERSION) throw new Error("이 백업은 더 새 버전의 앱에서 만들어졌습니다. 앱을 최신으로 받은 뒤 가져오세요.");
+    return obj;
+  }
+  // 현재 데이터를 백업의 데이터로 통째로 바꾼다(스냅샷을 먼저 남김). API 키는 백업에 없으면 지금 것을 유지한다.
+  function replaceAll(data, schema, reason) {
+    return takeSnapshot(reason || "가져오기 전").then(function () {
+      var keep = {};
+      SECRET_KEYS.forEach(function (k) { if (!(k in data)) { var v = getRaw(k); if (v != null) keep[k] = v; } });
+      allKeys().forEach(function (k) { if (k != null && !isInternal(k)) rawSet(k, null); });
+      Object.keys(data).forEach(function (k) { if (!isInternal(k)) rawSet(k, String(data[k])); });
+      Object.keys(keep).forEach(function (k) { rawSet(k, keep[k]); });
+      rawSet(SCHEMA_KEY, String(schema || 1)); // 다음 시작 때 이주가 필요하면 자동 실행된다.
+      modTimes = {}; Object.keys(data).forEach(function (k) { modTimes[k] = Date.now(); });
+      rawSet(MODTIME_KEY, JSON.stringify(modTimes));
+      flush();
+      return new Promise(function (res) { setTimeout(res, 300); });
+    });
+  }
+  function importBackup(obj) { validateBackup(obj); return replaceAll(obj.data, obj.schemaVersion, "가져오기 전"); }
+  function restoreSnapshot(id) {
+    return getSnapshot(id).then(function (s) { if (!s) throw new Error("스냅샷을 찾을 수 없습니다."); return replaceAll(s.data, s.schema, "스냅샷 복원 전"); });
+  }
+
   var Store = {
     get mode() { return mode; },
     getItem: function (k) {
@@ -61,20 +194,43 @@
       k = String(k); return cache.has(k) ? cache.get(k) : null;
     },
     setItem: function (k, v) {
-      if (mode === "local") { localStorage.setItem(k, v); return; }
-      k = String(k); v = String(v); cache.set(k, v); dirty.set(k, v); schedule();
+      if (locked) return;
+      k = String(k); v = String(v);
+      if (mode === "local") { localStorage.setItem(k, v); touch(k); return; }
+      if (cache.get(k) === v) return; // 값이 그대로면 저장·동기화하지 않는다.
+      cache.set(k, v); dirty.set(k, v); touch(k); schedule();
     },
     removeItem: function (k) {
-      if (mode === "local") { try { localStorage.removeItem(k); } catch (_) {} return; }
-      k = String(k); cache.delete(k); dirty.set(k, null); schedule();
+      if (locked) return;
+      k = String(k);
+      if (mode === "local") { try { localStorage.removeItem(k); } catch (_) {} touch(k); return; }
+      if (!cache.has(k)) return;
+      cache.delete(k); dirty.set(k, null); touch(k); schedule();
     },
-    flush: flush
+    flush: flush,
+    // 데이터 보호용 공개 기능
+    SCHEMA_VERSION: SCHEMA_VERSION, SECRET_KEYS: SECRET_KEYS,
+    keys: allKeys, collect: collect, modTime: function (k) { return modTimes[k] || 0; },
+    rawSet: function (k, v) { rawSet(k, v); }, setModTime: function (k, t) { modTimes[k] = t; rawSet(MODTIME_KEY, JSON.stringify(modTimes)); },
+    onChange: function (fn) { listeners.push(fn); },
+    // 가져오기·복원 직후 새로고침할 때, 화면에 남은 옛 데이터가 다시 저장되지 않도록 잠근다.
+    lock: function () { locked = true; },
+    exportBackup: exportBackup, importBackup: importBackup, validateBackup: validateBackup, replaceAll: replaceAll,
+    listSnapshots: listSnapshots, takeSnapshot: takeSnapshot, restoreSnapshot: restoreSnapshot,
+    // 브라우저가 저장소를 함부로 지우지 않도록 요청(가능한 브라우저에서만).
+    persist: function () { try { if (navigator.storage && navigator.storage.persist) return navigator.storage.persist(); } catch (_) {} return Promise.resolve(false); },
+    usage: function () { try { if (navigator.storage && navigator.storage.estimate) return navigator.storage.estimate(); } catch (_) {} return Promise.resolve(null); }
   };
 
   Store.ready = openDB()
     .then(function (d) { db = d; return loadAll(); })
     .then(migrateFromLocalStorage)
-    .catch(function (e) { console.warn("[Store] IndexedDB를 쓸 수 없어 localStorage로 동작합니다.", e); mode = "local"; });
+    .catch(function (e) { console.warn("[Store] IndexedDB를 쓸 수 없어 localStorage로 동작합니다.", e); mode = "local"; })
+    .then(function () { try { modTimes = JSON.parse(getRaw(MODTIME_KEY) || "{}") || {}; } catch (_) { modTimes = {}; } })
+    .then(runMigrations)
+    .then(dailySnapshot)
+    .then(function () { Store.persist(); })
+    .catch(function (e) { console.error("[Store] 시작 중 오류", e); });
 
   // 탭을 닫거나 숨길 때 남은 쓰기를 바로 저장한다.
   window.addEventListener("pagehide", flush);

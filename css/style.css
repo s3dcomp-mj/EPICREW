@@ -788,7 +788,7 @@
   @keyframes navfade{from{opacity:0;}to{opacity:1;}}
   #navload .nl-spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(160,160,160,.2);border-top-color:var(--accent-2);animation:sp .7s linear infinite;}
   #navload .nl-text{color:var(--muted);font-size:14px;letter-spacing:-0.012em;}
-  #settings{position:fixed;inset:0;z-index:136;display:none;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:24px;}
+  #settings{position:fixed;inset:0;z-index:300;display:none;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:24px;}
   #settings.show{display:flex;}
   .set-modal{width:min(480px,100%);display:flex;flex-direction:column;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45);}
   .set-modal header{display:flex;align-items:center;gap:10px;padding:17px 20px;border-bottom:1px solid #eef0f2;}
@@ -806,6 +806,40 @@
   .set-foot{display:flex;justify-content:flex-end;margin-top:2px;}
   .set-save{height:38px;padding:0 22px;border-radius:10px;border:0;background:#111418;color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .12s;}
   .set-save:hover{background:#2a2f36;}
+  /* 설정: 탭 · 백업 · 클라우드 */
+  .set-modal{max-height:calc(100vh - 48px);width:min(520px,100%);}
+  .set-body{overflow-y:auto;}
+  .set-body[hidden]{display:none;}
+  .set-tabs{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid #eef0f2;}
+  .set-tab{position:relative;background:transparent;border:0;border-bottom:2px solid transparent;padding:8px 10px 10px;font:inherit;font-size:12.5px;font-weight:600;color:#9ca3af;cursor:pointer;}
+  .set-tab:hover{color:#374151;}
+  .set-tab.on{color:#111418;border-bottom-color:#111418;}
+  .set-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:6px;vertical-align:1px;background:#d1d5db;}
+  .set-dot.ok{background:#16a34a;} .set-dot.err{background:#dc2626;} .set-dot.busy{background:#f59e0b;}
+  .set-sec{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px solid #f0f1f3;}
+  .set-sec:last-child{border-bottom:0;padding-bottom:0;}
+  .set-h{font-size:13px;font-weight:700;color:#111418;}
+  .set-h small{font-weight:500;color:#9ca3af;font-size:11.5px;margin-left:6px;}
+  .set-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .set-note{font-size:11.5px;color:#9ca3af;}
+  .set-btn{height:38px;padding:0 18px;border-radius:10px;border:1px solid #d7dbe0;background:#fff;color:#111418;font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
+  .set-btn:hover{background:#f2f3f5;}
+  .set-btn:disabled,.set-save:disabled{opacity:.5;cursor:default;}
+  .set-check{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#374151;cursor:pointer;}
+  .set-check small{color:#9ca3af;}
+  .set-snaps{display:flex;flex-direction:column;gap:6px;}
+  .set-snap{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #eef0f2;border-radius:10px;font-size:12px;color:#374151;}
+  .set-snap .when{font-weight:600;color:#111418;min-width:120px;}
+  .set-snap .why{flex:1;color:#6b7280;}
+  .set-snap button{background:transparent;border:1px solid #d7dbe0;border-radius:8px;padding:4px 10px;font:inherit;font-size:11.5px;cursor:pointer;color:#111418;}
+  .set-snap button:hover{background:#f2f3f5;}
+  .set-empty{font-size:12px;color:#9ca3af;}
+  .set-status{font-size:12.5px;padding:10px 12px;border-radius:10px;background:#f5f6f8;color:#374151;line-height:1.55;}
+  .set-status.ok{background:#ecfdf3;color:#166534;} .set-status.err{background:#fef2f2;color:#991b1b;} .set-status.busy{background:#fffbeb;color:#92400e;}
+  .set-kv{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#6b7280;}
+  .set-kv b{color:#111418;font-weight:600;word-break:break-all;text-align:right;}
+  #cl-form,#cl-on,#cl-first{display:flex;flex-direction:column;gap:14px;}
+  #cl-form[hidden],#cl-on[hidden],#cl-first[hidden]{display:none;}
   /* 휴지통 */
   #sbshotedit{position:fixed;inset:0;z-index:250;display:none;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:28px;}
   #sbshotedit.show{display:flex;}
