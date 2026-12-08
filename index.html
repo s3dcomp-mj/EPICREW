@@ -213,11 +213,6 @@
           <div id="editor-hl" class="editor-hl" aria-hidden="true"></div>
           <textarea id="editor" spellcheck="false" placeholder="여기에 스토리를 작성하세요.
 
-예)
-S#1. 신애의 방 / 낮 / 1999년 12월
-창밖으로 눈이 내린다. 신애(9)가 책상에 앉아 편지를 쓴다.
-노란 고양이가 창틀에 앉아 신애를 바라본다.
-
 · 드래그한 부분을 장면·대사·본문·주석으로 지정할 수 있습니다.
 · 가운데 ‘장면 분석’으로 자동 분할됩니다."></textarea>
         </div>
@@ -664,11 +659,11 @@ S#1. 신애의 방 / 낮 / 1999년 12월
       <div class="ne-step" id="ne-step2" hidden>
         <button class="ne-back" id="ne-back">← 유형 다시 선택</button>
         <div class="ne-h">기획 정보 입력</div>
-        <div class="ne-sub"><span id="ne-typelabel"></span> 프로젝트의 기본 기획을 입력하세요</div>
+        <span id="ne-typelabel" hidden></span>
         <div class="ne-form">
           <label class="ne-field">
             <span class="ne-lab">작품명 <i>*</i></span>
-            <input class="ne-input" id="ne-name" type="text" placeholder="예: 1999, 신애에게" autocomplete="off">
+            <input class="ne-input" id="ne-name" type="text" autocomplete="off">
           </label>
           <label class="ne-field">
             <span class="ne-lab">로그라인</span>

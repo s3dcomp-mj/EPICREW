@@ -1908,7 +1908,6 @@
 .rp-del{flex:0 0 auto;border:0;background:none;color:var(--muted-2);font-size:11px;cursor:pointer;padding:0 2px;opacity:0;transition:opacity .15s,color .15s;}
 .rp-card:hover .rp-del{opacity:1;}
 .rp-del:hover{color:#ff6b6b;}
-.rp-empty{margin-top:14px;font-size:13px;color:var(--muted);}
 .rp-svgimg svg{width:100%;height:100%;display:block;}
 .rp-right{display:flex;align-items:baseline;gap:8px;flex:0 0 auto;}
 .rp-count{font-weight:500;color:var(--muted-2);font-size:13px;margin-left:4px;}
