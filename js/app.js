@@ -133,7 +133,7 @@
   const AI_EST_OUT=2000;            // 예상 출력 토큰 (생각 + 답변, 작업마다 다름)
   const AI_USAGE_KEY="epicrew_aiusage.v1";
   function aiPrice(m){ return AI_PRICE[m]||AI_PRICE[AI_DEFAULT_MODEL]; }
-  function aiKrw(usd){ const w=usd*USD_KRW; return (w<1?"1원 미만":(w<10?w.toFixed(1):Math.round(w).toLocaleString("ko-KR"))+"원"); }
+  function aiKrw(usd){ const w=usd*USD_KRW; if(!w)return "0원"; return (w<1?"1원 미만":(w<10?w.toFixed(1):Math.round(w).toLocaleString("ko-KR"))+"원"); }
   function aiCostUsd(model,u){
     const p=aiPrice(model); if(!u)return 0;
     const inTok=(u.input_tokens||0)+(u.cache_creation_input_tokens||0)*1.25+(u.cache_read_input_tokens||0)*0.1;
@@ -176,6 +176,7 @@
     const run=job.el.classList.contains("run");
     let h='<div class="ac-t">'+esc(job.label)+(job.model?' <span>· '+esc(AI_MODELS[job.model]||job.model)+'</span>':'')+'</div>';
     if(run) h+='<div class="ac-v">예상 약 '+aiKrw(job.est)+(job.multi?'부터':'')+(job.calls?' · 지금까지 '+aiKrw(job.usd):'')+'<span class="ac-spin"></span></div>';
+    else if(job.cancelled&&!job.calls) h+='<div class="ac-v">취소 · 비용 없음</div>';
     else if(job.failed&&!job.calls) h+='<div class="ac-v">실패 · 비용 없음</div>';
     else h+='<div class="ac-v"><b>실제 '+aiKrw(job.usd)+'</b> <span class="ac-s">(예상 '+aiKrw(job.est)+')</span></div>'+
       '<div class="ac-s">입력 '+job.inTok.toLocaleString("ko-KR")+' · 출력 '+job.outTok.toLocaleString("ko-KR")+' 토큰'+(job.calls>1?' · '+job.calls+'회 호출':'')+'</div>'+
@@ -189,6 +190,7 @@
     setTimeout(()=>{ job.el.classList.add("out"); setTimeout(()=>job.el.remove(),400); }, job.calls?9000:4000);
   }
 
+  const AI_CANCELLED="사용자가 취소했습니다.";
   async function aiRequest(o){
     const key=(loadApiKeys().anthropic||"").trim();
     if(!key)throw new Error("NO_KEY");
@@ -201,6 +203,13 @@
     const estIn=aiEstInTokens(body), p=aiPrice(model);
     const estUsd=estIn/1e6*p.in+Math.min(body.max_tokens,AI_EST_OUT)/1e6*p.out;
     if(!job.calls||own)job.est+=estUsd; job.model=model; aiCostRender(job);
+    // 작업마다 처음 한 번, 예상 비용을 보여 주고 진행할지 묻는다.
+    if(!job.asked){
+      job.asked=true;
+      const ok=await confirmDialog("["+job.label+"] "+(AI_MODELS[model]||model)+"\n예상 비용: 약 "+aiKrw(job.est)+(job.multi?" 부터 (단계가 많으면 늘어날 수 있어요)":"")+
+        "\n오늘 누적: "+aiKrw(Number(aiUsageStore().usd)||0)+"\n\n진행할까요?","진행");
+      if(!ok){ job.cancelled=true; if(own)aiCostEnd(job); throw new Error(AI_CANCELLED); }
+    }
     try{
       const res=await fetch(AI_ENDPOINT,{
         method:"POST",
@@ -251,7 +260,10 @@
 
   /* ===== Toast / loading ===== */
   let toastT;
-  function toast(msg,err){const el=$("#toast");el.textContent=msg;el.classList.toggle("err",!!err);
+  function toast(msg,err){
+    // AI 작업을 비용 확인 창에서 취소한 경우는 오류가 아니라 안내로 보여 준다.
+    if(typeof msg==="string"&&msg.indexOf("사용자가 취소했습니다")>=0){ msg="취소했습니다. 비용은 나가지 않았어요."; err=false; }
+    const el=$("#toast");el.textContent=msg;el.classList.toggle("err",!!err);
     el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("show"),2600);}
   let busyN=0;
   function showBusy(msg){busyN++; const m=$("#busy-msg"); if(m)m.textContent=msg||"작업 중…"; const b=$("#busy"); if(b)b.hidden=false;}
@@ -619,6 +631,7 @@
       renderScenes();renderCuts();updateHighlight();
       toast(scenes.length+"개 장면으로 분할했습니다.");
     }catch(e){
+      if(e&&e.message===AI_CANCELLED){ renderScenes(); toast("장면 분석을 취소했습니다."); return; }
       scenesBody.innerHTML='<div class="empty"><div class="big">분석에 실패했습니다</div><div class="sub">'+esc(e.message)+' — 잠시 후 다시 시도하세요.</div></div>';
       toast("장면 분석 실패: "+e.message,true);
     }finally{btnAnalyze.classList.remove("loading"); btnAnalyze.disabled=false; hideBusy();}
@@ -3761,9 +3774,10 @@
   $("#lb-close").addEventListener("click",closeLightbox);
   $("#lightbox").addEventListener("mousedown",e=>{if(e.target===$("#lightbox"))closeLightbox();});
   let cfResolve=null;
-  function confirmDialog(msg){
+  function confirmDialog(msg,okLabel){
     return new Promise(res=>{
-      const ov=$("#confirm"); $("#confirm-msg").textContent=msg; ov.classList.add("show"); cfResolve=res;
+      if(cfResolve){ const prev=cfResolve; cfResolve=null; prev(false); }
+      const ov=$("#confirm"); $("#confirm-msg").textContent=msg; $("#confirm-ok").textContent=okLabel||"계속"; ov.classList.add("show"); cfResolve=res;
     });
   }
   function cfClose(v){const ov=$("#confirm"); if(ov)ov.classList.remove("show"); const r=cfResolve; cfResolve=null; if(r)r(v);}
@@ -4579,6 +4593,8 @@
         if(err&&err.message==="NO_KEY"){
           thinking.textContent="Anthropic API 키가 없어요. 아래에 키를 입력하면 바로 시작할 수 있어요.";
           aiRenderGate();
+        }else if(err&&err.message===AI_CANCELLED){
+          thinking.textContent="취소했어요. 비용은 나가지 않았어요.";
         }else{
           thinking.textContent="호출에 실패했습니다: "+(err&&err.message||"알 수 없는 오류");
         }
