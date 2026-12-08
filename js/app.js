@@ -2040,7 +2040,7 @@
            '</div>'+
          '</div>'+
          '<div class="rp-meta"><div class="rp-metaline"><div class="rp-title rp-title-link">'+esc(title)+'</div>'+
-           '<div class="rp-right"><button class="rp-del" data-projdel title="작품 삭제">삭제</button><div class="rp-date">'+esc(relTime(it.updatedAt))+'</div></div></div></div>'+
+           '<div class="rp-right"><div class="rp-date">'+esc(relTime(it.updatedAt))+'</div><button class="rp-more" data-projinfo title="작품 정보 수정 · 삭제"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div></div></div>'+
          '</div>';
     });
     h+='</div>';
@@ -2054,10 +2054,7 @@
       const open=e=>{e.stopPropagation();navLoad(()=>{ switchProject(id); openPlanPage(); });};
       card.querySelector(".rp-title").addEventListener("click",open);
       const thumbEl=card.querySelector(".rp-thumb"); thumbEl.style.cursor="pointer"; thumbEl.addEventListener("click",open);
-      card.querySelector("[data-projdel]").addEventListener("click",async e=>{e.stopPropagation();
-        const ok=await confirmDialog("‘"+title+"’ 작품을 삭제할까요? 이 작품의 스토리·장면·컷·인물·장소·휴지통이 모두 지워지고 되돌릴 수 없어요.");
-        if(!ok)return; deleteProject(id); toast("‘"+title+"’ 작품을 삭제했습니다.");
-      });
+      card.querySelector("[data-projinfo]").addEventListener("click",e=>{e.stopPropagation(); switchProject(id); openProjectInfo();});
     });
   }
   /* ===== 썸네일 제목 오버레이 ===== */
@@ -2605,6 +2602,42 @@
     bind("#pp-aspect",v=>{projectMeta.aspect=v; ppEyebrow();});
     bind("#pp-res",v=>{projectMeta.resolution=v;});
   }
+  /* ===== 작품 정보 수정 · 삭제 창 (홈 카드의 ⋯ 버튼, 기획 화면의 '작품 정보' 버튼) ===== */
+  function openProjectInfo(){
+    const v=(id,x)=>{const el=$(id); if(el)el.value=x||"";};
+    v("#pi-title",projectTitle); v("#pi-logline",projectMeta.logline); v("#pi-genre",projectMeta.genre);
+    v("#pi-runtime",projectMeta.runtime); v("#pi-aspect",projectMeta.aspect); v("#pi-res",projectMeta.resolution);
+    $("#pinfo").classList.add("show");
+    setTimeout(()=>{try{$("#pi-title").focus();}catch(_){}} ,30);
+  }
+  function closeProjectInfo(){ $("#pinfo").classList.remove("show"); }
+  function afterProjectInfoChange(){
+    persistLocal(); setTopTitle(); fillProjectForm(); renderTree();
+    if($("#planpage").classList.contains("show")) renderPlanPage();
+    if(!$("#index").classList.contains("hidden")) renderIndex();
+  }
+  { const md=$("#pinfo"); if(md){
+      $("#pi-cancel").addEventListener("click",closeProjectInfo);
+      md.addEventListener("mousedown",e=>{ if(e.target===md)closeProjectInfo(); });
+      document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&md.classList.contains("show"))closeProjectInfo(); });
+      $("#pi-title").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#pi-save").click(); } });
+      $("#pi-save").addEventListener("click",()=>{
+        const g=id=>($(id).value||"").trim();
+        const t=g("#pi-title"); if(!t){ toast("작품 제목을 입력하세요.",true); $("#pi-title").focus(); return; }
+        projectTitle=t; projectMeta.logline=g("#pi-logline"); projectMeta.genre=g("#pi-genre");
+        projectMeta.runtime=g("#pi-runtime"); projectMeta.aspect=g("#pi-aspect"); projectMeta.resolution=g("#pi-res");
+        closeProjectInfo(); afterProjectInfoChange(); toast("작품 정보를 저장했습니다.");
+      });
+      $("#pi-delete").addEventListener("click",async()=>{
+        const title=(projectTitle||"").trim()||"제목 없는 작품";
+        closeProjectInfo();
+        const ok=await confirmDialog("‘"+title+"’ 작품을 삭제할까요? 이 작품의 스토리·장면·컷·인물·장소·휴지통이 모두 지워지고 되돌릴 수 없어요.");
+        if(!ok)return;
+        if($("#index").classList.contains("hidden")) goIndex();
+        deleteProject(curProjectId); toast("‘"+title+"’ 작품을 삭제했습니다.");
+      });
+  } }
+  { const ib=$("#pp-info"); if(ib)ib.addEventListener("click",openProjectInfo); }
   renderIndex();
   const brandEl=document.querySelector(".brand");
   if(brandEl){brandEl.addEventListener("click",goIndex);
