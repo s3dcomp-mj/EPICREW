@@ -684,6 +684,7 @@
     trash=Array.isArray(d.trash)?d.trash:[];
     projectTitle=d.projectTitle||"";
     projectMeta={genre:"",logline:"",cast:"",aspect:"",resolution:"",runtime:"",...((d.projectMeta&&typeof d.projectMeta==="object")?d.projectMeta:{})};
+    delete projectMeta.crew; delete projectMeta.crewSel;   // 삭제된 크루 기능의 옛 데이터
     const pc=(d.projectCast&&typeof d.projectCast==="object")?d.projectCast:{};
     projectCast={chars:Array.isArray(pc.chars)?pc.chars:[],rels:Array.isArray(pc.rels)?pc.rels:[],relpos:pc.relpos||{}};
     const pl=(d.projectLocs&&typeof d.projectLocs==="object")?d.projectLocs:{};
@@ -781,10 +782,7 @@
     h+='<div class="tnode home-row" data-home="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.2 12 4l9 7.2"/><path d="M5 9.8V20h14V9.8"/><path d="M9.5 20v-5h5v5"/></svg><span class="tlbl">홈으로</span></div>';
     h+='<div class="tdiv"></div>';
     const {chars,locs}=charLocSets();
-    const onCrew=$("#crewpage")&&$("#crewpage").classList.contains("show");
     h+='<div class="tnode group'+(onPlan?" active":"")+'" data-index="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9h17M9 9v11.5"/></svg></span><span class="tlbl">기획</span></div>';
-    h+='<div class="tdiv"></div>';
-    h+='<div class="tnode group'+(onCrew?" active":"")+'" data-crewpage="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8.5" r="2.5"/><circle cx="16" cy="8.5" r="2.5"/><path d="M3.5 19a4.5 4.5 0 0 1 9 0M11.5 19a4.5 4.5 0 0 1 9 0"/></svg></span><span class="tlbl">크루</span></div>';
     h+='<div class="tdiv"></div>';
     const gC=treeOpen.has("grp-char")||filtering;
     h+=group("grp-char","인물",projectCast.chars.length,gC,"char");
@@ -886,7 +884,7 @@
   /* ===== 휴지통 ===== */
   function openTrashPage(){
     if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
-    if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
+    
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
@@ -1010,7 +1008,6 @@
     if(e.target.closest("[data-index]")){openPlanPage();return;}
     if(e.target.closest("[data-guide]")){toast("제작 가이드는 준비 중입니다.");return;}
     if(e.target.closest("[data-trash]")){openTrashPage();return;}
-    if(e.target.closest("[data-crewpage]")){openCrewPage();return;}
     const cnav=e.target.closest("[data-castnav]"); if(cnav){openCastPage(cnav.dataset.castnav);return;}
     const lnav=e.target.closest("[data-locnav]"); if(lnav){openLocPage(lnav.dataset.locnav);return;}
     const grp=e.target.closest(".tnode.group");
@@ -1019,7 +1016,7 @@
     if(doc){const id=doc.dataset.doc;
       if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
       if($("#planpage").classList.contains("show"))closePlanPage();
-      if($("#charpage").classList.contains("show"))closeCharPage();if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
+      if($("#charpage").classList.contains("show"))closeCharPage();
       if($("#sw").classList.contains("show"))closeSceneWorkspace();
       if(id!==activeId)switchScenario(id);
       return;}
@@ -1140,7 +1137,7 @@
       const o=await callClaude(
         "장면 제목: "+sc.title+"\n요약: "+sc.summary+"\n설명: "+sc.description+
         "\n로케이션: "+(sc.location||"")+"\n등장인물: "+(sc.characters||"")+
-        lookTxt+crewBlock()+
+        lookTxt+
         "\n\n=== 스토리 원문(이 장면) ===\n"+(src||"(원문 없음 — 요약·설명 기반으로 작성)")+
         "\n\n"+req,
         CUT_SYS
@@ -1170,7 +1167,7 @@
     showBusy("컷을 나누는 중입니다…");
     try{
       const o=await callClaude(
-        "장면 제목: "+(sc?sc.title:"")+"\n로케이션: "+((sc&&sc.location)||"")+"\n등장인물: "+((sc&&sc.characters)||"")+crewBlock()+
+        "장면 제목: "+(sc?sc.title:"")+"\n로케이션: "+((sc&&sc.location)||"")+"\n등장인물: "+((sc&&sc.characters)||"")+
         "\n\n=== 대상 컷(C"+String(c.number).padStart(2,"0")+") ===\n"+JSON.stringify(target,null,1)+
         "\n\n"+req,
         CUT_SYS
@@ -1822,7 +1819,7 @@
   $("#m-close").addEventListener("click",closeModal);
   $("#m-ok").addEventListener("click",closeModal);
   scrim.addEventListener("mousedown",e=>{if(e.target===scrim)closeModal();});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#locpage")&&$("#locpage").classList.contains("show")){closeLocPage();return;}if($("#castpage")&&$("#castpage").classList.contains("show")){closeCastPage();return;}if($("#sbshotedit")&&$("#sbshotedit").classList.contains("show")){closeSbShot();return;}if($("#settings")&&$("#settings").classList.contains("show")){closeSettings();return;}if($("#confirm")&&$("#confirm").classList.contains("show")){cfClose(false);return;}if($("#lightbox")&&$("#lightbox").classList.contains("show")){closeLightbox();return;}if($("#swshotpop")&&$("#swshotpop").classList.contains("show")){closeSWShot();return;}if(openMenu!==null){closeMenu();return;}if($("#cutopts").classList.contains("show")){closeCutOpts();return;}if($("#scnfull").classList.contains("show")){closeScnFull();return;}if($("#crewpage")&&$("#crewpage").classList.contains("show")){closeCrewPage();return;}if($("#charpage").classList.contains("show")){closeCharPage();return;}if($("#trashpage")&&$("#trashpage").classList.contains("show")){closeTrashPage();return;}if($("#epics").classList.contains("show")){closeEpics();return;}closeModal();if($("#sw").classList.contains("show"))closeSceneWorkspace();}});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#locpage")&&$("#locpage").classList.contains("show")){closeLocPage();return;}if($("#castpage")&&$("#castpage").classList.contains("show")){closeCastPage();return;}if($("#sbshotedit")&&$("#sbshotedit").classList.contains("show")){closeSbShot();return;}if($("#settings")&&$("#settings").classList.contains("show")){closeSettings();return;}if($("#confirm")&&$("#confirm").classList.contains("show")){cfClose(false);return;}if($("#lightbox")&&$("#lightbox").classList.contains("show")){closeLightbox();return;}if($("#swshotpop")&&$("#swshotpop").classList.contains("show")){closeSWShot();return;}if(openMenu!==null){closeMenu();return;}if($("#cutopts").classList.contains("show")){closeCutOpts();return;}if($("#scnfull").classList.contains("show")){closeScnFull();return;}if($("#charpage").classList.contains("show")){closeCharPage();return;}if($("#trashpage")&&$("#trashpage").classList.contains("show")){closeTrashPage();return;}if($("#epics").classList.contains("show")){closeEpics();return;}closeModal();if($("#sw").classList.contains("show"))closeSceneWorkspace();}});
 
   /* ===== Collapse / expand / resize engine ===== */
   const FULL=["tree","scenario","scenes"];
@@ -1870,7 +1867,6 @@
   }
   function repositionOverlays(){
     if($("#charpage")&&$("#charpage").classList.contains("show"))cpReposition();
-    if($("#crewpage")&&$("#crewpage").classList.contains("show"))cwReposition();
     if($("#sw")&&$("#sw").classList.contains("show"))swReposition();
     if($("#planpage")&&$("#planpage").classList.contains("show"))ppReposition();
     if($("#castpage")&&$("#castpage").classList.contains("show"))cstReposition();
@@ -1913,7 +1909,7 @@
     if(r==="trash"){openTrash();return;}
     if(r==="settings"){openSettings();return;}
     if(r==="guide"){toast("제작 가이드는 준비 중입니다.");return;}
-    if($("#charpage").classList.contains("show"))closeCharPage();if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
+    if($("#charpage").classList.contains("show"))closeCharPage();
     collapsed.tree=false; normalize(); applyLayout();
     if($("#sw").classList.contains("show"))swReposition();
     treeOpen.add(r==="scn"?"grp-scn":(r==="char"?"grp-char":"grp-loc")); renderTree();
@@ -2302,100 +2298,6 @@
     return {docs:scenarios.length, scn, total, sb, img, vid, pct};
   }
   function ppGrowLogline(){const el=$("#pp-logline"); if(el){el.style.height="auto"; el.style.height=el.scrollHeight+"px";}}
-  /* ===== 크루 구성 ===== */
-  function crewUid(){return "cr"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
-  function ensureCrew(){
-    if(!Array.isArray(projectMeta.crew)){
-      projectMeta.crew=[
-        {id:crewUid(),role:"촬영감독",name:"A",active:true,style:"카메라는 삼각대 기반의 고정(FIX)을 기본으로 한다. 무빙을 최소화하고 안정적인 프레이밍과 정적인 구도, 롱테이크를 선호한다. 꼭 필요할 때만 느린 팬·틸트를 절제해서 사용한다."},
-        {id:crewUid(),role:"촬영감독",name:"B",active:false,style:"핸드헬드·달리·트래킹·크레인 등 동적인 카메라 무빙을 적극적으로 사용한다. 컷마다 다른 카메라 워크와 역동적인 앵글, 속도감 있는 이동을 제안한다."}
-      ];
-    }
-    return projectMeta.crew;
-  }
-  function activeCrewStyle(role){
-    const crew=ensureCrew();
-    const m=crew.find(x=>x.active&&(!role||x.role===role))||crew.find(x=>x.active);
-    return m?{name:m.name,role:m.role,style:(m.style||"").trim()}:null;
-  }
-  function crewBlock(){
-    const c=activeCrewStyle("촬영감독");
-    return (c&&c.style)?("\n연출 지침("+(c.role||"촬영감독")+(c.name?" "+c.name:"")+" · 반드시 반영): "+c.style):"";
-  }
-  function renderSWCrew(){
-    const sel=$("#sw-crewsel"); if(!sel)return;
-    const crew=ensureCrew();
-    if(!crew.length){sel.innerHTML='<option value="">크루 없음</option>'; sel.disabled=true; return;}
-    sel.disabled=false;
-    const act=crew.find(x=>x.active&&x.role==="촬영감독")||crew.find(x=>x.active);
-    let h=""; crew.forEach(m=>{ h+='<option value="'+m.id+'"'+((act&&m.id===act.id)?" selected":"")+'>'+esc((m.role||"크루")+" · "+(m.name||""))+'</option>'; });
-    sel.innerHTML=h;
-    const sb=$("#sw-sbchip"); if(sb){ const a=activeStaff("storyboard"); sb.innerHTML=a?('🖼 '+esc(a.name)+' <span class="dim">· '+esc(a.tag)+'</span>'):''; }
-  }
-  { const sel=$("#sw-crewsel");
-    if(sel)sel.addEventListener("change",()=>{ if(!sel.value)return; setActiveCrew(sel.value);
-      const m=projectMeta.crew.find(x=>x.id===sel.value); if(m)toast((m.role+" "+m.name)+"(으)로 전환했습니다."); });
-    const mg=$("#sw-crewmanage"); if(mg)mg.addEventListener("click",()=>openPlanPage());
-  }
-  function setActiveCrew(id){
-    const m=projectMeta.crew.find(x=>x.id===id); if(!m)return;
-    projectMeta.crew.forEach(x=>{ if(x.role===m.role)x.active=(x.id===id); });
-    persistLocal(); renderCrew();
-  }
-  function addCrew(){
-    ensureCrew();
-    const role="촬영감독";
-    const hasActive=projectMeta.crew.some(x=>x.role===role&&x.active);
-    projectMeta.crew.push({id:crewUid(),role,name:"새 크루",style:"",active:!hasActive});
-    persistLocal(); renderCrew();
-  }
-  async function genCrewStyle(id,btn){
-    const m=projectMeta.crew.find(x=>x.id===id); if(!m)return;
-    const hint=(m.style||"").trim(); if(!hint){toast("먼저 스타일을 한 줄이라도 적어주세요.",true);return;}
-    const old=btn.textContent; btn.disabled=true; btn.textContent="…";
-    try{
-      const sys="너는 영화 연출·촬영 스타일을 정의하는 조수다. 주어진 역할과 한 줄 스타일 메모를 AI 생성 프롬프트에 넣을 구체적 연출 지시문으로 확장하라. 그 크루가 선호/회피하는 카메라 무빙·앵글·프레이밍·리듬을 명확히 하라. 한국어 2~3문장, 본문만. 머리말·따옴표·코드펜스 금지.";
-      const out=await callClaude("역할: "+(m.role||"촬영감독")+"\n스타일 메모: "+hint, sys);
-      const t=(out||"").replace(/```/g,"").trim();
-      if(t){m.style=t; persistLocal(); renderCrew(); toast("스타일 지시문을 확장했습니다.");}
-    }catch(e){toast("확장 실패: "+e.message,true);}
-    finally{btn.disabled=false; btn.textContent=old;}
-  }
-  function renderCrew(){
-    const box=$("#pp-crew-list"); if(!box)return;
-    const crew=ensureCrew();
-    const av=v=>esc(v||"").replace(/"/g,"&quot;");
-    if(!crew.length){box.innerHTML='<div class="pp-crew-empty">아직 크루가 없습니다. ‘＋ 크루 추가’로 만들어 보세요.</div>';return;}
-    let h="";
-    crew.forEach((m,idx)=>{
-      const letter=String.fromCharCode(65+(idx%26));
-      h+='<div class="pp-crew'+(m.active?" active":"")+'" data-cid="'+m.id+'">'+
-        '<div class="pp-crew-top">'+
-          '<span class="pp-crew-av">'+letter+'</span>'+
-          '<button class="pp-crew-act'+(m.active?" on":"")+'" data-crewact>'+(m.active?"● 활성":"○ 활성화")+'</button>'+
-          '<input class="pp-crew-role" data-cf="role" value="'+av(m.role)+'" placeholder="역할" autocomplete="off">'+
-          '<input class="pp-crew-name" data-cf="name" value="'+av(m.name)+'" placeholder="이름/구분" autocomplete="off">'+
-          '<button class="pp-crew-gen" data-crewgen title="한 줄 스타일을 상세 지시문으로 확장">✨</button>'+
-          '<button class="pp-crew-del" data-crewdel title="삭제">✕</button>'+
-        '</div>'+
-        '<textarea class="pp-crew-style" data-cf="style" placeholder="이 크루원의 연출 스타일 지시문… (예: 정적인 고정 카메라를 선호)">'+esc(m.style||"")+'</textarea>'+
-      '</div>';
-    });
-    box.innerHTML=h;
-    box.querySelectorAll(".pp-crew").forEach(card=>{
-      const cid=card.dataset.cid;
-      card.querySelectorAll("[data-cf]").forEach(inp=>{
-        inp.addEventListener("input",()=>{const m=projectMeta.crew.find(x=>x.id===cid); if(m){m[inp.dataset.cf]=inp.value; persistLocal();}});
-      });
-      const act=card.querySelector("[data-crewact]"); if(act)act.addEventListener("click",()=>setActiveCrew(cid));
-      const gen=card.querySelector("[data-crewgen]"); if(gen)gen.addEventListener("click",()=>genCrewStyle(cid,gen));
-      const del=card.querySelector("[data-crewdel]"); if(del)del.addEventListener("click",async()=>{
-        const m=projectMeta.crew.find(x=>x.id===cid);
-        if(!(await confirmDialog((m?(m.role+" "+m.name):"크루")+"을(를) 삭제할까요?")))return;
-        projectMeta.crew=projectMeta.crew.filter(x=>x.id!==cid); persistLocal(); renderCrew();
-      });
-    });
-  }
   function ppEyebrow(){
     const eb=$("#pp-eyebrow"); if(!eb)return; let h="";
     if(projectMeta.genre)h+='<span class="pp-chip accent">'+esc(projectMeta.genre)+'</span>';
@@ -2418,7 +2320,6 @@
     }
     const clr=$("#pp-imgclear"); if(clr)clr.hidden=!projectMeta.keyImage;
     renderCast();
-    renderCrew();
     renderDeliverables();
   }
   function renderCast(){
@@ -2541,7 +2442,7 @@
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
     if(title)projectTitle=title;
     ppFallbackImg=img||null;
-    if($("#charpage").classList.contains("show"))closeCharPage();if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
+    if($("#charpage").classList.contains("show"))closeCharPage();
     if($("#sw").classList.contains("show"))closeSceneWorkspace();
     $("#index").classList.add("hidden");
     $("#planpage").classList.add("show");
@@ -2585,7 +2486,6 @@
       });
     }
     if(clr)clr.addEventListener("click",()=>{ projectMeta.keyImage=""; persistLocal(); renderPlanPage(); toast("대표 이미지를 제거했습니다."); });
-    const ca=$("#pp-crew-add"); if(ca)ca.addEventListener("click",addCrew);
     const cf=$("#pp-char-file");
     if(cf)cf.addEventListener("change",()=>{ const f=cf.files&&cf.files[0]; if(!f||!ppCharTarget){cf.value="";return;}
       if(f.size>15*1024*1024){toast("이미지가 너무 큽니다 (최대 15MB).",true);cf.value="";return;}
@@ -2644,7 +2544,7 @@
     brandEl.addEventListener("mouseleave",hideTip);}
   { const hb=$("#home-back");
     if(hb){ hb.addEventListener("click",()=>{
-        if($("#crewpage")&&$("#crewpage").classList.contains("show")){closeCrewPage();return;}if($("#charpage").classList.contains("show")){closeCharPage();return;}
+        if($("#charpage").classList.contains("show")){closeCharPage();return;}
         if($("#sw").classList.contains("show")){closeSceneWorkspace();return;}
         goIndex();
       });
@@ -2655,14 +2555,14 @@
   function openSceneWorkspace(id){
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
     if($("#planpage").classList.contains("show"))closePlanPage();
-    if($("#charpage").classList.contains("show"))closeCharPage();if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
+    if($("#charpage").classList.contains("show"))closeCharPage();
     swSceneId=id; swSelCut=-1; swStage="storyboard"; swMode="image"; swRefs=[]; swSceneEdit=false; swEditCut=-1; sbSel.clear();
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
     setTopTitle();
     if(swPrevTreeCol===null)swPrevTreeCol=collapsed.tree;
     swVInit=false; swHInit=false;
     collapsed.tree=false; normalize(); applyLayout();
-    renderSWCrew(); renderSWSceneSel(); updateSWContext();
+    renderSWSceneSel(); updateSWContext();
     setSWStage("storyboard");
     renderSBBoard();
     const lk=$("#sw-look"); if(lk)lk.value=(sc&&sc.look)||"";
@@ -2685,7 +2585,7 @@
     swSceneId=id; swSelCut=-1; swStage="storyboard"; swMode="image"; swRefs=[]; swSceneEdit=false; swEditCut=-1;
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
     setTopTitle();
-    renderSWCrew(); renderSWSceneSel(); updateSWContext();
+    renderSWSceneSel(); updateSWContext();
     setSWStage("storyboard");
     renderSBBoard();
     const lk=$("#sw-look"); if(lk)lk.value=(sc&&sc.look)||"";
@@ -2726,20 +2626,6 @@
     if(!st.versions.length)return null;
     let vi=(typeof st._view==="number")?st._view:st.versions.length-1; vi=Math.max(0,Math.min(vi,st.versions.length-1));
     return st.versions[vi];
-  }
-  function crewRationaleHTML(c,sc){
-    const V='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 10l6-3v10l-6-3z"/></svg>';
-    const B='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.3 1 2.5h6c0-1.2.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
-    const S='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 8 20 18M8.5 16 20 6"/></svg>';
-    const chev='<svg class="sb-crew-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-    const camTx=c.camera?("‘"+c.camera+"’ 무빙으로 인물의 상태를 강조합니다."):"샷 사이즈·앵글로 인물의 상태를 강조합니다.";
-    const litTx=(sc&&sc.look)?("장면 룩 ‘"+sc.look+"’ 기준으로 톤을 잡습니다."):"장면 룩에 맞춰 조명·색·무드를 정합니다.";
-    const edTx="앞뒤 컷의 리듬을 고려해 컷 길이를 조정합니다.";
-    const row=(ic,role,tx)=>'<div class="sb-crew-row"><span class="sb-crew-ic">'+ic+'</span><div class="sb-crew-tx"><b>'+role+'</b><p>'+esc(tx)+'</p></div><button class="sb-crew-redo" data-crewredo="'+role+'">다시</button></div>';
-    return '<div class="sb-crew" data-crew>'+
-      '<button class="sb-crew-head" data-crewtog>'+chev+'<span class="sb-crew-t">AI 연출 근거</span><span class="sb-crew-tag">예시</span></button>'+
-      '<div class="sb-crew-body">'+row(V,"촬영",camTx)+row(B,"조명",litTx)+row(S,"편집",edTx)+'</div>'+
-    '</div>';
   }
   function renderSBBoard(){
     const grid=$("#sb-grid"); if(!grid)return;
@@ -2808,7 +2694,6 @@
          '</div>'+
          '<div class="sb-meta"><div class="sb-label">Shot. '+String(c.number).padStart(2,"0")+'</div>'+
            '<div class="sb-desc" data-desc>'+esc(c.description||c.prompt||"—")+'</div></div>'+
-         crewRationaleHTML(c,sc)+
          '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic'+(locked?" on":"")+'" data-act="lock" title="확정">✓</button><button class="sb-fbtn ic" data-act="light" title="크게 보기">⤢</button></div>'+
          '</div>';
     });
@@ -2818,8 +2703,6 @@
       const i=+card.dataset.i;
       const cb=card.querySelector('[data-check]'); if(cb)cb.addEventListener("change",()=>{ if(cb.checked)sbSel.add(i); else sbSel.delete(i); renderSBBoard(); });
       card.querySelectorAll("[data-pg]").forEach(b=>b.addEventListener("click",()=>sbPage(i,+b.dataset.pg)));
-      const ctog=card.querySelector("[data-crewtog]"); if(ctog)ctog.addEventListener("click",()=>{ const cw=card.querySelector("[data-crew]"); if(cw)cw.classList.toggle("open"); });
-      card.querySelectorAll("[data-crewredo]").forEach(b=>b.addEventListener("click",ev=>{ ev.stopPropagation(); toast("오케스트레이터 연결 시 '"+b.dataset.crewredo+"'만 다시 연출합니다."); }));
       card.querySelector('[data-act="gen"]').addEventListener("click",()=>sbGen(i));
       const eb=card.querySelector('[data-act="edit"]');
       if(eb){ eb.addEventListener("click",()=>openSbShot(i)); }
@@ -2927,7 +2810,7 @@
   function openCastPage(view){
     castView=view||"casting";
     if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
-    if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
+    
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
@@ -3189,7 +3072,7 @@
   function openLocPage(view){
     locView=view||"gen";
     if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
-    if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
+    
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
@@ -3483,8 +3366,7 @@
       let baseTxt="";
       if(swStage==="image"){const b=lockedVer(pipe,"storyboard"); if(b&&b.prompt)baseTxt="\n기준 스토리보드(구도 유지): "+b.prompt;}
       if(swStage==="video"){const b=lockedVer(pipe,"image"); if(b&&b.prompt)baseTxt="\n기준 스틸(이 프레임에서 시작): "+b.prompt;}
-      const artistTxt=(swStage==="storyboard")?sbArtistBlock():"";
-      const raw=await callClaude("장면: "+sc.title+refBlock+lookTxt+crewBlock()+artistTxt+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt, sys);
+      const raw=await callClaude("장면: "+sc.title+refBlock+lookTxt+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt, sys);
       const svg=extractSVG(raw);
       if(!svg){toast("생성에 실패했습니다. 다시 시도하세요.",true);return;}
       const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt,ts:Date.now()};
@@ -3746,7 +3628,7 @@
       const look=((sc&&sc.look)||"").trim();
       const lookCtx=look?("\n공통 비주얼 룩(모든 컷 동일): "+look):"";
       const o=await callClaude(
-        "장면: "+(sc?sc.title:"")+lookCtx+crewBlock()+"\n샷: "+(c.shot||"")+" / 카메라: "+(c.camera||"")+
+        "장면: "+(sc?sc.title:"")+lookCtx+"\n샷: "+(c.shot||"")+" / 카메라: "+(c.camera||"")+
         "\n화면: "+(c.description||"")+"\n대사: "+(c.dialogue||"")+"\n사운드: "+(c.audio||"")+"\n길이: "+(c.duration||"")+"초",
         "너는 Seedance 2.0 영상 생성 프롬프트 작가다. 위 컷 정보를 바탕으로 한국어 생성 프롬프트를 2~4문장으로 작성하라. '공통 비주얼 룩'은 이 장면 모든 컷에 이미 동일 적용되므로 조명·색감·공간을 새로 바꾸지 말고 그 룩을 전제로 이 컷에서만 달라지는 표정·몸짓·행동·카메라 움직임을 구체적으로 묘사하라. 대사가 있으면 프롬프트 안에 '대사: \"…\"'를 포함하라. 프롬프트 본문만 출력(따옴표 감싸기·코드펜스·머리말 금지)."
       );
@@ -3812,7 +3694,7 @@
     if(k==="proj"){ openPlanPage(); }
     else if(k==="scn"){
       if($("#charpage").classList.contains("show"))closeCharPage();
-      if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
+      
       if($("#sw").classList.contains("show"))closeSceneWorkspace();
       if($("#planpage").classList.contains("show"))closePlanPage();
     }
@@ -3872,16 +3754,14 @@
       if(swStage==="image"){const b=lockedVer(pipe,"storyboard"); if(b&&b.prompt)baseTxt="\n기준 스토리보드(구도·블로킹 유지): "+b.prompt;}
       if(swStage==="video"){const b=lockedVer(pipe,"image"); if(b&&b.prompt)baseTxt="\n기준 스틸(이 프레임에서 시작): "+b.prompt;}
       const refTxt=swRefs.length?("\n레퍼런스 분위기(반영): "+swRefs.map(r=>r.prompt).filter(Boolean).join(" / ")):"";
-      const artistTxt=(swStage==="storyboard")?sbArtistBlock():"";
-      const raw=await callClaude("장면: "+sc.title+refBlock+lookTxt+crewBlock()+artistTxt+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt+refTxt, sys);
+      const raw=await callClaude("장면: "+sc.title+refBlock+lookTxt+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt+refTxt, sys);
       const svg=extractSVG(raw);
       if(!svg){toast("생성에 실패했습니다. 다시 시도하세요.",true);return;}
       const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt,ts:Date.now()};
       pipe[swStage].versions.push(ver);
       if(!pipe[swStage].lockedId)pipe[swStage].lockedId=ver.id;
       renderSWGallery(); renderSWStepper(); updateStageHint(); renderSWCuts(); persistLocal();
-      const cw=activeCrewStyle("촬영감독");
-      toast(stageLabel(swStage)+" 결과를 생성했습니다."+(cw&&cw.style?(" · "+(cw.role||"촬영감독")+" "+cw.name+" 스타일 적용"):""));
+      toast(stageLabel(swStage)+" 결과를 생성했습니다.");
     }catch(e){toast("생성 실패: "+e.message,true);}
     finally{btn.disabled=false;btn.innerHTML="✦ 생성";hideBusy();}
   }
@@ -4089,95 +3969,6 @@
     $("#charpage").classList.remove("show"); $("#charpage").style.left="";
     if(cpPrevTreeCol!==null){collapsed.tree=cpPrevTreeCol; cpPrevTreeCol=null; normalize(); applyLayout();}
   }
-  /* ===== 크루 페이지 (AI 스태프) ===== */
-  const CREW_CATS=[
-    {key:"director", title:"연출 / 각본", color:"#3f7fd4", staff:[
-      {name:"하준", tag:"정통 드라마", desc:"인물의 감정선을 촘촘히 쌓는 클래식 연출. 절제된 대사와 여백을 선호합니다."},
-      {name:"세라", tag:"실험적 · 비선형", desc:"시간을 뒤섞고 상징을 심는 작가주의. 구조 자체를 이야기로 만듭니다."},
-      {name:"도윤", tag:"장르 · 긴장감", desc:"스릴러·미스터리의 리듬에 강합니다. 반전과 페이스 조절이 특기."},
-      {name:"민서", tag:"따뜻한 성장물", desc:"일상과 관계의 온기를 그리는 각본가. 대사가 다정합니다."},
-      {name:"레온", tag:"대사 중심 · 위트", desc:"티키타카 대사에 능한 각본 AI. 캐릭터 보이스가 뚜렷합니다."},
-    ]},
-    {key:"storyboard", title:"스토리보드", color:"#6d6d6d", staff:[
-      {name:"콘티", tag:"러프 스케치", desc:"빠르게 컷을 잡아내는 콘티 아티스트. 동선과 구도를 선으로 명확히 합니다."},
-      {name:"프레임", tag:"시네마틱 구도", desc:"황금비·리드룸을 따지는 구도 설계자. 렌즈감을 미리 그립니다."},
-      {name:"블록", tag:"블로킹 · 동선", desc:"인물 배치와 카메라 이동을 설계합니다. 액션의 공간감을 잡습니다."},
-      {name:"무드", tag:"톤 · 분위기", desc:"명암과 색으로 감정을 먼저 그리는 무드보드형입니다."},
-    ]},
-    {key:"camera", title:"촬영", color:"#c47a2e", staff:[
-      {name:"정우", tag:"정적 · 고정", desc:"삼각대 기반 안정적 프레이밍. 정갈한 대칭과 롱테이크를 선호합니다."},
-      {name:"바람", tag:"핸드헬드 · 무빙", desc:"현장감 있는 움직임. 짐벌·핸드헬드로 몰입감을 만듭니다."},
-      {name:"노을", tag:"자연광 · 저조도", desc:"가용광과 실루엣을 살리는 조명 감각. 골든아워를 사랑합니다."},
-      {name:"망원", tag:"망원 · 얕은 심도", desc:"피사계심도로 인물을 분리. 압축된 원경을 즐깁니다."},
-      {name:"광야", tag:"광각 · 공간감", desc:"넓은 화각으로 공간을 담습니다. 건축적 프레이밍이 특기."},
-    ]},
-    {key:"art", title:"아트디렉터", color:"#a85fc0", staff:[
-      {name:"팔레트", tag:"색채 설계", desc:"장면별 컬러 스크립트를 짜는 색 전문. 감정을 색으로 번역합니다."},
-      {name:"세트", tag:"프로덕션 디자인", desc:"공간과 소품으로 세계관을 구축합니다. 디테일에 집착합니다."},
-      {name:"직조", tag:"의상 · 코스튬", desc:"의상으로 인물을 말하게 합니다. 질감과 실루엣에 민감합니다."},
-      {name:"고증", tag:"시대 · 질감", desc:"특정 연대의 질감을 재현합니다. 필름 그레인과 소품 고증에 강합니다."},
-    ]},
-  ];
-  function ensureCrewSel(){
-    if(!projectMeta.crewSel){ projectMeta.crewSel={}; CREW_CATS.forEach(c=>{projectMeta.crewSel[c.key]=c.staff[0].name;}); }
-  }
-  function activeStaff(catKey){
-    ensureCrewSel();
-    const nm=projectMeta.crewSel[catKey]; if(!nm)return null;
-    const cat=CREW_CATS.find(c=>c.key===catKey);
-    return cat?cat.staff.find(s=>s.name===nm)||null:null;
-  }
-  function sbArtistBlock(){
-    const s=activeStaff("storyboard"); if(!s)return "";
-    return "\n스토리보드 작가 성향(그림 스타일·선·구도에 반드시 반영): "+s.name+" — "+s.tag+". "+s.desc;
-  }
-  function renderCrewPage(){
-    const body=$("#cw-body"); if(!body)return;
-    ensureCrewSel();
-    let h="";
-    CREW_CATS.forEach((cat,i)=>{
-      h+='<div class="cw-cat"><div class="cw-cat-head"><span class="cw-cat-title">'+(i+1)+'. '+esc(cat.title)+'</span><span class="cw-cat-num">'+cat.staff.length+'명</span></div><div class="cw-grid">';
-      cat.staff.forEach(s=>{
-        const on=projectMeta.crewSel[cat.key]===s.name;
-        h+='<div class="cw-card'+(on?" on":"")+'" data-cat="'+cat.key+'" data-name="'+esc(s.name)+'"><div class="cw-card-top"><div class="cw-ava" style="background:'+cat.color+'">'+esc(s.name.slice(0,1))+'</div>'+
-           '<div style="flex:1"><div class="cw-card-name">'+esc(s.name)+'</div><div class="cw-card-tag">'+esc(s.tag)+'</div></div>'+(on?'<span class="cw-badge">참여 중</span>':'')+'</div>'+
-           '<div class="cw-card-desc">'+esc(s.desc)+'</div>'+
-           '<div class="cw-card-foot"><button class="cw-pick'+(on?" on":"")+'" data-pick>'+(on?"✓ 선택됨":"선택")+'</button><button class="cw-chat" data-cwchat="'+esc(cat.title+' · '+s.name)+'">대화</button></div></div>';
-      });
-      h+='</div></div>';
-    });
-    body.innerHTML=h;
-    body.querySelectorAll(".cw-card [data-pick]").forEach(btn=>btn.addEventListener("click",()=>{
-      const card=btn.closest(".cw-card"), k=card.dataset.cat, nm=card.dataset.name;
-      projectMeta.crewSel[k]=(projectMeta.crewSel[k]===nm)?"":nm;
-      persistLocal(); renderCrewPage();
-      if(k==="storyboard")toast(nm?(nm+" 작가가 스토리보드 생성에 반영됩니다."):"스토리보드 작가 선택을 해제했습니다.");
-    }));
-    body.querySelectorAll("[data-cwchat]").forEach(b=>b.addEventListener("click",()=>toast(b.dataset.cwchat+" 스태프와의 대화는 준비 중입니다.")));
-  }
-  let cwPrevTreeCol=null;
-  function cwReposition(){
-    const cw=$("#crewpage"); if(!cw)return;
-    if(!cw.classList.contains("show")){cw.style.left="";return;}
-    const tree=$("#p-tree"); if(!tree){cw.style.left="0px";return;}
-    cw.style.left=Math.max(0,Math.round(tree.getBoundingClientRect().right))+"px";
-  }
-  function openCrewPage(){
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
-    if($("#planpage").classList.contains("show"))closePlanPage();
-    if($("#charpage").classList.contains("show"))closeCharPage();if($("#crewpage")&&$("#crewpage").classList.contains("show"))closeCrewPage();
-    if($("#sw").classList.contains("show"))closeSceneWorkspace();
-    $("#index").classList.add("hidden");
-    if(cwPrevTreeCol===null)cwPrevTreeCol=collapsed.tree;
-    collapsed.tree=false; normalize(); applyLayout();
-    $("#crewpage").classList.add("show"); renderCrewPage(); renderTree();
-    requestAnimationFrame(()=>cwReposition());
-  }
-  function closeCrewPage(){
-    $("#crewpage").classList.remove("show"); $("#crewpage").style.left="";
-    if(cwPrevTreeCol!==null){collapsed.tree=cwPrevTreeCol; cwPrevTreeCol=null; normalize(); applyLayout();}
-  }
-  { const b=$("#cw-back"); if(b)b.addEventListener("click",()=>{closeCrewPage(); openPlanPage();}); }
   function cpSave(){const a=active();if(a)a.charGraph={nodes:cpNodes,edges:cpEdges,pan:cpPan};}
   function cpNid(){return "cn"+(++cpUid);}
   function addCharNode(name,role,desc,x,y){
@@ -4270,7 +4061,6 @@
         return sc?("스토리보드 · S#"+sc.number):"스토리보드";
       }
       if($("#planpage")&&$("#planpage").classList.contains("show"))return "기획";
-      if($("#crewpage")&&$("#crewpage").classList.contains("show"))return "크루";
       if($("#index")&&!$("#index").classList.contains("hidden"))return "홈";
       const a=active(); return a?("시나리오 · "+(a.name||"스토리")):"시나리오";
     }catch(_){ return "작업 중"; }
