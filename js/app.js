@@ -4103,7 +4103,7 @@
         if(!gate||!gate.querySelector("#ai-key-input")){ if(gate)gate.remove(); const empty=log.querySelector(".ai-empty"); if(empty)empty.remove(); log.insertAdjacentHTML("beforeend",aiGateHTML()); }
       }else{
         if(gate)gate.remove();
-        if(!hasMsg&&!log.querySelector(".ai-empty")){ log.innerHTML='<div class="ai-empty">'+(AI_MODELS[aiPanel.model]||"오케스트레이터")+' 연결됨.<br>현재 화면의 맥락을 이해하는 어시스턴트예요.<br>예: "이 장면 공간을 더 넓게 바꿔줘"</div>'; }
+        if(!hasMsg&&!log.querySelector(".ai-empty")){ log.innerHTML='<div class="ai-empty">'+(AI_MODELS[aiPanel.model]||"오케스트레이터")+' 연결됨.<br>말로 지시하면 앱을 직접 조작해요.<br>예: "짧은 웹툰 시나리오를 써줘", "등장인물을 인물에 등록해줘"</div>'; }
       }
       log.scrollTop=log.scrollHeight;
     }
@@ -4122,17 +4122,104 @@
       }
     });
     log.addEventListener("keydown",e=>{ if(e.target.id==="ai-key-input"&&e.key==="Enter"){ e.preventDefault(); const b=$("#ai-key-save"); if(b)b.click(); } });
+    /* ===== 오케스트레이터: AI가 앱 기능을 직접 실행 =====
+       Claude API의 도구 사용(tool use)으로 AI가 아래 AI_TOOLS를 호출하면, aiRunTool()이 앱의 실제 기능을 실행하고
+       결과를 다시 AI에게 돌려준다. AI가 바꾼 내용은 바로 화면과 저장소에 반영된다.
+       - 한 번의 요청에서 처음으로 내용을 바꾸기 직전에 작품 전체를 복사해 두고, 답변 아래 '되돌리기' 버튼으로 복원할 수 있다.
+       - 삭제는 실행 전에 확인 창으로 사용자에게 묻는다.
+       - 대화 기록은 앞에서부터 잘라내지 않는다(추론 블록이 있는 대화는 이어 붙이기만 해야 한다). 너무 길어지면 새 대화로 시작한다. */
     let aiMsgs=[], aiBusyFlag=false;
+    const AI_HIST_MAX=300000;   // 대화 기록(JSON 글자 수)이 이보다 길면 새 대화로 시작
+    const AI_TEXT_MAX=40000;    // 상태에 함께 보내는 현재 스토리 본문 최대 글자 수
+    const AI_SYSTEM=
+      "너는 EPICREW(AI 영상 프리프로덕션 웹앱)의 오케스트레이터다. 사용자는 감독이고, 너는 도구를 써서 이 앱을 직접 조작해 감독의 지시를 실행한다.\n"+
+      "[원칙]\n"+
+      "- 사용자가 무언가를 만들거나 바꾸라고 하면, 텍스트로 내용을 보여주고 붙여넣으라고 하지 말고 반드시 도구로 직접 실행하라. 너는 앱에 직접 쓸 수 있다.\n"+
+      "- 시나리오(스토리)를 쓰거나 고칠 때는 write_scenario를 쓴다. 장면마다 'S#1. 장소 / 시간' 형식의 제목 줄로 시작하는 시나리오 형식으로 써라. 기존 글이 있는데 '새로', '다시' 같은 지시가 없으면 덮어쓰기 전에 어떻게 할지 판단하라(이어 쓰기면 append).\n"+
+      "- 시나리오를 새로 쓴 뒤 장면 분할이 필요하면 analyze_scenes를 호출할 수 있다. 시나리오에 등장하는 인물·장소를 등록해 달라는 요청이면 add_characters, add_locations를 쓴다.\n"+
+      "- 도구 결과에 최신 상태가 담겨 오니 그것을 근거로 다음 행동을 정하라. 이름이 겹치거나 대상이 애매하면 실행 전에 짧게 물어라.\n"+
+      "- 삭제 도구는 사용자에게 확인 창이 뜬다. 사용자가 취소하면 그대로 따르라.\n"+
+      "- 질문에는 도구 없이 답해도 된다. 실행을 마치면 무엇을 했는지 한국어로 2~3문장 이내로 짧게 알려라. 만든 글 전체를 채팅에 다시 붙이지 마라.\n"+
+      "- 매 요청 앞에 [현재 앱 상태]가 붙는다. 그것이 사용자가 지금 보고 있는 화면과 작품 데이터다.";
+    const AI_TOOLS=[
+      {name:"write_scenario",description:"현재 열린 시나리오(스토리) 문서의 본문을 쓴다. mode='replace'는 본문 전체를 바꾸고, 'append'는 끝에 이어 붙인다. 결과는 시나리오 편집기에 바로 보인다.",
+        input_schema:{type:"object",properties:{
+          text:{type:"string",description:"쓸 시나리오 본문. 장면은 'S#1. 장소 / 시간' 제목 줄로 시작."},
+          mode:{type:"string",enum:["replace","append"],description:"replace=전체 교체, append=끝에 이어 쓰기"}},
+          required:["text","mode"],additionalProperties:false}},
+      {name:"create_scenario_document",description:"시나리오 목록에 새 스토리 문서를 만들고 그 문서를 연다. text를 주면 본문도 함께 쓴다.",
+        input_schema:{type:"object",properties:{
+          name:{type:"string",description:"문서 이름"},
+          text:{type:"string",description:"처음 본문(선택)"}},
+          required:["name"],additionalProperties:false}},
+      {name:"open_scenario_document",description:"이름으로 시나리오 문서를 찾아 연다.",
+        input_schema:{type:"object",properties:{name:{type:"string"}},required:["name"],additionalProperties:false}},
+      {name:"rename_scenario_document",description:"현재 열린 시나리오 문서의 이름을 바꾼다.",
+        input_schema:{type:"object",properties:{name:{type:"string"}},required:["name"],additionalProperties:false}},
+      {name:"analyze_scenes",description:"현재 시나리오를 장면 단위로 분할한다(앱의 '장면 분석' 버튼과 같다). 이미 장면이 있으면 사용자에게 확인 창이 뜨고, 다시 분석하면 기존 컷이 지워진다.",
+        input_schema:{type:"object",properties:{},additionalProperties:false}},
+      {name:"add_characters",description:"인물(캐릭터)을 등록한다. 여러 명을 한 번에 넣을 수 있다.",
+        input_schema:{type:"object",properties:{characters:{type:"array",items:{type:"object",properties:{
+          name:{type:"string"},
+          role:{type:"string",enum:["lead","support","none"],description:"lead=주연, support=조연, none=미배정"},
+          description:{type:"string",description:"외형·성격·나이 등 묘사"}},
+          required:["name"],additionalProperties:false}}},
+          required:["characters"],additionalProperties:false}},
+      {name:"update_character",description:"등록된 인물의 이름·역할·묘사를 바꾼다. target은 지금 이름.",
+        input_schema:{type:"object",properties:{
+          target:{type:"string"},name:{type:"string"},
+          role:{type:"string",enum:["lead","support","none"]},description:{type:"string"}},
+          required:["target"],additionalProperties:false}},
+      {name:"delete_character",description:"등록된 인물을 삭제한다. 사용자 확인 창이 뜬다.",
+        input_schema:{type:"object",properties:{target:{type:"string"}},required:["target"],additionalProperties:false}},
+      {name:"add_locations",description:"장소를 등록한다. 여러 곳을 한 번에 넣을 수 있다.",
+        input_schema:{type:"object",properties:{locations:{type:"array",items:{type:"object",properties:{
+          name:{type:"string"},
+          role:{type:"string",enum:["main","sub","none"],description:"main=주요 장소, sub=보조 장소, none=미배정"},
+          description:{type:"string",description:"공간·분위기·시간대 등 묘사"}},
+          required:["name"],additionalProperties:false}}},
+          required:["locations"],additionalProperties:false}},
+      {name:"update_location",description:"등록된 장소의 이름·역할·묘사를 바꾼다. target은 지금 이름.",
+        input_schema:{type:"object",properties:{
+          target:{type:"string"},name:{type:"string"},
+          role:{type:"string",enum:["main","sub","none"]},description:{type:"string"}},
+          required:["target"],additionalProperties:false}},
+      {name:"delete_location",description:"등록된 장소를 삭제한다. 사용자 확인 창이 뜬다.",
+        input_schema:{type:"object",properties:{target:{type:"string"}},required:["target"],additionalProperties:false}},
+      {name:"update_project_info",description:"기획 정보(작품 제목, 로그라인, 장르, 러닝타임, 화면비, 해상도)를 바꾼다. 바꿀 항목만 넣는다.",
+        input_schema:{type:"object",properties:{
+          title:{type:"string"},logline:{type:"string"},genre:{type:"string"},
+          runtime:{type:"string"},aspect:{type:"string"},resolution:{type:"string"}},
+          additionalProperties:false}},
+      {name:"navigate",description:"화면을 이동한다. home=홈(작품 목록), plan=기획, scenario=시나리오 편집기, characters=인물, locations=장소, storyboard=장면 스토리보드(scene_number 필요).",
+        input_schema:{type:"object",properties:{
+          page:{type:"string",enum:["home","plan","scenario","characters","locations","storyboard"]},
+          view:{type:"string",description:"characters: casting|board|relations, locations: gen|board"},
+          scene_number:{type:"integer"}},
+          required:["page"],additionalProperties:false}}
+    ];
+    const AI_TOOL_LABEL={write_scenario:"시나리오 작성",create_scenario_document:"새 스토리 문서",open_scenario_document:"문서 열기",
+      rename_scenario_document:"문서 이름 변경",analyze_scenes:"장면 분석",add_characters:"인물 추가",update_character:"인물 수정",
+      delete_character:"인물 삭제",add_locations:"장소 추가",update_location:"장소 수정",delete_location:"장소 삭제",
+      update_project_info:"기획 정보 수정",navigate:"화면 이동"};
+    const AI_READONLY_TOOLS=new Set(["navigate","open_scenario_document"]);
+    const CHAR_ROLE={lead:"주연",support:"조연",none:"미배정"}, LOC_ROLE={main:"주요",sub:"보조",none:"미배정"};
+
     function aiBuildContext(){
       const parts=[];
-      parts.push("프로젝트: "+(projectTitle||"무제"));
-      if(projectMeta.logline)parts.push("로그라인: "+projectMeta.logline);
-      if(projectMeta.genre)parts.push("장르: "+projectMeta.genre);
+      parts.push("사용자 화면 위치: "+aiCtxLabel());
+      parts.push("작품 제목: "+(projectTitle||"(없음)"));
+      const pm=[["로그라인",projectMeta.logline],["장르",projectMeta.genre],["러닝타임",projectMeta.runtime],["화면비",projectMeta.aspect],["해상도",projectMeta.resolution]]
+        .filter(x=>x[1]&&String(x[1]).trim()).map(x=>x[0]+": "+x[1]);
+      parts.push("기획 정보: "+(pm.length?pm.join(" / "):"(비어 있음)"));
+      parts.push("시나리오 문서: "+scenarios.map(s=>(s.id===activeId?"▶":"")+(s.name||"스토리")).join(", "));
       const a=active();
       if(a){
-        parts.push("현재 스토리: "+(a.name||"스토리")+" · 장면 "+a.scenes.length+"개");
+        const txt=(a.id===activeId&&!uiStale)?editor.value:(a.text||"");
+        parts.push("현재 열린 문서: "+(a.name||"스토리")+" · 본문 "+txt.length+"자 · 장면 "+a.scenes.length+"개");
         const scl=a.scenes.map(sc=>"S#"+sc.number+" "+stripSlug(sc.title)+((a.cutsByScene[sc.id]||[]).length?(" (컷 "+(a.cutsByScene[sc.id]||[]).length+"개)"):"")).join(" / ");
         if(scl)parts.push("장면 목록: "+scl);
+        parts.push("[현재 문서 본문]\n"+(txt.trim()?(txt.length>AI_TEXT_MAX?txt.slice(0,AI_TEXT_MAX)+"\n…(이하 생략)":txt):"(비어 있음)")+"\n[본문 끝]");
       }
       if($("#sw")&&$("#sw").classList.contains("show")&&a){
         const sc=a.scenes.find(x=>x.id===swSceneId);
@@ -4146,34 +4233,272 @@
           parts.push(d.join(" · "));
         }
       }
-      if(projectCast.chars.length)parts.push("등록 인물: "+projectCast.chars.map(c=>c.name+"("+(c.role==="lead"?"주연":c.role==="support"?"조연":"미배정")+")").join(", "));
-      if(projectLocs.locs.length)parts.push("등록 장소: "+projectLocs.locs.map(l=>l.name+"("+(l.role==="main"?"주요":l.role==="sub"?"보조":"미배정")+")").join(", "));
-      parts.push("사용자 화면 위치: "+aiCtxLabel());
+      parts.push("등록 인물: "+(projectCast.chars.length?projectCast.chars.map(c=>c.name+"("+(CHAR_ROLE[c.role]||"미배정")+")"+(c.prompt?": "+String(c.prompt).slice(0,120):"")).join(" | "):"(없음)"));
+      parts.push("등록 장소: "+(projectLocs.locs.length?projectLocs.locs.map(l=>l.name+"("+(LOC_ROLE[l.role]||"미배정")+")"+(l.prompt?": "+String(l.prompt).slice(0,120):"")).join(" | "):"(없음)"));
       return parts.join("\n");
     }
-    function callClaude(system,messages){ return aiRequest({system,messages,model:aiPanel.model}); }
+    function aiStateBrief(){
+      const a=active();
+      return "작품: "+(projectTitle||"(제목 없음)")+" · 열린 문서: "+(a?(a.name||"스토리")+" ("+((a.id===activeId?editor.value:a.text)||"").length+"자, 장면 "+a.scenes.length+"개)":"없음")+
+        " · 인물 "+projectCast.chars.length+"명 · 장소 "+projectLocs.locs.length+"곳 · 화면: "+aiCtxLabel();
+    }
+
+    /* --- 화면 이동 도우미 --- */
+    function aiCloseOverlays(){
+      if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
+      if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
+      if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
+      if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
+      if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
+      if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
+    }
+    function aiShowScenario(){
+      aiCloseOverlays();
+      if($("#index")&&!$("#index").classList.contains("hidden"))enterWorkspace();
+      treeOpen.add("grp-scn"); if(activeId)treeOpen.add(activeId);
+      renderTree();
+    }
+    // 데이터가 바뀐 뒤 열려 있는 화면을 다시 그린다.
+    function aiRefreshViews(){
+      refreshCount(); fillProjectForm(); setTopTitle(); renderTree();
+      if($("#castpage")&&$("#castpage").classList.contains("show"))renderCastView();
+      if($("#locpage")&&$("#locpage").classList.contains("show"))renderLocView();
+      if($("#planpage")&&$("#planpage").classList.contains("show"))renderPlanPage();
+      if($("#index")&&!$("#index").classList.contains("hidden"))renderIndex();
+      updateAiCtx();
+    }
+    function aiFindByName(list,target){
+      const t=String(target||"").trim(); if(!t)return {err:"대상 이름이 비어 있습니다."};
+      let hit=list.filter(x=>(x.name||"").trim()===t);
+      if(!hit.length)hit=list.filter(x=>(x.name||"").includes(t)||t.includes((x.name||"").trim()||"\u0000"));
+      if(!hit.length)return {err:"'"+t+"'을(를) 찾지 못했습니다. 지금 목록: "+(list.map(x=>x.name).join(", ")||"(없음)")};
+      if(hit.length>1)return {err:"'"+t+"'에 해당하는 항목이 여러 개입니다: "+hit.map(x=>x.name).join(", ")+". 정확한 이름을 쓰세요."};
+      return {item:hit[0]};
+    }
+    function aiStr(v){ return typeof v==="string"?v:(v==null?"":String(v)); }
+
+    /* --- 도구 실행: 결과 문자열을 돌려준다(오류는 throw) --- */
+    async function aiRunTool(name,inp){
+      inp=(inp&&typeof inp==="object")?inp:{};
+      switch(name){
+        case "write_scenario":{
+          const text=aiStr(inp.text), mode=inp.mode==="append"?"append":"replace";
+          if(!text.trim())throw new Error("text가 비어 있습니다.");
+          aiShowScenario();
+          const a=active(); if(!a)throw new Error("열린 시나리오 문서가 없습니다.");
+          const cur=editor.value;
+          const next=mode==="append"&&cur.trim()?cur.replace(/\s*$/,"")+"\n\n"+text:text;
+          editor.value=next; a.text=next; uiStale=false;
+          refreshCount(); updateHighlight(); persistLocal();
+          editor.scrollTop=mode==="append"?editor.scrollHeight:0;
+          let r="'"+(a.name||"스토리")+"' 문서에 "+(mode==="append"?"이어 썼습니다":"본문을 썼습니다")+" (현재 "+next.length+"자).";
+          if(a.scenes.length)r+=" 주의: 이 문서에는 이전 장면 분석 결과("+a.scenes.length+"개 장면)가 남아 있어 새 본문과 맞지 않을 수 있습니다. 필요하면 analyze_scenes를 실행하세요.";
+          return r;
+        }
+        case "create_scenario_document":{
+          const nm=aiStr(inp.name).trim()||undefined;
+          aiShowScenario();
+          saveActiveFromUI();
+          const o=newScenarioObj(nm); scenarios.push(o); activeId=o.id;
+          treeOpen.add("grp-scn"); treeOpen.add(o.id); loadActiveIntoUI();
+          if(aiStr(inp.text).trim()){ editor.value=aiStr(inp.text); o.text=editor.value; refreshCount(); updateHighlight(); }
+          renderTree(); persistLocal();
+          return "새 문서 '"+o.name+"'을(를) 만들고 열었습니다"+(o.text?" (본문 "+o.text.length+"자)":"")+".";
+        }
+        case "open_scenario_document":{
+          const f=aiFindByName(scenarios,inp.name); if(f.err)throw new Error(f.err);
+          aiShowScenario();
+          if(f.item.id!==activeId)switchScenario(f.item.id);
+          renderTree();
+          return "'"+f.item.name+"' 문서를 열었습니다. 본문 "+(f.item.text||"").length+"자, 장면 "+f.item.scenes.length+"개.";
+        }
+        case "rename_scenario_document":{
+          const a=active(); const nm=aiStr(inp.name).trim();
+          if(!a)throw new Error("열린 문서가 없습니다."); if(!nm)throw new Error("name이 비어 있습니다.");
+          const old=a.name; a.name=nm; renderTree(); setTopTitle(); persistLocal();
+          return "문서 이름을 '"+old+"'에서 '"+nm+"'(으)로 바꿨습니다.";
+        }
+        case "analyze_scenes":{
+          aiShowScenario();
+          if(!editor.value.trim())throw new Error("시나리오 본문이 비어 있어 분석할 수 없습니다.");
+          const before=scenes;
+          await analyzeScenes();
+          if(scenes===before)return "장면 분석이 실행되지 않았습니다(사용자가 취소했거나 실패).";
+          persistLocal(); renderTree();
+          return scenes.length+"개 장면으로 분할했습니다: "+scenes.map(s=>"S#"+s.number+" "+stripSlug(s.title)).join(" / ");
+        }
+        case "add_characters":{
+          const list=Array.isArray(inp.characters)?inp.characters:[];
+          if(!list.length)throw new Error("characters가 비어 있습니다.");
+          const added=[], skipped=[];
+          list.forEach(x=>{
+            const nm=aiStr(x&&x.name).trim(); if(!nm)return;
+            if(projectCast.chars.some(c=>(c.name||"").trim()===nm)){ skipped.push(nm); return; }
+            const desc=aiStr(x.description).trim();
+            const role=["lead","support","none"].includes(x.role)?x.role:"none";
+            projectCast.chars.push({id:nid("char"),name:nm,role,prompt:desc,svg:genCharPortrait(desc||nm,hashStr(nm+"|"+desc+"|"+Date.now()))});
+            added.push(nm+"("+CHAR_ROLE[role]+")");
+          });
+          persistLocal(); aiRefreshViews();
+          return (added.length?"인물 "+added.length+"명 추가: "+added.join(", ")+".":"추가된 인물 없음.")+(skipped.length?" 이미 있어 건너뜀: "+skipped.join(", ")+".":"")+" 현재 인물: "+projectCast.chars.map(c=>c.name).join(", ");
+        }
+        case "update_character":{
+          const f=aiFindByName(projectCast.chars,inp.target); if(f.err)throw new Error(f.err);
+          const c=f.item, ch=[];
+          if(aiStr(inp.name).trim()){ c.name=aiStr(inp.name).trim(); ch.push("이름"); }
+          if(["lead","support","none"].includes(inp.role)){ c.role=inp.role; ch.push("역할"); }
+          if(typeof inp.description==="string"){ c.prompt=inp.description; ch.push("묘사"); }
+          if(!ch.length)throw new Error("바꿀 항목이 없습니다.");
+          persistLocal(); aiRefreshViews();
+          return "인물 '"+c.name+"'의 "+ch.join("·")+"을(를) 바꿨습니다.";
+        }
+        case "delete_character":{
+          const f=aiFindByName(projectCast.chars,inp.target); if(f.err)throw new Error(f.err);
+          if(!(await confirmDialog("AI가 인물 '"+f.item.name+"'을(를) 삭제하려고 합니다. 삭제할까요?")))return "사용자가 삭제를 취소했습니다.";
+          projectCast.chars=projectCast.chars.filter(c=>c.id!==f.item.id); castCleanRels();
+          persistLocal(); aiRefreshViews();
+          return "인물 '"+f.item.name+"'을(를) 삭제했습니다.";
+        }
+        case "add_locations":{
+          const list=Array.isArray(inp.locations)?inp.locations:[];
+          if(!list.length)throw new Error("locations가 비어 있습니다.");
+          const added=[], skipped=[];
+          list.forEach(x=>{
+            const nm=aiStr(x&&x.name).trim(); if(!nm)return;
+            if(projectLocs.locs.some(l=>(l.name||"").trim()===nm)){ skipped.push(nm); return; }
+            const desc=aiStr(x.description).trim();
+            const role=["main","sub","none"].includes(x.role)?x.role:"none";
+            projectLocs.locs.push({id:nid("locx"),name:nm,role,prompt:desc,svg:genLocScene(desc||nm,hashStr(nm+"|"+desc+"|"+Date.now()))});
+            added.push(nm+"("+LOC_ROLE[role]+")");
+          });
+          persistLocal(); aiRefreshViews();
+          return (added.length?"장소 "+added.length+"곳 추가: "+added.join(", ")+".":"추가된 장소 없음.")+(skipped.length?" 이미 있어 건너뜀: "+skipped.join(", ")+".":"")+" 현재 장소: "+projectLocs.locs.map(l=>l.name).join(", ");
+        }
+        case "update_location":{
+          const f=aiFindByName(projectLocs.locs,inp.target); if(f.err)throw new Error(f.err);
+          const l=f.item, ch=[];
+          if(aiStr(inp.name).trim()){ l.name=aiStr(inp.name).trim(); ch.push("이름"); }
+          if(["main","sub","none"].includes(inp.role)){ l.role=inp.role; ch.push("역할"); }
+          if(typeof inp.description==="string"){ l.prompt=inp.description; ch.push("묘사"); }
+          if(!ch.length)throw new Error("바꿀 항목이 없습니다.");
+          persistLocal(); aiRefreshViews();
+          return "장소 '"+l.name+"'의 "+ch.join("·")+"을(를) 바꿨습니다.";
+        }
+        case "delete_location":{
+          const f=aiFindByName(projectLocs.locs,inp.target); if(f.err)throw new Error(f.err);
+          if(!(await confirmDialog("AI가 장소 '"+f.item.name+"'을(를) 삭제하려고 합니다. 삭제할까요?")))return "사용자가 삭제를 취소했습니다.";
+          projectLocs.locs=projectLocs.locs.filter(l=>l.id!==f.item.id);
+          persistLocal(); aiRefreshViews();
+          return "장소 '"+f.item.name+"'을(를) 삭제했습니다.";
+        }
+        case "update_project_info":{
+          const ch=[];
+          if(aiStr(inp.title).trim()){ projectTitle=aiStr(inp.title).trim(); ch.push("제목"); }
+          [["logline","로그라인"],["genre","장르"],["runtime","러닝타임"],["aspect","화면비"],["resolution","해상도"]].forEach(([k,lb])=>{
+            if(typeof inp[k]==="string"){ projectMeta[k]=inp[k].trim(); ch.push(lb); }
+          });
+          if(!ch.length)throw new Error("바꿀 항목이 없습니다.");
+          afterProjectInfoChange(); aiRefreshViews();
+          return "기획 정보의 "+ch.join("·")+"을(를) 바꿨습니다.";
+        }
+        case "navigate":{
+          const pg=inp.page;
+          if(pg==="home"){ aiCloseOverlays(); goIndex(); }
+          else if(pg==="plan"){ openPlanPage(); }
+          else if(pg==="scenario"){ aiShowScenario(); }
+          else if(pg==="characters"){ if($("#index")&&!$("#index").classList.contains("hidden"))enterWorkspace(); openCastPage(["casting","board","relations"].includes(inp.view)?inp.view:"casting"); }
+          else if(pg==="locations"){ if($("#index")&&!$("#index").classList.contains("hidden"))enterWorkspace(); openLocPage(["gen","board"].includes(inp.view)?inp.view:"gen"); }
+          else if(pg==="storyboard"){
+            const a=active(); const sc=a&&a.scenes.find(s=>Number(s.number)===Number(inp.scene_number));
+            if(!sc)throw new Error("S#"+inp.scene_number+" 장면이 없습니다. 장면 수: "+(a?a.scenes.length:0)+"개(장면 분석이 먼저 필요할 수 있음).");
+            if($("#index")&&!$("#index").classList.contains("hidden"))enterWorkspace();
+            selectScene(sc.id); openSceneWorkspace(sc.id);
+          }
+          else throw new Error("알 수 없는 화면: "+pg);
+          updateAiCtx();
+          return "화면을 이동했습니다. 지금 화면: "+aiCtxLabel();
+        }
+      }
+      throw new Error("알 수 없는 도구: "+name);
+    }
+
+    /* --- 채팅 화면 표시 --- */
+    function aiAction(text,state){
+      const empty=log.querySelector(".ai-empty"); if(empty)empty.remove();
+      const d=document.createElement("div"); d.className="ai-act"+(state?" "+state:""); d.textContent=text;
+      log.appendChild(d); log.scrollTop=log.scrollHeight; return d;
+    }
+    function aiUndoButton(msgEl,snap){
+      const b=document.createElement("button"); b.className="ai-undo"; b.textContent="↺ 이 변경 되돌리기";
+      b.addEventListener("click",async()=>{
+        if(aiBusyFlag)return;
+        if(!(await confirmDialog("AI가 이번에 바꾼 내용을 모두 이전 상태로 되돌릴까요? (그 뒤에 직접 고친 내용도 함께 되돌아갑니다)")))return;
+        const sw=$("#sw")&&$("#sw").classList.contains("show");
+        if(sw)closeSceneWorkspace();
+        applyProjectData(JSON.parse(snap)); refreshProjectUI(); persistLocal(); aiRefreshViews();
+        b.disabled=true; b.textContent="되돌렸습니다";
+        toast("AI 변경을 되돌렸습니다.");
+      });
+      msgEl.insertAdjacentElement("afterend",b); log.scrollTop=log.scrollHeight;
+    }
+
     async function aiSend(){
       const t=(input.value||"").trim(); if(!t||aiBusyFlag)return;
       if(!aiPanel.model){ aiRenderGate(); toast("먼저 오케스트레이터를 선택하세요.",true); return; }
       input.value=""; aiAppend("user",t);
-      aiMsgs.push({role:"user",content:t});
-      if(aiMsgs.length>20)aiMsgs=aiMsgs.slice(-20);
-      const thinking=aiAppend("bot","생각 중…");
+      if(JSON.stringify(aiMsgs).length>AI_HIST_MAX){ aiMsgs=[]; aiAction("대화가 길어져 새 대화로 이어갑니다.","info"); }
+      const turnStart=aiMsgs.length;
+      saveActiveFromUI();
+      aiMsgs.push({role:"user",content:"[현재 앱 상태]\n"+aiBuildContext()+"\n\n[사용자 요청]\n"+t});
+      let thinking=aiAppend("bot","생각 중…");
       aiBusyFlag=true;
+      let snap=null, changed=false, lastText="";
       try{
-        const system="너는 EPICREW(단편영화 프리프로덕션 웹앱)의 오케스트레이터 어시스턴트다. 사용자의 프로젝트 상태가 아래에 주어진다. 이 맥락을 근거로 현재 화면과 작품에 맞게 한국어로 간결하고 실용적으로 답하라. 연출·시나리오·인물·장소에 대한 구체적 제안을 할 때는 근거를 짧게 덧붙여라.\n\n[프로젝트 상태]\n"+aiBuildContext();
-        const res=await callClaude(system,aiMsgs);
-        const text=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim()||"(응답이 비어 있습니다)";
-        thinking.textContent=text;
-        aiMsgs.push({role:"assistant",content:text});
+        for(let step=0;step<16;step++){
+          const res=await aiRequest({system:AI_SYSTEM,messages:aiMsgs,tools:AI_TOOLS,model:aiPanel.model});
+          const content=res.content||[];
+          aiMsgs.push({role:"assistant",content});
+          const text=content.filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
+          if(text)lastText=text;
+          const uses=content.filter(b=>b.type==="tool_use");
+          if(res.stop_reason==="max_tokens"&&uses.length){
+            // 도구 입력이 잘렸을 수 있으므로 실행하지 않고 다시 요청한다.
+            aiMsgs.push({role:"user",content:uses.map(u=>({type:"tool_result",tool_use_id:u.id,is_error:true,content:"응답 길이 한도에 걸려 입력이 잘렸습니다. 더 짧게 나눠서 다시 호출하세요."}))});
+            continue;
+          }
+          if(res.stop_reason!=="tool_use"||!uses.length)break;
+          if(text)thinking.textContent=text; else thinking.remove();
+          const results=[];
+          for(const u of uses){
+            const label=AI_TOOL_LABEL[u.name]||u.name;
+            const act=aiAction("⋯ "+label,"run");
+            if(!snap&&!AI_READONLY_TOOLS.has(u.name)){ saveActiveFromUI(); snap=JSON.stringify(projectPayload()); }
+            try{
+              const out=await aiRunTool(u.name,u.input);
+              act.textContent="✓ "+label; act.className="ai-act done";
+              if(!AI_READONLY_TOOLS.has(u.name))changed=true;
+              results.push({type:"tool_result",tool_use_id:u.id,content:out+"\n[최신 상태] "+aiStateBrief()});
+            }catch(err){
+              act.textContent="✕ "+label+" 실패"; act.className="ai-act fail"; act.title=(err&&err.message)||"";
+              results.push({type:"tool_result",tool_use_id:u.id,is_error:true,content:"실패: "+((err&&err.message)||"알 수 없는 오류")});
+            }
+          }
+          aiMsgs.push({role:"user",content:results});
+          thinking=aiAppend("bot","생각 중…");
+        }
+        // 마지막 메시지가 도구 결과로 끝났다면(반복 한도) 다음 요청이 이어지도록 짧은 응답을 남긴다.
+        if(aiMsgs.length&&aiMsgs[aiMsgs.length-1].role==="user")aiMsgs.push({role:"assistant",content:[{type:"text",text:"(작업 단계가 많아 여기서 멈췄습니다.)"}]});
+        thinking.textContent=lastText||(changed?"요청한 작업을 실행했어요.":"(응답이 비어 있습니다)");
+        if(changed&&snap)aiUndoButton(thinking,snap);
       }catch(err){
+        aiMsgs.length=turnStart;   // 실패한 요청은 대화 기록에서 뺀다
         if(err&&err.message==="NO_KEY"){
           thinking.textContent="Anthropic API 키가 없어요. 아래에 키를 입력하면 바로 시작할 수 있어요.";
-          aiMsgs.pop(); aiRenderGate();
+          aiRenderGate();
         }else{
           thinking.textContent="호출에 실패했습니다: "+(err&&err.message||"알 수 없는 오류");
-          aiMsgs.pop();
         }
+        if(changed&&snap)aiUndoButton(thinking,snap);
       }finally{
         aiBusyFlag=false; log.scrollTop=log.scrollHeight;
       }
