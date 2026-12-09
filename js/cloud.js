@@ -18,7 +18,9 @@
   function state() { try { return JSON.parse(Store.getItem(STATE_KEY) || "null") || {}; } catch (_) { return {}; } }
   function saveState(s) { Store.rawSet(STATE_KEY, JSON.stringify(s)); Store.flush(); }
   function setStatus(st, msg) { status = { state: st, msg: msg || "", at: Date.now() }; listeners.forEach(function (fn) { try { fn(status); } catch (_) {} }); }
-  function syncable(k) { return k && k.slice(0, 2) !== "__" && Store.SECRET_KEYS.indexOf(k) < 0; }
+  // epicrew_task.* = "Claude에게 맡기기" 할 일. 클라우드에만 두고 앱이 직접 읽고 쓴다(자동 동기화 대상 아님).
+  var TASK_PREFIX = "epicrew_task.";
+  function syncable(k) { return k && k.slice(0, 2) !== "__" && k.indexOf(TASK_PREFIX) !== 0 && Store.SECRET_KEYS.indexOf(k) < 0; }
   function isOn() { var c = cfg(); return !!(c.url && c.key && c.refresh_token && c.enabled !== false); }
 
   function base() { return cfg().url.replace(/\/+$/, ""); }
@@ -249,6 +251,16 @@
     // 다른 기기 변경을 받지 않고 이 브라우저 내용을 최신으로 삼아 올린다.
     keepLocal: function (keys) { var now = Date.now(); keys.forEach(function (k) { if (Store.getItem(k) != null) Store.setModTime(k, now); }); Store.flush(); schedule(300); },
     markAppStarted: function () { appStarted = true; },
+    // 클라우드 표를 직접 읽고 쓰기 (이 브라우저 저장소는 건드리지 않음) — Claude 할 일(epicrew_task.*)에 쓴다.
+    kvList: function (prefix) {
+      return session().then(function (c) { return call("/rest/v1/" + TABLE + "?select=key,value,updated_at&key=like." + encodeURIComponent(prefix) + "*", { headers: hdr(c) }); });
+    },
+    kvPut: function (key, value) {
+      return session().then(function (c) { return upsert(c, [{ user_id: c.user_id, key: key, value: value, updated_at: new Date().toISOString() }]); });
+    },
+    kvDelete: function (key) {
+      return session().then(function (c) { return call("/rest/v1/" + TABLE + "?key=eq." + encodeURIComponent(key), { method: "DELETE", headers: hdr(c, { Prefer: "return=minimal" }) }); });
+    },
     // 앱 실행 중 다른 기기의 변경을 받아 적용하고 새로고침한다(화면의 옛 내용이 다시 저장되지 않게 먼저 잠근다).
     applyRemote: function () { Store.lock(); return sync({ allowPull: true, force: true }).then(function () { location.reload(); }, function (e) { location.reload(); throw e; }); },
     // 앱 시작 전: 클라우드에 새 내용이 있으면 먼저 받아 둔다(최대 timeoutMs 기다림).

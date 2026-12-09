@@ -18,6 +18,14 @@
   python3 tools/epicrew_cloud.py get <key>
   python3 tools/epicrew_cloud.py put <key> <file>
 
+"Claude에게 맡기기" 할 일 (사용자가 앱에서 버튼을 누르고 대화창에 "EPICREW 할 일 처리해줘"를 붙여넣었을 때):
+  python3 tools/epicrew_cloud.py tasks                  # 대기 중인 할 일 목록 (--all 이면 끝난 것도)
+  python3 tools/epicrew_cloud.py task <id>              # 할 일 전체: guide(지침) · prompt(입력) · output(결과 형식)
+  python3 tools/epicrew_cloud.py task-done <id> <file>  # 결과 JSON 파일을 넣고 완료 표시 → 앱이 자동으로 작품에 넣음
+  python3 tools/epicrew_cloud.py task-fail <id> <이유>   # 처리할 수 없을 때 이유와 함께 실패 표시
+  처리 순서: tasks → task <id> → guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → task-done.
+  (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
+
 작품 JSON 형식(앱의 projectPayload와 같음):
   {"id": "선택", "projectTitle": "...", "projectMeta": {"logline": "", "genre": "", ...},
    "scenarios": [{"id": "doc1", "name": "", "text": "S#1. ...", "scenes": [], "cutsByScene": {}}],
@@ -27,6 +35,8 @@ import json, os, random, string, sys, time, urllib.error, urllib.parse, urllib.r
 from datetime import datetime, timezone
 
 TABLE, PIDX_KEY, PDATA_PREFIX = "epicrew_kv", "epicrew_projects.v1", "epicrew_project."
+TASK_PREFIX = "epicrew_task."
+CUT_KEYS = ("number", "shot", "camera", "description", "dialogue", "audio", "duration", "prompt")
 
 
 def env(name):
@@ -110,6 +120,45 @@ def save_project(d):
     return pid
 
 
+def list_tasks():
+    rows = http("GET", f"/rest/v1/{TABLE}?select=key,value&key=like.{urllib.parse.quote(TASK_PREFIX, safe='')}*")
+    out = []
+    for r in rows or []:
+        try:
+            t = json.loads(r["value"])
+            if isinstance(t, dict) and t.get("id"):
+                out.append(t)
+        except Exception:
+            pass
+    return sorted(out, key=lambda t: t.get("createdAt", 0))
+
+
+def load_task(tid):
+    v = get(TASK_PREFIX + tid)
+    if not v:
+        sys.exit(f"할 일 {tid} 를 찾을 수 없습니다(앱에서 취소했을 수 있음).")
+    return json.loads(v)
+
+
+def check_result(t, res):
+    """작업 종류별 결과 형식 확인. 앱이 받아서 바로 넣을 수 있는 모양인지 본다."""
+    if t.get("kind") == "cuts":
+        cuts = res if isinstance(res, list) else (res or {}).get("cuts")
+        if not isinstance(cuts, list) or not cuts:
+            sys.exit("컷 결과는 JSON 배열이거나 {\"look\": \"...\", \"cuts\": [...]} 이어야 하고 비어 있으면 안 됩니다.")
+        for i, c in enumerate(cuts):
+            if not isinstance(c, dict):
+                sys.exit(f"{i + 1}번째 컷이 객체가 아닙니다.")
+            missing = [k for k in ("description", "prompt") if not str(c.get(k) or "").strip()]
+            if missing:
+                sys.exit(f"{i + 1}번째 컷에 {', '.join(missing)} 가 비어 있습니다.")
+            extra = [k for k in c if k not in CUT_KEYS]
+            if extra:
+                print(f"참고: {i + 1}번째 컷의 {extra} 는 앱이 쓰지 않는 칸이라 버려집니다.")
+        return len(cuts)
+    return None
+
+
 def main(a):
     if not a:
         sys.exit(__doc__)
@@ -128,6 +177,34 @@ def main(a):
         print(get(PDATA_PREFIX + a[1]) or "없음")
     elif cmd == "save-project":
         print("저장한 작품 id:", save_project(json.load(open(a[1], encoding="utf-8"))))
+    elif cmd == "tasks":
+        ts = list_tasks()
+        show = ts if "--all" in a else [t for t in ts if t.get("status") == "pending"]
+        if not show:
+            print("대기 중인 할 일이 없습니다." if "--all" not in a else "할 일이 없습니다.")
+        for t in show:
+            made = datetime.fromtimestamp(t.get("createdAt", 0) / 1000, timezone.utc).astimezone().strftime("%m-%d %H:%M")
+            print(f"{t['id']} | {t.get('status')} | {t.get('kind')} | {t.get('title', '')} | {made}")
+    elif cmd == "task":
+        t = load_task(a[1])
+        print(f"# {t.get('title')}  (id {t['id']}, 종류 {t.get('kind')}, 상태 {t.get('status')})")
+        print("\n## 지침(guide)\n" + (t.get("guide") or ""))
+        print("\n## 입력(prompt)\n" + (t.get("prompt") or ""))
+        print("\n## 결과 형식(output)\n" + (t.get("output") or ""))
+    elif cmd == "task-done":
+        t = load_task(a[1])
+        if t.get("status") != "pending":
+            sys.exit(f"이 할 일은 이미 '{t.get('status')}' 상태입니다.")
+        res = json.load(open(a[2], encoding="utf-8"))
+        n = check_result(t, res)
+        t.update({"status": "done", "result": res, "doneAt": int(time.time() * 1000), "error": None})
+        put(TASK_PREFIX + t["id"], json.dumps(t, ensure_ascii=False))
+        print(f"완료 표시했습니다: {t.get('title')}" + (f" ({n}개)" if n else "") + " — 앱이 열려 있으면 곧 자동으로 들어갑니다.")
+    elif cmd == "task-fail":
+        t = load_task(a[1])
+        t.update({"status": "failed", "error": " ".join(a[2:]) or "처리하지 못했습니다.", "doneAt": int(time.time() * 1000)})
+        put(TASK_PREFIX + t["id"], json.dumps(t, ensure_ascii=False))
+        print("실패로 표시했습니다.")
     elif cmd == "get":
         print(get(a[1]))
     elif cmd == "put":

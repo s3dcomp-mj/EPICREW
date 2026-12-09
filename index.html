@@ -606,6 +606,8 @@
     <div class="co-row"><label>컷 개수</label><input id="co-count" type="number" min="1" max="40" placeholder="자동"></div>
     <div class="co-row"><label>컷당 길이(초)</label><input id="co-dur" type="number" min="1" max="30" placeholder="자동"></div>
     <button class="btn primary" id="co-gen">컷 생성</button>
+    <button class="btn" id="co-claude" title="API 크레딧 대신 Claude 구독(프로젝트 대화)으로 만들어요">Claude에게 맡기기</button>
+    <div class="co-note" id="co-claude-note">API 비용 없이, Claude 대화창에서 만들어 넣어요</div>
   </div>
   <div id="menupop"></div>
   <div id="menupop2"></div>
@@ -613,6 +615,14 @@
   <div id="lightbox"><button class="lb-close" id="lb-close" aria-label="닫기">✕</button><div class="lb-stage" id="lb-stage"></div></div>
   <div id="confirm"><div class="cf-box"><div class="cf-msg" id="confirm-msg"></div><div class="cf-btns"><button class="cf-no" id="confirm-no">취소</button><button class="cf-ok" id="confirm-ok">계속</button></div></div></div>
   <div id="tip"></div>
+  <!-- Claude에게 맡기기: 할 일 목록 -->
+  <button id="ctask-pill" hidden title="Claude에게 맡긴 일"><span class="ct-dot"></span><span id="ctask-pill-t">Claude 할 일</span></button>
+  <div id="ctask"><div class="ctk-box">
+    <div class="ctk-h"><span>Claude에게 맡긴 일</span><button class="ctk-x" id="ctask-x" aria-label="닫기">✕</button></div>
+    <div class="ctk-how" id="ctask-how"></div>
+    <div class="ctk-list" id="ctask-list"></div>
+    <div class="ctk-foot"><button class="cf-no" id="ctask-refresh">지금 확인</button><button class="cf-ok" id="ctask-close">닫기</button></div>
+  </div></div>
   <div id="aichat">
     <div class="ac-panel">
       <div class="ac-rail">
