@@ -10,6 +10,10 @@ create table if not exists public.epicrew_kv (
   primary key (user_id, key)
 );
 
+-- 1-1) 로그인한 사용자 역할이 표를 쓸 수 있게 허락
+--      (프로젝트를 만들 때 "Grant API access to new tables automatically"가 꺼져 있으면 이 줄이 꼭 필요합니다)
+grant select, insert, update, delete on public.epicrew_kv to authenticated;
+
 -- 2) 보안: 로그인한 본인 행만 읽고 쓸 수 있게 (RLS)
 alter table public.epicrew_kv enable row level security;
 drop policy if exists "epicrew_kv own rows" on public.epicrew_kv;
