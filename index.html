@@ -416,9 +416,14 @@
 
   <div id="settings">
     <div class="set-modal">
-      <header><span class="tag">설정</span><span class="ttl">API 연결 · 백업</span>
+      <header><span class="tag">설정</span><span class="ttl" id="set-ttl">API 연결</span>
         <button class="x" id="set-x" aria-label="닫기">×</button></header>
-      <div class="set-body">
+      <div class="set-tabs">
+        <button class="set-tab on" data-settab="api">API 연결</button>
+        <button class="set-tab" data-settab="backup">백업·복원</button>
+        <button class="set-tab" data-settab="cloud">클라우드 저장<span class="set-dot" id="set-cloud-dot"></span></button>
+      </div>
+      <div class="set-body" data-setpane="api">
         <p class="set-desc">영상·이미지 생성에 사용할 API 키를 입력하세요. 키는 이 브라우저에만 저장됩니다.</p>
         <div class="set-field">
           <label for="set-anthropic">Anthropic (Claude) API 키 — 오케스트레이터</label>
@@ -435,15 +440,52 @@
         <div class="set-foot">
           <button class="set-save" id="set-save">저장</button>
         </div>
-        <div class="set-bk">
-          <div class="set-bk-t">백업 · 복원</div>
-          <p class="set-desc">작품은 이 브라우저 안에만 저장돼요. 브라우저 기록을 지우거나 다른 PC로 옮길 때를 대비해 백업 파일을 받아 두세요. (API 키는 백업에 넣지 않아요)</p>
-          <div class="set-bk-btns">
-            <button class="set-bk-btn" id="bk-export">전체 백업 받기</button>
-            <button class="set-bk-btn" id="bk-import">백업 파일 불러오기</button>
-            <input type="file" id="bk-file" accept=".json,application/json" hidden>
+      </div>
+      <div class="set-body" data-setpane="backup" hidden>
+        <div class="set-sec">
+          <div class="set-h">전체 백업 내보내기</div>
+          <p class="set-desc">시나리오·장면·컷, 인물·장소, 업로드한 이미지, AI 대화까지 모든 데이터를 파일 하나(.json)로 저장합니다. 컴퓨터나 USB, 구글 드라이브에 보관해 두세요.</p>
+          <label class="set-check"><input type="checkbox" id="bk-secrets"> API 키도 함께 넣기 <small>(파일을 남과 공유한다면 끄세요)</small></label>
+          <div class="set-row"><button class="set-save" id="bk-export">백업 파일 내려받기</button><span class="set-note" id="bk-size"></span></div>
+        </div>
+        <div class="set-sec">
+          <div class="set-h">백업에서 되살리기</div>
+          <p class="set-desc">백업 파일을 고르면 지금 데이터가 그 파일 내용으로 바뀝니다. 바꾸기 직전 상태는 아래 ‘자동 스냅샷’에 남겨 두니 되돌릴 수 있어요.</p>
+          <div class="set-row"><button class="set-btn" id="bk-import">백업 파일 가져오기…</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div>
+        </div>
+        <div class="set-sec">
+          <div class="set-h">자동 스냅샷 <small>이 브라우저 안에 최근 5개 보관</small></div>
+          <p class="set-desc">하루 한 번, 그리고 가져오기·데이터 형식 업데이트·클라우드에서 받기 직전에 자동으로 저장됩니다.</p>
+          <div class="set-snaps" id="bk-snaps"></div>
+          <div class="set-row"><button class="set-btn" id="bk-snap-now">지금 스냅샷 남기기</button></div>
+        </div>
+      </div>
+      <div class="set-body" data-setpane="cloud" hidden>
+        <div class="set-status" id="cl-status"></div>
+        <div id="cl-form">
+          <p class="set-desc">내 Supabase(무료) 프로젝트에 자동 저장합니다. 처음이라면 <b>함께 받은 안내서(docs/클라우드-저장-설정.md)</b> 순서대로 Supabase를 준비한 뒤 아래를 채워 주세요. 입력값은 이 브라우저에만 저장됩니다.</p>
+          <div class="set-field"><label for="cl-url">Project URL</label><input id="cl-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://xxxx.supabase.co"></div>
+          <div class="set-field"><label for="cl-key">Publishable 키 (또는 anon 키)</label><input id="cl-key" type="password" autocomplete="off" spellcheck="false" placeholder="sb_publishable_... 또는 eyJ..."></div>
+          <div class="set-field"><label for="cl-email">로그인 이메일</label><input id="cl-email" type="email" autocomplete="username" spellcheck="false" placeholder="Supabase에 만든 사용자 이메일"></div>
+          <div class="set-field"><label for="cl-pw">비밀번호</label><input id="cl-pw" type="password" autocomplete="current-password" placeholder="비밀번호는 저장하지 않아요"></div>
+          <div class="set-foot"><button class="set-save" id="cl-login">로그인하고 연결</button></div>
+        </div>
+        <div id="cl-on" hidden>
+          <div class="set-kv"><span>계정</span><b id="cl-acc"></b></div>
+          <div class="set-kv"><span>마지막 동기화</span><b id="cl-last">-</b></div>
+          <label class="set-check"><input type="checkbox" id="cl-auto" checked> 자동 동기화 (작업 내용이 바뀌면 몇 초 뒤 자동 저장)</label>
+          <div class="set-row">
+            <button class="set-save" id="cl-sync">지금 동기화</button>
+            <button class="set-btn" id="cl-logout">로그아웃</button>
           </div>
-          <div class="set-bk-last" id="bk-last"></div>
+        </div>
+        <div id="cl-first" hidden>
+          <div class="set-h">처음 연결: 어느 쪽 데이터를 쓸까요?</div>
+          <p class="set-desc" id="cl-first-desc"></p>
+          <div class="set-row">
+            <button class="set-save" id="cl-down">클라우드 → 이 브라우저 (보통 이쪽)</button>
+            <button class="set-btn" id="cl-up">이 브라우저 → 클라우드</button>
+          </div>
         </div>
       </div>
     </div>
@@ -714,9 +756,14 @@
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
 <script src="js/store.js"></script>
+<script src="js/cloud.js"></script>
 <script>
-  // 저장소(IndexedDB)를 먼저 불러온 뒤 앱을 시작한다.
-  Store.ready.then(function(){ var s=document.createElement("script"); s.src="js/app.js"; document.body.appendChild(s); });
+  // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
+  function loadScript(src){ return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
+  Store.ready
+    .then(function(){ return window.Cloud ? Cloud.startup(8000) : null; })
+    .then(function(){ if(window.Cloud) Cloud.markAppStarted(); return loadScript("js/app.js"); })
+    .then(function(){ return loadScript("js/datapanel.js"); });
 </script>
 </body>
 </html>

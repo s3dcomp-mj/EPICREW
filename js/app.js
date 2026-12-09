@@ -1118,47 +1118,6 @@
     try{Store.setItem(API_KEY_STORE,JSON.stringify(k));}catch(_){}
     closeSettings(); toast("API 키를 저장했습니다."); if(typeof aiGateRefresh==="function")aiGateRefresh();
   }
-  /* ===== 백업 · 복원 (파일) =====
-     이 브라우저에 저장된 앱 데이터 전체(작품 목록·작품 내용·썸네일 제목 등)를 JSON 파일 하나로 내려받고, 다시 불러온다.
-     API 키(epicrew_apikeys)와 내부용 키(__로 시작)는 넣지 않는다. 불러오기는 '바꾸기' 방식: 불러오기 직전 상태를 자동으로 먼저 내려받는다. */
-  const BK_KIND="epicrew-backup", BK_LAST_KEY="epicrew_lastBackup";
-  function bkSkip(k){ return !k||k.startsWith("__")||k===API_KEY_STORE||k===BK_LAST_KEY; }
-  function bkCollect(){
-    try{ saveActiveFromUI(); persistLocal(); }catch(_){}
-    const data={}; Store.keys().forEach(k=>{ if(!bkSkip(k)){ const v=Store.getItem(k); if(v!=null)data[k]=v; } });
-    const idx=(()=>{ try{return JSON.parse(data[PIDX_KEY]||"{}");}catch(_){return {};} })();
-    return {kind:BK_KIND,version:1,savedAt:new Date().toISOString(),projects:((idx.items||[]).length),data};
-  }
-  function bkStamp(){ const d=new Date(),z=n=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"_"+z(d.getHours())+z(d.getMinutes()); }
-  function bkDownload(obj,name){
-    const blob=new Blob([JSON.stringify(obj)],{type:"application/json"});
-    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  }
-  function bkShowLast(){ const el=$("#bk-last"); if(!el)return; const t=Store.getItem(BK_LAST_KEY); el.textContent=t?("마지막 백업: "+new Date(t).toLocaleString("ko-KR")):"아직 백업을 받은 적이 없어요."; }
-  function bkExport(){
-    const b=bkCollect(); bkDownload(b,"EPICREW-backup_"+bkStamp()+".json");
-    Store.setItem(BK_LAST_KEY,b.savedAt); bkShowLast(); toast("작품 "+b.projects+"개를 백업 파일로 내려받았어요.");
-  }
-  async function bkImport(file){
-    let b=null;
-    try{ b=JSON.parse(await file.text()); }catch(_){}
-    if(!b||b.kind!==BK_KIND||!b.data||typeof b.data!=="object"||!b.data[PIDX_KEY]){ toast("EPICREW 백업 파일이 아니에요. 'EPICREW-backup_…json' 파일을 골라 주세요.",true); return; }
-    const when=b.savedAt?new Date(b.savedAt).toLocaleString("ko-KR"):"알 수 없음";
-    const ok=await confirmDialog("백업 파일("+when+", 작품 "+(b.projects||0)+"개)로 바꿀까요?\n\n지금 이 브라우저에 있는 작품들은 백업 내용으로 바뀌어요. 혹시 몰라 지금 상태를 먼저 파일로 자동 저장해 둘게요.","불러오기");
-    if(!ok)return;
-    bkDownload(bkCollect(),"EPICREW-before-restore_"+bkStamp()+".json");
-    Store.keys().forEach(k=>{ if(!bkSkip(k))Store.removeItem(k); });
-    Object.keys(b.data).forEach(k=>{ if(!bkSkip(k)&&typeof b.data[k]==="string")Store.setItem(k,b.data[k]); });
-    projReady=false; uiStale=true;   // 새로고침 전에 화면의 옛 내용이 백업 내용을 덮어쓰지 않게
-    showBusy("백업을 불러오는 중입니다…");
-    if(Store.settle)await Store.settle();
-    location.reload();
-  }
-  { const ex=$("#bk-export"), im=$("#bk-import"), fi=$("#bk-file");
-    if(ex)ex.addEventListener("click",bkExport);
-    if(im&&fi){ im.addEventListener("click",()=>{ fi.value=""; fi.click(); }); fi.addEventListener("change",()=>{ const f=fi.files&&fi.files[0]; if(f)bkImport(f); }); }
-    const st=$("#settings"); if(st)new MutationObserver(()=>{ if(st.classList.contains("show"))bkShowLast(); }).observe(st,{attributes:true,attributeFilter:["class"]}); }
   $("#set-x").addEventListener("click",closeSettings);
   $("#set-save").addEventListener("click",saveSettings);
   $("#settings").addEventListener("mousedown",e=>{if(e.target===$("#settings"))closeSettings();});
@@ -2402,6 +2361,8 @@
     const heroTitle=$("#idx-hero-title"); if(heroTitle)heroTitle.textContent=GREET;
     const homeTa=$("#idea-home-ta"), homeSend=$("#idea-home-send"), pop=$("#ideapop"), popClose=$("#ideapop-close");
     let history=[{role:"assistant",content:GREET}], busy=false;
+    const ideaSid="idea"+Date.now();
+    function ideaArchive(){ if(!history.some(m=>m.role==="user"))return; const d=chatLoad(); const i=d.ideas.findIndex(x=>x.id===ideaSid); const e={id:ideaSid,at:Date.now(),msgs:history.slice()}; if(i>=0)d.ideas[i]=e; else d.ideas.push(e); chatSave(d); }
     function render(){
       let h="";
       history.forEach(m=>{h+='<div class="idea-bub '+(m.role==="user"?"u":"a")+'">'+(m.role==="user"?esc(m.content):renderRich(m.content))+'</div>';});
@@ -2417,7 +2378,7 @@
         const reply=await callChat(history.map(m=>({role:m.role,content:m.content})), IDEA_SYS);
         history.push({role:"assistant",content:reply});
       }catch(e){ history.push({role:"assistant",content:"(오류) "+e.message}); }
-      busy=false; send.disabled=false; render();
+      busy=false; send.disabled=false; render(); ideaArchive();
     }
     async function startFromIdea(){
       if(busy)return;
@@ -4385,6 +4346,10 @@
   function normSec(v){const n=parseInt(String(v==null?"":v).replace(/[^0-9]/g,""),10);return isFinite(n)&&n>0?n:null;}
 
   /* ===== AI 어시스턴트 패널 ===== */
+  /* AI 대화 기록 저장 (오케스트레이터 패널 + 홈 아이디어 대화). 백업·클라우드에도 함께 담긴다. */
+  const CHAT_KEY="epicrew_chats.v1";
+  function chatLoad(){ try{ const d=JSON.parse(Store.getItem(CHAT_KEY)||"null"); if(d&&typeof d==="object")return {panel:Array.isArray(d.panel)?d.panel:[],ideas:Array.isArray(d.ideas)?d.ideas:[]}; }catch(_){} return {panel:[],ideas:[]}; }
+  function chatSave(d){ try{ d.panel=d.panel.slice(-300); d.ideas=d.ideas.slice(-50); Store.setItem(CHAT_KEY,JSON.stringify(d)); }catch(_){} }
   const AI_LS="epicrew_aipanel";
   let aiPanel={w:320,collapsed:false,model:""};
   let aiGateRefresh=null;
@@ -4467,6 +4432,8 @@
        - 삭제는 실행 전에 확인 창으로 사용자에게 묻는다.
        - 대화 기록은 앞에서부터 잘라내지 않는다(추론 블록이 있는 대화는 이어 붙이기만 해야 한다). 너무 길어지면 새 대화로 시작한다. */
     let aiMsgs=[], aiBusyFlag=false;
+    function aiLogSave(role,text){ const d=chatLoad(); d.panel.push({role,content:text,at:Date.now()}); chatSave(d); }
+    (function restoreAiLog(){ const past=chatLoad().panel; past.forEach(m=>aiAppend(m.role==="user"?"user":"bot",m.content)); })();
     const AI_HIST_MAX=300000;   // 대화 기록(JSON 글자 수)이 이보다 길면 새 대화로 시작
     const AI_TEXT_MAX=40000;    // 상태에 함께 보내는 현재 스토리 본문 최대 글자 수
     const AI_SYSTEM=
@@ -4846,7 +4813,7 @@
       if(!aiPanel.model){ aiRenderGate(); toast("먼저 오케스트레이터를 선택하세요.",true); return; }
       input.value=""; aiAppend("user",t);
       if(JSON.stringify(aiMsgs).length>AI_HIST_MAX){ aiMsgs=[]; aiAction("대화가 길어져 새 대화로 이어갑니다.","info"); }
-      const turnStart=aiMsgs.length;
+      const turnStart=aiMsgs.length; aiLogSave("user",t);
       saveActiveFromUI();
       aiMsgs.push({role:"user",content:"[현재 앱 상태]\n"+aiBuildContext()+"\n\n[사용자 요청]\n"+t});
       let thinking=aiAppend("bot","생각 중…");
@@ -4890,6 +4857,7 @@
         // 마지막 메시지가 도구 결과로 끝났다면(반복 한도) 다음 요청이 이어지도록 짧은 응답을 남긴다.
         if(aiMsgs.length&&aiMsgs[aiMsgs.length-1].role==="user")aiMsgs.push({role:"assistant",content:[{type:"text",text:"(작업 단계가 많아 여기서 멈췄습니다.)"}]});
         thinking.textContent=lastText||(changed?"요청한 작업을 실행했어요.":"(응답이 비어 있습니다)");
+        aiLogSave("assistant",thinking.textContent);
         if(changed&&snap)aiUndoButton(thinking,snap);
       }catch(err){
         aiMsgs.length=turnStart;   // 실패한 요청은 대화 기록에서 뺀다
@@ -4913,4 +4881,6 @@
     applyAiPanel();
     aiRenderGate();
   })();
+  /* 데이터 패널(js/datapanel.js)에서 쓰는 도구 */
+  window.EPI={toast,confirmDialog,persistLocal,showBusy,hideBusy,openSettings};
 })();
