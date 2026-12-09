@@ -192,6 +192,8 @@
              exportedAt: new Date().toISOString(), includesSecrets: !!opts.includeSecrets, data: collect(!!opts.includeSecrets) };
   }
   function validateBackup(obj) {
+    // 예전 백업 형식(kind: "epicrew-backup")도 받아들인다.
+    if (obj && obj.kind === BACKUP_FORMAT && !obj.format) { obj.format = BACKUP_FORMAT; obj.schemaVersion = 1; obj.exportedAt = obj.exportedAt || obj.savedAt; }
     if (!obj || typeof obj !== "object" || obj.format !== BACKUP_FORMAT || !obj.data || typeof obj.data !== "object") throw new Error("EPICREW 백업 파일이 아닙니다.");
     if ((obj.schemaVersion || 1) > SCHEMA_VERSION) throw new Error("이 백업은 더 새 버전의 앱에서 만들어졌습니다. 앱을 최신으로 받은 뒤 가져오세요.");
     return obj;
@@ -207,8 +209,7 @@
       rawSet(SCHEMA_KEY, String(schema || 1)); // 다음 시작 때 이주가 필요하면 자동 실행된다.
       modTimes = {}; Object.keys(data).forEach(function (k) { modTimes[k] = Date.now(); });
       rawSet(MODTIME_KEY, JSON.stringify(modTimes));
-      flush();
-      return new Promise(function (res) { setTimeout(res, 300); });
+      return Store.settle();
     });
   }
   function importBackup(obj) { validateBackup(obj); return replaceAll(obj.data, obj.schemaVersion, "가져오기 전"); }
@@ -248,7 +249,15 @@
     listSnapshots: listSnapshots, takeSnapshot: takeSnapshot, restoreSnapshot: restoreSnapshot,
     // 브라우저가 저장소를 함부로 지우지 않도록 요청(가능한 브라우저에서만).
     persist: function () { try { if (navigator.storage && navigator.storage.persist) return navigator.storage.persist(); } catch (_) {} return Promise.resolve(false); },
-    usage: function () { try { if (navigator.storage && navigator.storage.estimate) return navigator.storage.estimate(); } catch (_) {} return Promise.resolve(null); }
+    usage: function () { try { if (navigator.storage && navigator.storage.estimate) return navigator.storage.estimate(); } catch (_) {} return Promise.resolve(null); },
+    // 남은 쓰기가 IndexedDB에 다 들어갈 때까지 기다린다 (복원 후 새로고침 전에 사용)
+    settle: function () {
+      flush();
+      return new Promise(function (res) {
+        var t0 = Date.now();
+        (function wait() { if ((!pending.size && !dirty.size) || Date.now() - t0 > 5000) { flushOnExit(); res(); } else setTimeout(wait, 50); })();
+      });
+    }
   };
 
   Store.ready = openDB()
