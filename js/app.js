@@ -59,7 +59,7 @@
   }
   function assetSheetBlock(sc){
     const a=sceneAssets(sc), p=[];
-    const fa=frameAspect(); p.push("[화면비] "+fa.raw+" — 모든 컷·이미지·영상의 구도를 이 비율 기준으로 잡을 것");
+    const fa=frameAspect(sc); p.push("[화면비] "+fa.raw+" — 모든 컷·이미지·영상의 구도를 이 비율 기준으로 잡을 것");
     if(a.style)p.push("[시리즈 스타일 — 모든 에피소드·장면 공통, 반드시 지킬 것]\n"+a.style);
     if(a.chars.length)p.push("[등장인물 시트 — 외형·의상·헤어를 모든 컷에서 똑같이 유지]\n"+a.chars.map(c=>"- "+c.name+": "+(String(c.prompt||"").trim()||"(묘사 없음)")).join("\n"));
     if(a.loc)p.push("[장소 시트 — 공간 구조·소품·분위기를 유지]\n- "+a.loc.name+": "+(String(a.loc.prompt||"").trim()||"(묘사 없음)"));
@@ -110,8 +110,9 @@
   }
   /* ===== 화면비 → 생성 프레임 =====
      작품 정보의 화면비(사용자가 고른 값)를 숫자로 읽어 스토리보드·이미지·영상 생성의 프레임 비율과 프롬프트에 자동 적용한다. */
-  function frameAspect(){
-    const raw=String((projectMeta&&projectMeta.aspect)||"").trim();
+  // sc를 주면 그 장면에서 따로 고른 화면비(sc.aspect)가 우선, 없으면 작품 화면비(작품 만들 때 고른 값)가 기본.
+  function frameAspect(sc){
+    const raw=String((sc&&sc.aspect)||(projectMeta&&projectMeta.aspect)||"").trim();
     const m=raw.match(/(\d+(?:\.\d+)?)\s*[:：x×]\s*(\d+(?:\.\d+)?)/);
     let w=16,h=9;
     if(m&&+m[1]>0&&+m[2]>0){ w=+m[1]; h=+m[2]; }
@@ -120,9 +121,9 @@
     const label=(m?(m[1]+":"+m[2]):(w+":"+h))+(r<1?" 세로":"");
     return {w,h,r,vw,vh,label,raw:raw||label};
   }
-  function applyFrameAspect(){ const f=frameAspect(); try{ document.documentElement.style.setProperty("--frame-ar",f.w+" / "+f.h); }catch(_){} }
-  function stageSys(stage){
-    const f=frameAspect();
+  function applyFrameAspect(sc){ const f=frameAspect(sc); try{ document.documentElement.style.setProperty("--frame-ar",f.w+" / "+f.h); }catch(_){} }
+  function stageSys(stage,sc){
+    const f=frameAspect(sc);
     return SW_STAGE_SYS[stage].replace(/16:9/g,f.label).replace('viewBox=\"0 0 320 180\"','viewBox=\"0 0 '+f.vw+' '+f.vh+'\"');
   }
   function epIsDefaultName(n){ n=String(n||"").trim(); return !n||/^스토리\s*\d*$/.test(n)||/^\d+\s*화$/.test(n)||/^(에피소드|시퀀스|버전|시나리오)\s*\d*$/.test(n); }
@@ -2910,6 +2911,7 @@
     const grid=$("#sb-grid"); if(!grid)return;
     const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId), cuts=(a&&a.cutsByScene[swSceneId])||[];
     const sceneNo=sc?sc.number:1;
+    applyFrameAspect(sc);
     const info=$("#sb-sceneinfo");
     if(info){
       if(!sc){ info.innerHTML=""; const act=$("#sb-actions"); if(act)act.innerHTML=""; }
@@ -2943,8 +2945,14 @@
         if(act) act.innerHTML=
             '<span class="sb-si-tag">🎞 '+cutWord()+' '+cuts.length+'</span>'+
             (sbSel.size?'<button class="sb-topbtn accent" id="sb-regensel">✓ 선택 '+sbSel.size+'개 재생성</button><button class="sb-topbtn" id="sb-selclear">해제</button>':'')+
+            '<label class="sb-asp" title="이 장면의 화면비. 처음엔 작품을 만들 때 고른 화면비로 맞춰져 있어요"><span>화면비</span><select id="sb-aspect">'+
+              '<option value="">작품 기본 ('+esc(String(projectMeta.aspect||"").trim()||"16:9")+')</option>'+
+              ASPECTS.map(x=>'<option value="'+esc(x)+'"'+(x===sc.aspect?" selected":"")+'>'+esc(x)+'</option>').join("")+
+              (sc.aspect&&!ASPECTS.includes(sc.aspect)?'<option value="'+esc(sc.aspect)+'" selected>'+esc(sc.aspect)+'</option>':'')+
+            '</select></label>'+
             '<button class="sb-topbtn'+(sbInfoEdit?" accent":"")+'" id="sb-siedit">'+(sbInfoEdit?"완료":"편집")+'</button>'+
             '<button class="sb-topbtn accent" id="sb-gencuts">'+(cuts.length?"↻ "+cutWord()+" 재생성":"＋ "+cutWord()+" 생성")+'</button>';
+        const sa=$("#sb-aspect"); if(sa)sa.addEventListener("change",()=>{ if(sa.value)sc.aspect=sa.value; else delete sc.aspect; persistLocal(); renderSBBoard(); toast("이 장면 화면비: "+frameAspect(sc).raw+" — 다음 생성부터 적용돼요."); });
         const gc=$("#sb-gencuts"); if(gc)gc.addEventListener("click",()=>{ sbSel.clear(); selectedSceneId=swSceneId; generateCuts(); });
         const ed=$("#sb-siedit"); if(ed)ed.addEventListener("click",()=>{
           if(sbInfoEdit){ info.querySelectorAll("[data-sf]").forEach(x=>{ sc[x.dataset.sf]=x.innerText.trim(); }); persistLocal(); }
@@ -3460,7 +3468,7 @@
     if(as.chars.length)parts.push("인물: "+as.chars.map(x=>x.name+(String(x.prompt||"").trim()?"("+String(x.prompt).trim()+")":"")).join(" / "));
     if(as.loc&&String(as.loc.prompt||"").trim())parts.push("장소: "+as.loc.name+"("+String(as.loc.prompt).trim()+")");
     if(as.style)parts.push("스타일: "+as.style);
-    parts.push("화면비: "+frameAspect().raw);
+    parts.push("화면비: "+frameAspect(sc).raw);
     const dlg=(c.dialogue||"").trim(); if(dlg)parts.push('대사: "'+dlg+'"');
     return parts.join("\n");
   }
@@ -3643,7 +3651,7 @@
     if(gb){gb.disabled=true;gb.textContent="생성 중…";}
     showBusy("C"+String(cut.number).padStart(2,"0")+" · "+stageLabel(swStage)+" 생성하는 중입니다…");
     try{
-      const sys=stageSys(swStage);
+      const sys=stageSys(swStage,sc);
       const look=(sc.look||"").trim();
       const lookTxt=look?("\n공통 비주얼 룩(장면 전 컷 동일): "+look):"";
       const refBlock=sceneRefBlock(sc);
@@ -3671,7 +3679,7 @@
       vt.querySelectorAll("[data-sbview]").forEach(x=>x.classList.toggle("on",x.dataset.sbview===sbView));
       renderSBBoard();
     })); }
-  function closeSceneWorkspace(){
+  function closeSceneWorkspace(){ applyFrameAspect();
     $("#sw").classList.remove("show"); document.body.classList.remove("sw-open"); $("#sw").style.left=""; swSceneId=null; setTopTitle();
     if(swPrevTreeCol!==null){collapsed.tree=swPrevTreeCol; swPrevTreeCol=null; normalize(); applyLayout();}
   }
@@ -4031,7 +4039,7 @@
     const btn=$("#sw-gen"); btn.disabled=true; btn.innerHTML='<span class="spin"></span>생성 중';
     showBusy(stageLabel(swStage)+" 생성하는 중입니다…");
     try{
-      const sys=stageSys(swStage);
+      const sys=stageSys(swStage,sc);
       const look=(sc.look||"").trim();
       const lookTxt=look?("\n공통 비주얼 룩(이 장면 모든 컷 동일 적용): "+look):"";
       const refBlock=sceneRefBlock(sc);

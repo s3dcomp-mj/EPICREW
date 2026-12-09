@@ -1909,3 +1909,7 @@
   .sb-thumb svg,.sse-img svg{width:100%;height:100%;}
   .pp-info-f select{background:transparent;border:0;outline:0;color:var(--text);font-family:inherit;font-size:14px;font-weight:600;padding:0;min-width:0;cursor:pointer;}
   .pp-info-f select option,.tt-field select option{background:#1c1c1c;color:#fff;}
+
+  .sb-asp{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);font-size:11px;color:var(--muted);}
+  .sb-asp select{background:transparent;border:0;outline:0;color:var(--text);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;}
+  .sb-asp select option{background:#1c1c1c;color:#fff;}
