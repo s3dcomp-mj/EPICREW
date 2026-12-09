@@ -674,9 +674,14 @@
   $("#file-load").addEventListener("change",e=>{
     const f=e.target.files&&e.target.files[0]; if(!f)return;
     const r=new FileReader();
-    r.onload=()=>{
+    r.onload=async()=>{
+      // 지금 작품에 이미 글이나 장면이 있으면 덮어쓰기 전에 확인한다(다른 작품은 건드리지 않음).
+      saveActiveFromUI();
+      if(scenarios.some(s=>(s.text||"").trim()||(s.scenes||[]).length)&&
+         !(await confirmDialog("지금 작품의 시나리오와 장면을 불러온 파일 내용으로 바꿉니다. 계속하시겠습니까?")))return;
+      let d={};
       try{
-        const d=JSON.parse(r.result);
+        d=JSON.parse(r.result);
         if(Array.isArray(d.scenarios)&&d.scenarios.length){
           scenarios=d.scenarios.map(s=>({id:s.id||nid("doc"),name:s.name||"스토리",text:s.text||"",
             scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:s.cutsByScene&&typeof s.cutsByScene==="object"?s.cutsByScene:{},
@@ -691,12 +696,12 @@
           scenarios=[o]; activeId=o.id;
         }
       }catch(_){
-        const o=newScenarioObj("스토리 1"); o.text=r.result; scenarios=[o]; activeId=o.id;
+        const o=newScenarioObj("스토리 1"); o.text=r.result; scenarios=[o]; activeId=o.id; d={};
       }
       uid+=100000; treeOpen.add("grp-scn"); treeOpen.add(activeId);
-      trash=Array.isArray(d.trash)?d.trash:[];
-      loadActiveIntoUI(); renderTree();
-      toast("스토리를 불러왔습니다.");
+      if(Array.isArray(d.trash)&&d.trash.length)trash=d.trash;   // 파일에 휴지통이 없으면 지금 휴지통 유지
+      loadActiveIntoUI(); renderTree(); persistLocal();
+      toast("스토리를 불러왔습니다."+(scenes.length?" (장면 "+scenes.length+"개)":""));
     };
     r.readAsText(f); e.target.value="";
   });
