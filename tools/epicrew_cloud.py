@@ -18,12 +18,14 @@
   python3 tools/epicrew_cloud.py get <key>
   python3 tools/epicrew_cloud.py put <key> <file>
 
-"Claude에게 맡기기" 할 일 (사용자가 앱에서 버튼을 누르고 대화창에 "EPICREW 할 일 처리해줘"를 붙여넣었을 때):
-  python3 tools/epicrew_cloud.py tasks                  # 대기 중인 할 일 목록 (--all 이면 끝난 것도)
+"Claude에게 맡기기" 할 일 (사용자가 앱 '할 일 목록'에서 전달하기를 누르고 대화창에 "EPICREW 할 일 처리해줘 (N개 …)"를 붙여넣었을 때):
+  python3 tools/epicrew_cloud.py tasks                  # 대기 중인 할 일 목록, 처리 순서대로 (--all 이면 담기만 한 것·끝난 것도)
+  python3 tools/epicrew_cloud.py tasks --full           # 대기 중인 할 일 전부를 내용까지 한 번에 출력 (여러 개를 한꺼번에 처리할 때)
   python3 tools/epicrew_cloud.py task <id>              # 할 일 전체: guide(지침) · prompt(입력) · output(결과 형식)
   python3 tools/epicrew_cloud.py task-done <id> <file>  # 결과 JSON 파일을 넣고 완료 표시 → 앱이 자동으로 작품에 넣음
   python3 tools/epicrew_cloud.py task-fail <id> <이유>   # 처리할 수 없을 때 이유와 함께 실패 표시
-  처리 순서: tasks → task <id> → guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → task-done.
+  처리 순서: tasks --full → 할 일마다 guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → 하나씩 task-done.
+  memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), note(결과={"reply": 글}).
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -130,7 +132,7 @@ def list_tasks():
                 out.append(t)
         except Exception:
             pass
-    return sorted(out, key=lambda t: t.get("createdAt", 0))
+    return sorted(out, key=lambda t: (t.get("sentAt") or 9e15, t.get("order") or 0, t.get("createdAt", 0)))
 
 
 def load_task(tid):
@@ -156,7 +158,20 @@ def check_result(t, res):
             if extra:
                 print(f"참고: {i + 1}번째 컷의 {extra} 는 앱이 쓰지 않는 칸이라 버려집니다.")
         return len(cuts)
+    if t.get("kind") == "note":
+        if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
+            sys.exit('요청(note) 결과는 {"reply": "사용자에게 보여 줄 글"} 이어야 합니다.')
+        return None
     return None
+
+
+def print_task(t):
+    print(f"# {t.get('title')}  (id {t['id']}, 종류 {t.get('kind')}, 상태 {t.get('status')})")
+    if (t.get("memo") or "").strip() and t.get("kind") != "note":
+        print("\n## 사용자 추가 요청(memo) — 지침보다 우선\n" + t["memo"].strip())
+    print("\n## 지침(guide)\n" + (t.get("guide") or ""))
+    print("\n## 입력(prompt)\n" + (t.get("prompt") or ""))
+    print("\n## 결과 형식(output)\n" + (t.get("output") or ""))
 
 
 def main(a):
@@ -182,19 +197,21 @@ def main(a):
         show = ts if "--all" in a else [t for t in ts if t.get("status") == "pending"]
         if not show:
             print("대기 중인 할 일이 없습니다." if "--all" not in a else "할 일이 없습니다.")
+        if "--full" in a:
+            for i, t in enumerate(show):
+                print(("\n" + "=" * 60 + "\n") if i else "", end="")
+                print(f"[{i + 1}/{len(show)}]", end=" ")
+                print_task(t)
+            return
         for t in show:
             made = datetime.fromtimestamp(t.get("createdAt", 0) / 1000, timezone.utc).astimezone().strftime("%m-%d %H:%M")
             print(f"{t['id']} | {t.get('status')} | {t.get('kind')} | {t.get('title', '')} | {made}")
     elif cmd == "task":
-        t = load_task(a[1])
-        print(f"# {t.get('title')}  (id {t['id']}, 종류 {t.get('kind')}, 상태 {t.get('status')})")
-        print("\n## 지침(guide)\n" + (t.get("guide") or ""))
-        print("\n## 입력(prompt)\n" + (t.get("prompt") or ""))
-        print("\n## 결과 형식(output)\n" + (t.get("output") or ""))
+        print_task(load_task(a[1]))
     elif cmd == "task-done":
         t = load_task(a[1])
         if t.get("status") != "pending":
-            sys.exit(f"이 할 일은 이미 '{t.get('status')}' 상태입니다.")
+            sys.exit(f"이 할 일은 '{t.get('status')}' 상태입니다(대기 중인 것만 처리). draft면 사용자가 아직 전달하지 않은 것입니다.")
         res = json.load(open(a[2], encoding="utf-8"))
         n = check_result(t, res)
         t.update({"status": "done", "result": res, "doneAt": int(time.time() * 1000), "error": None})
