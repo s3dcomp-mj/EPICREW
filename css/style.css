@@ -349,8 +349,8 @@
   .sw-body.sb-mode{display:flex;flex-direction:column;padding:6px 6px 7px;background:var(--chrome);min-height:0;flex:1;}
   .sb-panel{flex:1;display:flex;flex-direction:column;background:var(--panel);border-radius:13px;overflow:hidden;min-height:0;}
   .sb-top{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line-soft);}
-  .sb-controls{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:14px 20px 4px;}
-  .sb-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+  .sb-controls{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:14px 20px 4px;}
+  .sb-actions{display:flex;align-items:center;gap:8px;flex:0 1 auto;flex-wrap:wrap;}
   .sb-crumb{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap;}
   .sb-topbtn{height:30px;padding:0 13px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;}
   .sb-topbtn:hover{border-color:var(--accent-line);}
@@ -1952,3 +1952,41 @@
   .sb-asp select option{background:#1c1c1c;color:#fff;}
 
   /* 설정 > 백업·복원 */
+
+  /* ===== Claude에게 맡기기 ===== */
+  #cutopts #co-claude{width:100%;margin-top:7px;justify-content:center;}
+  #cutopts .co-note{margin-top:6px;font-size:10.5px;line-height:1.4;color:var(--muted-2);text-align:center;}
+  #ctask-pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:250;display:flex;align-items:center;gap:8px;
+    height:34px;padding:0 15px;border-radius:17px;border:1px solid var(--accent-line);background:#1f1f1f;color:var(--text);
+    font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);}
+  #ctask-pill[hidden]{display:none;}
+  #ctask-pill:hover{background:#262626;}
+  #ctask-pill .ct-dot{width:8px;height:8px;border-radius:50%;background:#d9a441;animation:ctpulse 1.4s ease-in-out infinite;}
+  #ctask-pill.done .ct-dot{background:#5cb87a;animation:none;}
+  #ctask-pill.fail .ct-dot{background:#d9534f;animation:none;}
+  @keyframes ctpulse{0%,100%{opacity:1}50%{opacity:.35}}
+  #ctask{position:fixed;inset:0;z-index:330;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);}
+  #ctask.show{display:flex;}
+  .ctk-box{width:min(460px,92vw);max-height:84vh;display:flex;flex-direction:column;background:#1c1c1c;border:1px solid var(--line);border-radius:13px;padding:18px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.55);}
+  .ctk-h{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:12px;}
+  .ctk-x{background:none;border:0;color:var(--muted);font-size:15px;cursor:pointer;}
+  .ctk-how{font-size:12.5px;line-height:1.65;color:#cfcfcf;}
+  .ctk-how:empty{display:none;}
+  .ctk-how ol{margin:6px 0 0;padding-left:18px;}
+  .ctk-phrase{display:flex;gap:8px;align-items:center;margin:10px 0 4px;padding:9px 10px;background:#121212;border:1px solid var(--line);border-radius:8px;}
+  .ctk-phrase code{flex:1;font-family:inherit;font-size:12.5px;color:var(--text);word-break:break-all;}
+  .ctk-copy{flex:none;height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--accent-line);background:var(--accent-dim);color:var(--accent-2);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;}
+  .ctk-list{margin-top:12px;overflow:auto;display:flex;flex-direction:column;gap:7px;}
+  .ctk-empty{font-size:12.5px;color:var(--muted);padding:8px 0;}
+  .ctk-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line-soft,#2a2a2a);border-radius:8px;background:#181818;}
+  .ctk-item .ti{flex:1;min-width:0;}
+  .ctk-item .tt{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ctk-item .ts{font-size:11px;color:var(--muted);margin-top:2px;}
+  .ctk-st{flex:none;font-size:11px;font-weight:700;padding:3px 8px;border-radius:10px;background:#2a2a2a;color:#cfcfcf;}
+  .ctk-st.pending{background:rgba(217,164,65,.16);color:#e2b45c;}
+  .ctk-st.applied,.ctk-st.done{background:rgba(92,184,122,.16);color:#73c98f;}
+  .ctk-st.failed{background:rgba(217,83,79,.16);color:#e07a76;}
+  .ctk-item button{flex:none;height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);font-family:inherit;font-size:11.5px;cursor:pointer;}
+  .ctk-item button:hover{color:var(--text);border-color:#5a5a5a;}
+  .ctk-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+  .sb-topbtn{white-space:nowrap;flex:none;}

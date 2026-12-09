@@ -1320,6 +1320,7 @@
     const p=$("#cutopts");
     $("#co-h").textContent=(mode==="split")?"컷 나누기 옵션":"컷 생성 옵션";
     $("#co-gen").textContent=(mode==="split")?"나누기":"컷 생성";
+    $("#co-claude").style.display=$("#co-claude-note").style.display=(mode==="split")?"none":"";
     $("#co-count").value=""; $("#co-dur").value="";
     $("#co-count").placeholder=(mode==="split")?"2~4":"자동";
     p.classList.add("show");
@@ -1380,6 +1381,167 @@
     }
     finally{ hideBusy(); aiCostEnd(costJob); }
   }
+
+  /* ===== Claude에게 맡기기 (API 크레딧 대신 Claude 구독으로 작업) =====
+     버튼을 누르면 작업에 필요한 내용(지침·장면 원문·시트·스타일)을 담은 '할 일'을 사용자 클라우드(epicrew_kv, 키 epicrew_task.<id>)에 저장하고
+     짧은 문구를 복사한다. 사용자가 Claude 프로젝트 대화에 붙여넣으면 Claude가 tools/epicrew_cloud.py로 할 일을 읽어
+     결과(result)를 써 넣고 status를 "done"으로 바꾼다. 앱은 대기 중인 할 일을 주기적으로 확인해 결과를 작품에 넣고 "applied"로 표시한다.
+     할 일 형식: {v:1,id,kind,status:"pending"|"done"|"failed"|"applied",createdAt,projectId,projectTitle,docId,docLabel,sceneId,sceneNumber,
+                 sceneTitle,title,guide(지침),prompt(입력),output(결과 형식 설명),result,error,doneAt,appliedAt}
+     새 작업 종류를 붙이려면 TASK_KINDS에 {label, apply(task)}를 추가하고 할 일을 만드는 버튼만 만들면 된다. */
+  const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
+  const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask} };
+  let ctasks=[], ctPollT=null, ctBusy=false;
+  function ctOn(){ return !!(window.Cloud&&Cloud.isOn()); }
+  function ctPhrase(t){ return TASK_PHRASE+(t?" ("+(t.title||"")+")":""); }
+  async function copyText(s){
+    try{ await navigator.clipboard.writeText(s); return true; }catch(_){}
+    try{ const ta=document.createElement("textarea"); ta.value=s; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select();
+      const ok=document.execCommand("copy"); ta.remove(); return ok; }catch(_){ return false; }
+  }
+  async function ctNeedCloud(){
+    if(ctOn())return true;
+    if(await confirmDialog("Claude에게 맡기려면 클라우드 저장이 연결돼 있어야 해요.\nClaude가 클라우드에서 할 일을 읽고 결과를 넣어 주거든요.\n\n설정 > 클라우드 저장을 열까요?","설정 열기")){
+      if(window.EPIData&&EPIData.openTab)EPIData.openTab("cloud"); else openSettings();
+    }
+    return false;
+  }
+  // 컷 생성 맡기기: 앱의 '컷 생성'과 똑같은 지침·입력을 담는다.
+  async function delegateCuts(opts){
+    opts=opts||{};
+    if(!(await ctNeedCloud()))return;
+    const sc=scenes.find(s=>s.id===selectedSceneId);
+    if(!sc){toast("장면을 먼저 선택하세요.",true);return;}
+    const doc=active(), cw=cutWord();
+    if(ctasks.some(t=>t.status==="pending"&&t.kind==="cuts"&&t.sceneId===sc.id&&t.projectId===curProjectId)){
+      openTaskPanel(); toast("이 장면은 이미 Claude에게 맡겨져 있어요."); return; }
+    if((cutsByScene[sc.id]||[]).length && !(await confirmDialog("Claude가 "+cw+"을 만들어 오면 지금 "+cw+" 리스트는 새 것으로 바뀝니다. 계속할까요?")))return;
+    saveActiveFromUI(); persistLocal();
+    const src=sceneSourceText(sc);
+    let req=cw==="칸"?"위 스토리 원문을 충실히 반영하여 이 장면을 세로 스크롤 웹툰의 칸(panel) 리스트로 분해해줘.":"위 스토리 원문을 충실히 반영하여 이 장면을 Seedance 2.0 영상 생성용 컷(Cut) 리스트로 분해해줘.";
+    if(opts.count)req+=" 반드시 정확히 "+opts.count+"개의 컷으로 분해하라.";
+    if(opts.dur)req+=" 각 컷의 duration(길이)은 약 "+opts.dur+"초를 기준으로 맞추되 동작 호흡에 따라 ±1~2초 범위에서만 조정하라.";
+    const hasLook=!!(sc.look&&sc.look.trim());
+    const s=ensureSceneSetup(sc);
+    const setupTxt=[s.timeOfday?("시간대: "+s.timeOfday):"",s.weather?("날씨: "+s.weather):"",s.lighting?("조명: "+s.lighting):"",s.camera?("카메라: "+s.camera):""].filter(Boolean).join("\n");
+    const prompt="장면 제목: "+sc.title+"\n요약: "+(sc.summary||"")+"\n설명: "+(sc.description||"")+
+      "\n로케이션: "+(sc.location||"")+"\n등장인물: "+(sc.characters||"")+
+      (setupTxt?"\n\n=== 장면 설정값 ===\n"+setupTxt:"")+
+      (hasLook?"\n\n=== 이 장면의 공통 비주얼 룩(모든 컷이 동일하게 공유) ===\n"+sc.look.trim():"")+
+      assetSheetBlock(sc)+
+      "\n\n=== 스토리 원문(이 장면) ===\n"+(src||"(원문 없음 — 요약·설명 기반으로 작성)")+"\n\n"+req;
+    const guide=(hasLook?"":"[1단계 · 장면 룩] "+LOOK_SYS+"\n\n[2단계 · "+cw+"] 1단계에서 정한 룩을 '공통 비주얼 룩'으로 삼아 아래 지침대로 만든다.\n")+cutSys()+
+      (hasLook?"":"\n\n(이번에는 1단계 룩과 2단계 결과를 함께 아래 결과 형식의 JSON 객체 하나로 낸다.)");
+    const output=hasLook?"JSON 배열 [ {number, shot, camera, description, dialogue, audio, duration, prompt}, … ]"
+      :"JSON 객체 {\"look\": \"장면 공통 룩 1~2문장\", \"cuts\": [ {number, shot, camera, description, dialogue, audio, duration, prompt}, … ]}";
+    const t={v:1,id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:"cuts",status:"pending",createdAt:Date.now(),
+      projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:doc.id,docLabel:epLabel(doc),
+      sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),cutWord:cw,
+      title:((projectTitle||"").trim()||"작품")+" · "+(epLabel(doc)?epLabel(doc)+" ":"")+"S#"+sc.number+" "+cw+" 생성",
+      guide,prompt,output};
+    showBusy("Claude에게 보낼 할 일을 저장하는 중…");
+    try{ await Cloud.kvPut(TASK_PREFIX+t.id, JSON.stringify(t)); }
+    catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return; }
+    hideBusy();
+    ctasks.unshift(t);
+    Cloud.sync({allowPull:false}).catch(()=>{});   // 지금 작품 내용도 클라우드에 올려 둔다(Claude가 참고할 수 있게)
+    const copied=await copyText(ctPhrase(t));
+    openTaskPanel(t, copied); ctSchedule(8000);
+  }
+  // 결과를 작품에 넣는다. 지금 연 작품이면 화면에, 아니면 저장된 작품 데이터에 넣는다.
+  function ctNormCuts(arr){ return (Array.isArray(arr)?arr:[]).filter(c=>c&&typeof c==="object").map((c,i)=>({number:c.number||i+1,shot:c.shot||"",
+    camera:c.camera||"",description:c.description||"",dialogue:c.dialogue||"",audio:c.audio||"",prompt:c.prompt||c.pnote||"",duration:normSec(c.duration)})); }
+  function applyCutsTask(t){
+    const r=t.result, cuts=ctNormCuts(Array.isArray(r)?r:(r&&r.cuts)), look=(r&&!Array.isArray(r)&&typeof r.look==="string")?r.look.trim():"";
+    if(!cuts.length)throw new Error("Claude가 보낸 "+(t.cutWord||"컷")+"이 비어 있어요.");
+    const put=(docs)=>{ const d=(docs||[]).find(x=>x.id===t.docId); const sc=d&&(d.scenes||[]).find(x=>x.id===t.sceneId);
+      if(!sc)throw new Error("장면을 찾을 수 없어요(지워졌거나 옮겨졌을 수 있어요).");
+      if(!d.cutsByScene||typeof d.cutsByScene!=="object")d.cutsByScene={};
+      d.cutsByScene[sc.id]=cuts; if(look&&!(sc.look&&sc.look.trim()))sc.look=look; return sc; };
+    if(t.projectId===curProjectId){
+      saveActiveFromUI(); put(scenarios); persistLocal();
+      renderCuts(); renderTree(); if($("#sw")&&$("#sw").classList.contains("show"))renderSBBoard();
+    } else {
+      const d=readProjectData(t.projectId); if(!d)throw new Error("작품을 찾을 수 없어요.");
+      put(d.scenarios); Store.setItem(PDATA_PREFIX+t.projectId, JSON.stringify(d));
+      const idx=loadIdx(); const it=idx&&idx.items.find(x=>x.id===t.projectId); if(it){ it.updatedAt=Date.now(); saveIdx(idx); }
+    }
+    return cuts.length+"개 "+(t.cutWord||"컷");
+  }
+  async function pollTasks(){
+    if(!ctOn()||ctBusy)return;
+    ctBusy=true;
+    try{
+      const rows=await Cloud.kvList(TASK_PREFIX);
+      const list=[]; (rows||[]).forEach(r=>{ try{ const t=JSON.parse(r.value); if(t&&t.id)list.push(t); }catch(_){} });
+      list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+      for(const t of list){
+        if(t.status==="done"){
+          const k=TASK_KINDS[t.kind];
+          try{ if(!k)throw new Error("이 앱 버전이 모르는 작업이에요("+t.kind+")."); const what=k.apply(t);
+            t.status="applied"; t.appliedAt=Date.now(); toast("Claude가 "+(t.title||"작업")+"을 끝냈어요 — "+what+"을 넣었습니다.");
+          }catch(e){ t.status="failed"; t.error=e.message; toast("Claude 결과를 넣지 못했어요: "+e.message,true); }
+          await Cloud.kvPut(TASK_PREFIX+t.id, JSON.stringify(t)).catch(()=>{});
+        } else if(t.status==="failed"&&!t.seen&&t.error){
+          toast("Claude가 할 일을 처리하지 못했어요: "+t.error,true);
+          t.seen=true; await Cloud.kvPut(TASK_PREFIX+t.id, JSON.stringify(t)).catch(()=>{});
+        } else if(t.status==="applied"&&Date.now()-(t.appliedAt||0)>7*86400000){
+          await Cloud.kvDelete(TASK_PREFIX+t.id).catch(()=>{}); t.gone=true;   // 끝난 지 7일 지난 기록은 정리
+        }
+      }
+      ctasks=list.filter(t=>!t.gone);
+    }catch(e){ console.warn("[Claude 할 일] 확인 실패:", e.message); }
+    finally{ ctBusy=false; ctPaint(); }
+    ctSchedule();
+  }
+  function ctSchedule(ms){
+    clearTimeout(ctPollT);
+    if(!ctOn())return;
+    const pending=ctasks.some(t=>t.status==="pending");
+    if(ms==null){ if(!pending)return; ms=15000; }
+    ctPollT=setTimeout(()=>{ if(document.visibilityState==="visible")pollTasks(); else ctSchedule(); },ms);
+  }
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&ctasks.some(t=>t.status==="pending"))ctSchedule(800); });
+  const CT_ST={pending:"Claude 작업 대기",done:"받는 중",applied:"완료",failed:"실패"};
+  function ctTime(ms){ if(!ms)return ""; const d=new Date(ms); return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+  function ctPaint(){
+    const pill=$("#ctask-pill"), pend=ctasks.filter(t=>t.status==="pending").length;
+    if(pill){ pill.hidden=!pend; $("#ctask-pill-t").textContent="Claude 작업 대기 "+pend+"개"; }
+    const box=$("#ctask-list"); if(!box||!$("#ctask").classList.contains("show"))return;
+    box.innerHTML=ctasks.length?ctasks.slice(0,20).map(t=>'<div class="ctk-item" data-id="'+esc(t.id)+'"><div class="ti"><div class="tt">'+esc(t.title||t.kind)+'</div>'+
+      '<div class="ts">'+esc(ctTime(t.createdAt))+(t.error?' · '+esc(t.error):'')+'</div></div>'+
+      '<span class="ctk-st '+esc(t.status)+'">'+esc(CT_ST[t.status]||t.status)+'</span>'+
+      (t.status==="pending"?'<button data-a="copy">문구 복사</button><button data-a="cancel">취소</button>':'<button data-a="del">지우기</button>')+'</div>').join("")
+      :'<div class="ctk-empty">맡긴 일이 없어요.</div>';
+  }
+  function openTaskPanel(t, copied){
+    const how=$("#ctask-how");
+    how.innerHTML=t?('<b>'+esc(t.title)+'</b>을(를) Claude에게 맡겼어요.'+
+      '<div class="ctk-phrase"><code>'+esc(ctPhrase(t))+'</code><button class="ctk-copy" id="ctask-copy">'+(copied?"복사됨 ✓":"복사")+'</button></div>'+
+      '<ol><li>Claude 프로젝트 대화창에 위 문구를 붙여넣으세요'+(copied?" (이미 복사했어요)":"")+'.</li>'+
+      '<li>Claude가 다 만들면 이 화면에 자동으로 들어와요. 앱을 켜 두기만 하면 돼요.</li></ol>'+
+      '<div class="ts" style="margin-top:6px;color:var(--muted);font-size:11px">API 크레딧은 쓰지 않아요. Claude 구독 사용량으로만 처리돼요.</div>'):"";
+    const cb=$("#ctask-copy"); if(cb)cb.addEventListener("click",async()=>{ cb.textContent=(await copyText(ctPhrase(t)))?"복사됨 ✓":"복사 실패"; });
+    $("#ctask").classList.add("show"); ctPaint();
+  }
+  function closeTaskPanel(){ $("#ctask").classList.remove("show"); }
+  $("#ctask-x").addEventListener("click",closeTaskPanel);
+  $("#ctask-close").addEventListener("click",closeTaskPanel);
+  $("#ctask").addEventListener("mousedown",e=>{ if(e.target===$("#ctask"))closeTaskPanel(); });
+  $("#ctask-pill").addEventListener("click",()=>openTaskPanel());
+  $("#ctask-refresh").addEventListener("click",()=>{ toast("확인하는 중…"); pollTasks(); });
+  $("#ctask-list").addEventListener("click",async e=>{
+    const b=e.target.closest("button[data-a]"); if(!b)return;
+    const id=b.closest(".ctk-item").dataset.id, t=ctasks.find(x=>x.id===id); if(!t)return;
+    if(b.dataset.a==="copy"){ b.textContent=(await copyText(ctPhrase(t)))?"복사됨 ✓":"복사 실패"; return; }
+    if(b.dataset.a==="cancel"&&!(await confirmDialog("이 할 일을 취소할까요? Claude가 아직 처리하지 않았다면 처리하지 않아요.")))return;
+    try{ await Cloud.kvDelete(TASK_PREFIX+id); ctasks=ctasks.filter(x=>x.id!==id); ctPaint(); }catch(err){ toast(err.message,true); }
+  });
+  $("#co-claude").addEventListener("click",()=>{
+    const cnt=parseInt($("#co-count").value,10), dur=parseInt($("#co-dur").value,10);
+    closeCutOpts(); delegateCuts({count:(cnt>0?cnt:null), dur:(dur>0?dur:null)});
+  });
+  if(ctOn())setTimeout(pollTasks,2500);
   function renumberCuts(sid){const a=cutsByScene[sid];if(a)a.forEach((c,i)=>c.number=i+1);}
   async function splitCut(sid,index,opts){
     opts=opts||{};
@@ -2962,9 +3124,11 @@
               (sc.aspect&&!ASPECTS.includes(sc.aspect)?'<option value="'+esc(sc.aspect)+'" selected>'+esc(sc.aspect)+'</option>':'')+
             '</select></label>'+
             '<button class="sb-topbtn'+(sbInfoEdit?" accent":"")+'" id="sb-siedit">'+(sbInfoEdit?"완료":"편집")+'</button>'+
-            '<button class="sb-topbtn accent" id="sb-gencuts">'+(cuts.length?"↻ "+cutWord()+" 재생성":"＋ "+cutWord()+" 생성")+'</button>';
+            '<button class="sb-topbtn accent" id="sb-gencuts">'+(cuts.length?"↻ "+cutWord()+" 재생성":"＋ "+cutWord()+" 생성")+'</button>'+
+            '<button class="sb-topbtn" id="sb-claude" title="API 비용 없이 Claude 구독(대화창)으로 만들어요">Claude에게</button>';
         const sa=$("#sb-aspect"); if(sa)sa.addEventListener("change",()=>{ if(sa.value)sc.aspect=sa.value; else delete sc.aspect; persistLocal(); renderSBBoard(); toast("이 장면 화면비: "+frameAspect(sc).raw+" — 다음 생성부터 적용돼요."); });
         const gc=$("#sb-gencuts"); if(gc)gc.addEventListener("click",()=>{ sbSel.clear(); selectedSceneId=swSceneId; generateCuts(); });
+        const gk=$("#sb-claude"); if(gk)gk.addEventListener("click",()=>{ sbSel.clear(); selectedSceneId=swSceneId; delegateCuts(); });
         const ed=$("#sb-siedit"); if(ed)ed.addEventListener("click",()=>{
           if(sbInfoEdit){ info.querySelectorAll("[data-sf]").forEach(x=>{ sc[x.dataset.sf]=x.innerText.trim(); }); persistLocal(); }
           sbInfoEdit=!sbInfoEdit; renderSBBoard();
