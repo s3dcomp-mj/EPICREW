@@ -73,6 +73,7 @@
       <div class="tt-head">작품 정보</div>
       <div class="tt-field"><label>작품 제목</label><input type="text" id="pi-title" placeholder="작품 제목" autocomplete="off"></div>
       <div class="tt-field"><label>로그라인</label><textarea id="pi-logline" rows="3" placeholder="한 문장으로 된 작품 요약"></textarea></div>
+      <div class="tt-field"><label>작품 유형 <span class="pi-hint" id="pi-format-tree"></span></label><select id="pi-format" class="pi-sel"></select></div>
       <div class="pi-grid">
         <div class="tt-field"><label>장르</label><input type="text" id="pi-genre" placeholder="예: 드라마 · 멜로" autocomplete="off"></div>
         <div class="tt-field"><label>러닝타임</label><input type="text" id="pi-runtime" placeholder="예: 14분 30초" autocomplete="off"></div>
@@ -283,6 +284,7 @@
       </div>
       <div class="pp-section">
         <div class="pp-sec-title">프로젝트 정보</div>
+        <div class="pp-format"><span class="k">작품 유형</span><select id="pp-format"></select><span class="pp-format-tree" id="pp-format-tree"></span></div>
         <div class="pp-info-grid">
           <div class="pp-info-f"><span class="k">장르</span><input id="pp-genre" placeholder="예: 드라마 · 멜로" autocomplete="off"></div>
           <div class="pp-info-f"><span class="k">러닝타임</span><input id="pp-runtime" placeholder="예: 14분 30초" autocomplete="off"></div>
@@ -291,11 +293,11 @@
         </div>
       </div>
       <div class="pp-section">
-        <div class="pp-sec-title">시리즈 스타일 <span class="pp-sec-sub">모든 에피소드의 컷·룩·스토리보드·이미지 생성에 자동으로 붙어요</span></div>
+        <div class="pp-sec-title"><span class="pp-scope">시리즈</span> 스타일 <span class="pp-sec-sub">작품 전체의 컷·룩·스토리보드·이미지 생성에 자동으로 붙어요</span></div>
         <textarea class="pp-style" id="pp-style" rows="3" placeholder="예: 실사 드라마 톤, 차분한 저채도 색감, 부드러운 자연광, 35mm 필름 질감"></textarea>
       </div>
       <div class="pp-section">
-        <div class="pp-sec-title">시리즈 공용 자산 <span class="pp-sec-sub">한 번 등록하면 모든 에피소드에서 장면의 인물·장소 이름으로 자동 연결돼요</span></div>
+        <div class="pp-sec-title"><span class="pp-scope">시리즈</span> 공용 자산 <span class="pp-sec-sub">한 번 등록하면 작품 전체에서 장면의 인물·장소 이름으로 자동 연결돼요</span></div>
         <div class="pp-assets" id="pp-assets"></div>
       </div>
       <div class="pp-section">
@@ -662,6 +664,10 @@
             <span class="ne-lab">로그라인</span>
             <textarea class="ne-ta" id="ne-logline" placeholder="한 문장으로 작품의 핵심을 설명해보세요"></textarea>
           </label>
+          <div class="ne-field" id="ne-format-wrap">
+            <span class="ne-lab">길이 · 형식</span>
+            <div class="ne-formats" id="ne-formats"></div>
+          </div>
           <label class="ne-field">
             <span class="ne-lab">제작 규격</span>
             <select class="ne-sel" id="ne-spec">
@@ -691,8 +697,8 @@
   <div id="toast"></div>
   <div id="docmenu" class="ctxmenu">
     <button data-act="rename">제목 바꾸기</button>
-    <button data-act="up">앞 화로 옮기기</button>
-    <button data-act="down">뒤 화로 옮기기</button>
+    <button data-act="up">앞으로 옮기기</button>
+    <button data-act="down">뒤로 옮기기</button>
     <button data-act="delete">삭제</button>
   </div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
