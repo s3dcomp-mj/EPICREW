@@ -291,6 +291,14 @@
         </div>
       </div>
       <div class="pp-section">
+        <div class="pp-sec-title">시리즈 스타일 <span class="pp-sec-sub">모든 에피소드의 컷·룩·스토리보드·이미지 생성에 자동으로 붙어요</span></div>
+        <textarea class="pp-style" id="pp-style" rows="3" placeholder="예: 실사 드라마 톤, 차분한 저채도 색감, 부드러운 자연광, 35mm 필름 질감"></textarea>
+      </div>
+      <div class="pp-section">
+        <div class="pp-sec-title">시리즈 공용 자산 <span class="pp-sec-sub">한 번 등록하면 모든 에피소드에서 장면의 인물·장소 이름으로 자동 연결돼요</span></div>
+        <div class="pp-assets" id="pp-assets"></div>
+      </div>
+      <div class="pp-section">
         <div class="pp-sec-title">등장인물</div>
         <div class="pp-cast-grid" id="pp-cast"></div>
         <input type="file" id="pp-char-file" accept="image/*" hidden>
@@ -682,7 +690,9 @@
   </div>
   <div id="toast"></div>
   <div id="docmenu" class="ctxmenu">
-    <button data-act="rename">이름 변경</button>
+    <button data-act="rename">제목 바꾸기</button>
+    <button data-act="up">앞 화로 옮기기</button>
+    <button data-act="down">뒤 화로 옮기기</button>
     <button data-act="delete">삭제</button>
   </div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
