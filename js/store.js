@@ -97,7 +97,20 @@
       if (mode === "local") { try { localStorage.removeItem(k); } catch (_) {} return; }
       k = String(k); cache.delete(k); dirty.set(k, null); schedule();
     },
-    flush: flush
+    flush: flush,
+    // 저장된 모든 키 (백업용)
+    keys: function () {
+      if (mode === "local") { try { return Object.keys(localStorage); } catch (_) { return []; } }
+      return Array.from(cache.keys());
+    },
+    // 남은 쓰기가 IndexedDB에 다 들어갈 때까지 기다린다 (복원 후 새로고침 전에 사용)
+    settle: function () {
+      flush();
+      return new Promise(function (res) {
+        var t0 = Date.now();
+        (function wait() { if ((!pending.size && !dirty.size) || Date.now() - t0 > 5000) { flushOnExit(); res(); } else setTimeout(wait, 50); })();
+      });
+    }
   };
 
   Store.ready = openDB()

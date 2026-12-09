@@ -950,7 +950,7 @@
   .ai-head{flex:0 0 auto;height:40px;display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;border-bottom:1px solid var(--line-soft);user-select:none;}
   .ai-model{max-width:180px;height:28px;background:#242424;border:1px solid #3a3a3a;border-radius:8px;color:#e6e6e6;font-family:inherit;font-size:11.5px;font-weight:700;padding:0 8px;outline:none;cursor:pointer;}
   .ai-model:hover{border-color:#4a4a4a;}
-  .ai-model:invalid,.ai-model.empty{color:var(--muted);}
+  .ai-model:invalid,.ai-model.unset{color:var(--muted);}
   .ai-gate-opts{display:flex;flex-direction:column;gap:6px;}
   .ai-gate-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#1c1c1c;border:1px solid #333;border-radius:9px;padding:9px 11px;cursor:pointer;font-family:inherit;text-align:left;transition:border-color .12s,background .12s;}
   .ai-gate-opt:hover{border-color:var(--accent-2);background:#222;}
@@ -967,6 +967,9 @@
   .ai-gate input{width:100%;box-sizing:border-box;height:34px;background:#1c1c1c;border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:inherit;font-size:12px;padding:0 10px;outline:none;}
   .ai-gate input:focus{border-color:#4a4a4a;}
   .ai-gate button{height:34px;border-radius:8px;border:0;background:#f2f2f2;color:#141414;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;}
+  /* 모델 고르기 버튼은 위 흰 버튼 규칙을 받지 않게 (글자가 안 보이던 문제) */
+  .ai-gate .ai-gate-opt{height:auto;background:#1c1c1c;border:1px solid #333;color:inherit;font-weight:inherit;}
+  .ai-gate .ai-gate-opt:hover{border-color:var(--accent-2);background:#222;}
   .ai-gate button:hover{background:#fff;}
   .ai-gate small{font-size:10.5px;color:var(--muted-2);}
   .ai-msg{max-width:88%;font-size:12.5px;line-height:1.55;padding:9px 12px;border-radius:13px;white-space:pre-wrap;word-break:break-word;}
@@ -1596,8 +1599,8 @@
   .pp-sec-title .grow{flex:1;}
   .pp-sec-sub{font-size:10px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted-2);}
   /* 프로젝트 정보 */
-  .pp-info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
-  @media(max-width:720px){.pp-info-grid{grid-template-columns:repeat(2,1fr);}}
+  .pp-info-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+  @media(max-width:720px){.pp-info-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
   .pp-info-f{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line-soft);border-radius:11px;padding:12px 13px;}
   .pp-info-f .k{font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);}
   .pp-info-f input{background:transparent;border:0;outline:0;color:var(--text);font-family:inherit;font-size:14px;font-weight:600;padding:0;min-width:0;}
@@ -1913,3 +1916,11 @@
   .sb-asp{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);font-size:11px;color:var(--muted);}
   .sb-asp select{background:transparent;border:0;outline:0;color:var(--text);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;}
   .sb-asp select option{background:#1c1c1c;color:#fff;}
+
+  /* 설정 > 백업·복원 */
+  .set-bk{margin-top:18px;padding-top:16px;border-top:1px solid #e3e3e3;}
+  .set-bk-t{font-size:13px;font-weight:800;color:#141414;margin-bottom:4px;}
+  .set-bk-btns{display:flex;gap:8px;margin-top:10px;}
+  .set-bk-btn{flex:1;height:36px;border-radius:9px;border:1px solid #3a3a3a;background:#242424;color:#eee;font-size:12.5px;font-weight:700;}
+  .set-bk-btn:hover{border-color:#555;background:#2b2b2b;}
+  .set-bk-last{margin-top:8px;font-size:11px;color:#8a8a8a;min-height:14px;}
