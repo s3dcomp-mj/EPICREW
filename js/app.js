@@ -297,6 +297,7 @@
     if(o.system)body.system=o.system;
     if(o.tools&&o.tools.length)body.tools=o.tools;
     // 비용 표시: 진행 중인 작업이 없으면 이 호출 하나를 작업으로 삼는다.
+    if(aiCostCur&&aiCostCur.cancelled)throw new Error(AI_CANCELLED);
     const own=!aiCostCur, job=aiCostCur||aiCostBegin();
     const estIn=aiEstInTokens(body), p=aiPrice(model);
     const estUsd=estIn/1e6*p.in+Math.min(body.max_tokens,AI_EST_OUT)/1e6*p.out;
@@ -1349,8 +1350,10 @@
     blurActiveEditable();
     if(cutsBody)cutsBody.innerHTML=loadingHTML("장면 룩을 정하는 중…");
     showBusy("컷을 생성하는 중입니다…");
+    // 룩 + 컷 두 번 호출을 한 작업으로 묶어 비용 확인은 한 번만 묻는다.
+    const costJob=aiCostBegin(cutWord()+" 생성"); costJob.multi=true;
     try{
-      if(!(sc.look&&sc.look.trim())){ try{ sc.look=await genSceneLook(sc,src); }catch(_){ } }
+      if(!(sc.look&&sc.look.trim())){ try{ sc.look=await genSceneLook(sc,src); }catch(e){ if(e&&e.message===AI_CANCELLED)throw e; } }
       if(cutsBody)cutsBody.innerHTML=loadingHTML("컷을 분해하는 중…");
       const lookTxt=(sc.look&&sc.look.trim())?("\n\n=== 이 장면의 공통 비주얼 룩(모든 컷이 동일하게 공유) ===\n"+sc.look.trim()):"";
       const o=await callClaude(
@@ -1367,9 +1370,10 @@
       renderCuts(); if($("#sw")&&$("#sw").classList.contains("show")&&typeof renderSBBoard==="function")renderSBBoard(); toast(cutsByScene[sc.id].length+"개 "+cutWord()+"을 생성했습니다.");
     }catch(e){
       if(cutsBody)cutsBody.innerHTML='<div class="empty"><div class="big">컷 생성에 실패했습니다</div><div class="sub">'+esc(e.message)+'</div></div>';
+      if(e&&e.message===AI_CANCELLED){ renderCuts(); toast(cutWord()+" 생성을 취소했습니다."); return; }
       toast("컷 생성 실패: "+e.message,true);
     }
-    finally{ hideBusy(); }
+    finally{ hideBusy(); aiCostEnd(costJob); }
   }
   function renumberCuts(sid){const a=cutsByScene[sid];if(a)a.forEach((c,i)=>c.number=i+1);}
   async function splitCut(sid,index,opts){
@@ -4379,7 +4383,7 @@
     const log=$("#ai-log"), input=$("#ai-input");
     function aiAppend(cls,text){ const empty=log.querySelector(".ai-empty"); if(empty)empty.remove(); const d=document.createElement("div"); d.className="ai-msg "+cls; d.textContent=text; log.appendChild(d); log.scrollTop=log.scrollHeight; return d; }
     function aiHasKey(){ return !!(loadApiKeys().anthropic||"").trim(); }
-    function aiSyncModelSelect(){ const sel=$("#ai-model"); if(!sel)return; sel.value=aiPanel.model||""; sel.classList.toggle("empty",!aiPanel.model); }
+    function aiSyncModelSelect(){ const sel=$("#ai-model"); if(!sel)return; sel.value=aiPanel.model||""; sel.classList.toggle("unset",!aiPanel.model); }
     function aiModelHTML(){ return '<div class="ai-gate"><div class="ai-gate-t">오케스트레이터 선택</div><p>이 프로젝트를 함께 연출할 모델을 선택하세요. 언제든 상단에서 바꿀 수 있어요.</p><div class="ai-gate-opts">'+
       '<button class="ai-gate-opt" data-aimodel="claude-opus-5-5"><b>Claude Opus 5.5</b><small>기본 추천 · 시나리오 보강, 장면 분할, 연출 설계</small></button>'+
       '<button class="ai-gate-opt" data-aimodel="claude-sonnet-5-5"><b>Claude Sonnet 5.5</b><small>빠르고 저렴 · 대화, 컷 수정, 맥락 질의</small></button>'+
