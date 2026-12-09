@@ -1118,6 +1118,47 @@
     try{Store.setItem(API_KEY_STORE,JSON.stringify(k));}catch(_){}
     closeSettings(); toast("API 키를 저장했습니다."); if(typeof aiGateRefresh==="function")aiGateRefresh();
   }
+  /* ===== 백업 · 복원 (파일) =====
+     이 브라우저에 저장된 앱 데이터 전체(작품 목록·작품 내용·썸네일 제목 등)를 JSON 파일 하나로 내려받고, 다시 불러온다.
+     API 키(epicrew_apikeys)와 내부용 키(__로 시작)는 넣지 않는다. 불러오기는 '바꾸기' 방식: 불러오기 직전 상태를 자동으로 먼저 내려받는다. */
+  const BK_KIND="epicrew-backup", BK_LAST_KEY="epicrew_lastBackup";
+  function bkSkip(k){ return !k||k.startsWith("__")||k===API_KEY_STORE||k===BK_LAST_KEY; }
+  function bkCollect(){
+    try{ saveActiveFromUI(); persistLocal(); }catch(_){}
+    const data={}; Store.keys().forEach(k=>{ if(!bkSkip(k)){ const v=Store.getItem(k); if(v!=null)data[k]=v; } });
+    const idx=(()=>{ try{return JSON.parse(data[PIDX_KEY]||"{}");}catch(_){return {};} })();
+    return {kind:BK_KIND,version:1,savedAt:new Date().toISOString(),projects:((idx.items||[]).length),data};
+  }
+  function bkStamp(){ const d=new Date(),z=n=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"_"+z(d.getHours())+z(d.getMinutes()); }
+  function bkDownload(obj,name){
+    const blob=new Blob([JSON.stringify(obj)],{type:"application/json"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }
+  function bkShowLast(){ const el=$("#bk-last"); if(!el)return; const t=Store.getItem(BK_LAST_KEY); el.textContent=t?("마지막 백업: "+new Date(t).toLocaleString("ko-KR")):"아직 백업을 받은 적이 없어요."; }
+  function bkExport(){
+    const b=bkCollect(); bkDownload(b,"EPICREW-backup_"+bkStamp()+".json");
+    Store.setItem(BK_LAST_KEY,b.savedAt); bkShowLast(); toast("작품 "+b.projects+"개를 백업 파일로 내려받았어요.");
+  }
+  async function bkImport(file){
+    let b=null;
+    try{ b=JSON.parse(await file.text()); }catch(_){}
+    if(!b||b.kind!==BK_KIND||!b.data||typeof b.data!=="object"||!b.data[PIDX_KEY]){ toast("EPICREW 백업 파일이 아니에요. 'EPICREW-backup_…json' 파일을 골라 주세요.",true); return; }
+    const when=b.savedAt?new Date(b.savedAt).toLocaleString("ko-KR"):"알 수 없음";
+    const ok=await confirmDialog("백업 파일("+when+", 작품 "+(b.projects||0)+"개)로 바꿀까요?\n\n지금 이 브라우저에 있는 작품들은 백업 내용으로 바뀌어요. 혹시 몰라 지금 상태를 먼저 파일로 자동 저장해 둘게요.","불러오기");
+    if(!ok)return;
+    bkDownload(bkCollect(),"EPICREW-before-restore_"+bkStamp()+".json");
+    Store.keys().forEach(k=>{ if(!bkSkip(k))Store.removeItem(k); });
+    Object.keys(b.data).forEach(k=>{ if(!bkSkip(k)&&typeof b.data[k]==="string")Store.setItem(k,b.data[k]); });
+    projReady=false; uiStale=true;   // 새로고침 전에 화면의 옛 내용이 백업 내용을 덮어쓰지 않게
+    showBusy("백업을 불러오는 중입니다…");
+    if(Store.settle)await Store.settle();
+    location.reload();
+  }
+  { const ex=$("#bk-export"), im=$("#bk-import"), fi=$("#bk-file");
+    if(ex)ex.addEventListener("click",bkExport);
+    if(im&&fi){ im.addEventListener("click",()=>{ fi.value=""; fi.click(); }); fi.addEventListener("change",()=>{ const f=fi.files&&fi.files[0]; if(f)bkImport(f); }); }
+    const st=$("#settings"); if(st)new MutationObserver(()=>{ if(st.classList.contains("show"))bkShowLast(); }).observe(st,{attributes:true,attributeFilter:["class"]}); }
   $("#set-x").addEventListener("click",closeSettings);
   $("#set-save").addEventListener("click",saveSettings);
   $("#settings").addEventListener("mousedown",e=>{if(e.target===$("#settings"))closeSettings();});
