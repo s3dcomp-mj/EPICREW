@@ -25,7 +25,8 @@
   python3 tools/epicrew_cloud.py task-done <id> <file>  # 결과 JSON 파일을 넣고 완료 표시 → 앱이 자동으로 작품에 넣음
   python3 tools/epicrew_cloud.py task-fail <id> <이유>   # 처리할 수 없을 때 이유와 함께 실패 표시
   처리 순서: tasks --full → 할 일마다 guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → 하나씩 task-done.
-  memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), note(결과={"reply": 글}).
+  memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), scenes(장면 분석, 결과=장면 배열),
+  split(컷 하나 나누기, 결과=새 컷 배열), note(결과={"reply": 글}).
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -144,7 +145,17 @@ def load_task(tid):
 
 def check_result(t, res):
     """작업 종류별 결과 형식 확인. 앱이 받아서 바로 넣을 수 있는 모양인지 본다."""
-    if t.get("kind") == "cuts":
+    if t.get("kind") == "scenes":
+        sc = res if isinstance(res, list) else (res or {}).get("scenes")
+        if not isinstance(sc, list) or not sc:
+            sys.exit("장면 분석 결과는 비어 있지 않은 JSON 배열이어야 합니다.")
+        for i, x in enumerate(sc):
+            if not isinstance(x, dict) or not str(x.get("title") or "").strip():
+                sys.exit(f"{i + 1}번째 장면에 title(슬러그라인)이 없습니다.")
+            if not str(x.get("startText") or "").strip():
+                print(f"참고: {i + 1}번째 장면에 startText가 없어 편집기에서 위치 표시가 안 될 수 있습니다.")
+        return len(sc)
+    if t.get("kind") in ("cuts", "split"):
         cuts = res if isinstance(res, list) else (res or {}).get("cuts")
         if not isinstance(cuts, list) or not cuts:
             sys.exit("컷 결과는 JSON 배열이거나 {\"look\": \"...\", \"cuts\": [...]} 이어야 하고 비어 있으면 안 됩니다.")

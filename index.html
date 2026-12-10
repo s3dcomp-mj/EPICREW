@@ -611,9 +611,16 @@
     <div class="co-h" id="co-h">컷 생성 옵션</div>
     <div class="co-row"><label>컷 개수</label><input id="co-count" type="number" min="1" max="40" placeholder="자동"></div>
     <div class="co-row"><label>컷당 길이(초)</label><input id="co-dur" type="number" min="1" max="30" placeholder="자동"></div>
-    <button class="btn primary" id="co-gen">컷 생성</button>
-    <button class="btn" id="co-claude" title="할 일 목록에 담았다가 Claude 구독으로 한꺼번에 처리해요">Claude 할 일에 담기</button>
-    <div class="co-note" id="co-claude-note">API 비용 없이, 모아서 Claude에게 한 번에 보내요</div>
+    <button class="btn primary" id="co-claude" title="할 일 목록에 담았다가 Claude 구독으로 한꺼번에 처리해요">할 일 목록에 담기</button>
+    <div class="co-note">API 비용 없이 Claude 구독으로 처리해요</div>
+    <button class="co-api" id="co-gen" title="API 키로 지금 바로 실행해요 (크레딧 사용)">API로 바로 생성</button>
+  </div>
+  <!-- AI 버튼 공통 선택창: 기본은 할 일 목록에 담기, API로 바로 실행은 보조 -->
+  <div id="routepop">
+    <div class="co-h" id="rp-h">장면 분석</div>
+    <button class="btn primary" id="rp-todo">할 일 목록에 담기</button>
+    <div class="co-note">API 비용 없이 Claude 구독으로 처리해요</div>
+    <button class="co-api" id="rp-api" title="API 키로 지금 바로 실행해요 (크레딧 사용)">API로 바로 실행</button>
   </div>
   <div id="menupop"></div>
   <div id="menupop2"></div>
