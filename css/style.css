@@ -80,6 +80,7 @@
     transition:opacity .15s,transform .15s;}
   .fab-tip::after{content:"";position:absolute;right:21px;top:100%;border:6px solid transparent;border-top-color:#1c1c1c;}
   .fab:hover .fab-tip{opacity:1;transform:translateY(0);}
+  .fab.rp-on .fab-tip{display:none;}
   .fab.loading .fab-tip{display:none;}
   .fab:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(0,0,0,.5);}
   .fab:active{transform:translateY(0);}
@@ -1960,8 +1961,17 @@
   /* 설정 > 백업·복원 */
 
   /* ===== Claude에게 맡기기 ===== */
-  #cutopts #co-claude{width:100%;margin-top:7px;justify-content:center;}
-  #cutopts .co-note{margin-top:6px;font-size:15px;line-height:1.4;color:var(--muted-2);text-align:center;}
+  #cutopts #co-claude{width:100%;margin-top:3px;justify-content:center;}
+  #cutopts .co-note,#routepop .co-note{margin-top:6px;font-size:15px;line-height:1.4;color:var(--muted-2);text-align:center;}
+  /* API로 바로 실행: 보조 선택이라 작은 글자 버튼 */
+  .co-api{display:block;width:100%;margin-top:9px;padding:6px 0 0;border:0;border-top:1px solid var(--line);background:none;
+    color:var(--muted);font-family:inherit;font-size:15px;font-weight:400;cursor:pointer;text-align:center;}
+  .co-api:hover{color:var(--text);text-decoration:underline;}
+  #routepop{position:fixed;z-index:260;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;
+    width:230px;box-shadow:0 12px 32px rgba(0,0,0,.5);display:none;}
+  #routepop.show{display:block;}
+  #routepop .co-h{font-size:15px;font-weight:400;color:var(--muted);margin-bottom:10px;}
+  #routepop #rp-todo{width:100%;justify-content:center;}
   #ctask-pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:250;display:flex;align-items:center;gap:8px;
     height:34px;padding:0 15px;border-radius:17px;border:1px solid var(--accent-line);background:#1f1f1f;color:var(--text);
     font-family:inherit;font-size:15px;font-weight:300;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);}
