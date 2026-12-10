@@ -24,7 +24,8 @@
     font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:0.015em;
     overflow:hidden;display:flex;flex-direction:column;
   }
-  ::selection{background:var(--accent-dim);}
+  /* 글자 드래그 선택 색: Claude처럼 파란 배경 (반투명이라 시나리오 편집기 아래 글자도 비침) */
+  ::selection{background:rgba(46,120,255,.45);}
   button{font-family:inherit;cursor:pointer;}
 
   *{scrollbar-width:thin;scrollbar-color:#525252 transparent;}
