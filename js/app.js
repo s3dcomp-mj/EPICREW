@@ -3637,7 +3637,7 @@
       h+='<div class="sb-card'+(sbSel.has(i)?" selected":"")+'" data-i="'+i+'">'+
          '<label class="sb-check" title="선택"><input type="checkbox" data-check="'+i+'"'+(sbSel.has(i)?" checked":"")+'></label>'+
          '<div class="sb-thumb">'+
-           (cur?'<div class="sb-img">'+cur.svg+'</div>':'<div class="sb-img empty"><span>'+stageLabel(swStage)+' 미생성</span></div>')+
+           (cur?'<div class="sb-img zoomable" data-act="zoom" title="눌러서 크게 보기">'+cur.svg+'</div>':'<div class="sb-img empty"><span>'+stageLabel(swStage)+' 미생성</span></div>')+
            (total>1?'<div class="sb-pager"><button data-pg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-pg="1">→</button></div>':'')+
          '</div>'+
          '<div class="sb-meta"><div class="sb-label">'+(cutWord()==="칸"?"칸 ":"Shot. ")+String(c.number).padStart(2,"0")+'</div>'+
@@ -3656,6 +3656,7 @@
       const eb=card.querySelector('[data-act="edit"]');
       if(eb){ eb.addEventListener("click",()=>openSbShot(i)); }
       const tb=card.querySelector('[data-act="trash"]'); if(tb)tb.addEventListener("click",()=>sbTrashCut(i));
+      const zm=card.querySelector('[data-act="zoom"]'); if(zm)zm.addEventListener("click",()=>{ const cur=sbCurVer(i); if(cur)openLightbox(cur.svg); });
     });
   }
   // 스토리보드 화면에서 컷 하나를 휴지통으로 (카드·표 보기 공용)

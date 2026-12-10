@@ -415,6 +415,7 @@
   .sb-thumb{position:relative;aspect-ratio:var(--frame-ar,16 / 9);background:#0e0e0e;overflow:hidden;}
   .sb-img{position:absolute;inset:0;}
   .sb-img svg{width:100%;height:100%;display:block;}
+  .sb-img.zoomable{cursor:zoom-in;}
   .sb-img.empty{display:flex;align-items:center;justify-content:center;color:var(--muted-2);font-size:14px;font-weight:400;}
   .sb-vidico{position:absolute;top:9px;left:9px;font-size:14px;background:rgba(0,0,0,.45);border-radius:6px;padding:2px 6px;}
   .sb-pager{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);border-radius:9px;padding:4px 6px;}
