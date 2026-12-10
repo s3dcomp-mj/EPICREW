@@ -3660,7 +3660,7 @@
       const eb=card.querySelector('[data-act="edit"]');
       if(eb){ eb.addEventListener("click",()=>openSbShot(i)); }
       const tb=card.querySelector('[data-act="trash"]'); if(tb)tb.addEventListener("click",()=>sbTrashCut(i));
-      const zm=card.querySelector('[data-act="zoom"]'); if(zm)zm.addEventListener("click",()=>{ const cur=sbCurVer(i); if(cur)openLightbox(cur.svg); });
+      const zm=card.querySelector('[data-act="zoom"]'); if(zm)zm.addEventListener("click",()=>sbLightbox(i));
       const ub=card.querySelector('[data-act="up"]'); if(ub)ub.addEventListener("click",()=>sbUpPick([i]));
       upDropZone(card,()=>[i]);
     });
@@ -3735,7 +3735,7 @@
     grid.querySelectorAll("[data-sbup]").forEach(b=>b.addEventListener("click",()=>sbUpPick([+b.dataset.sbup])));
     grid.querySelectorAll(".sb-ctrow").forEach(row=>upDropZone(row,()=>[+row.dataset.i]));
     upDropZone(grid,()=>null);
-    grid.querySelectorAll("[data-sblight]").forEach(b=>b.addEventListener("click",()=>{ const cur=sbCurVer(+b.dataset.sblight); if(cur)openLightbox(cur.svg); }));
+    grid.querySelectorAll("[data-sblight]").forEach(b=>b.addEventListener("click",()=>sbLightbox(+b.dataset.sblight)));
     grid.querySelectorAll(".sb-ctpg [data-pg]").forEach(b=>b.addEventListener("click",()=>{ const row=b.closest(".sb-ctrow"); if(row)sbPage(+row.dataset.i,+b.dataset.pg); }));
     grid.querySelectorAll(".sb-ctrow [contenteditable]").forEach(ed=>ed.addEventListener("blur",()=>{
       if(!ed.isConnected)return;
@@ -4788,8 +4788,57 @@
       card.querySelectorAll(".sw-act").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();}));
     });
   }
-  function openLightbox(svg){const lb=$("#lightbox");if(!lb)return;$("#lb-stage").innerHTML=svg||"";lb.classList.add("show");}
-  function closeLightbox(){const lb=$("#lightbox");if(!lb)return;lb.classList.remove("show");$("#lb-stage").innerHTML="";}
+  // 크게 보기. info={ver, cut, stage, idx, total}를 주면 오른쪽에 그림 정보(프롬프트·만든 곳·해상도 등)를 보여 준다.
+  function openLightbox(svg,info){const lb=$("#lightbox");if(!lb)return;$("#lb-stage").innerHTML=svg||"";
+    const side=$("#lb-info"); lb.classList.toggle("has-info",!!info);
+    if(side){ if(info){ side.hidden=false; renderLbInfo(side,info); } else { side.hidden=true; side.innerHTML=""; } }
+    lb.classList.add("show");}
+  function closeLightbox(){const lb=$("#lightbox");if(!lb)return;lb.classList.remove("show");lb.classList.remove("has-info");$("#lb-stage").innerHTML="";const side=$("#lb-info");if(side){side.hidden=true;side.innerHTML="";}}
+  function sbLightbox(i){ const c=swCutArr()[i]; if(!c)return; const st=ensureCutPipe(c)[swStage]; const ver=sbCurVer(i); if(!ver)return;
+    openLightbox(ver.svg,{ver,cut:c,stage:swStage,idx:st.versions.indexOf(ver),total:st.versions.length}); }
+  function lbRatio(w,h){ if(!w||!h)return ""; const r=w/h;
+    const known=[["16:9",16/9],["9:16",9/16],["4:3",4/3],["3:4",3/4],["1:1",1],["21:9",21/9],["2.39:1",2.39],["1.85:1",1.85],["3:2",3/2],["2:3",2/3],["4:5",4/5],["5:4",5/4]];
+    let best=null; known.forEach(k=>{ const d=Math.abs(r-k[1])/k[1]; if(d<0.02&&(!best||d<best[1]))best=[k[0],d]; });
+    return best?best[0]:(r>=1?r.toFixed(2)+":1":"1:"+(1/r).toFixed(2)); }
+  function lbDate(ts){ if(!ts||ts<946684800000)return ""; const d=new Date(ts); if(isNaN(d))return ""; const p=n=>String(n).padStart(2,"0");
+    return d.getFullYear()+"."+p(d.getMonth()+1)+"."+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes()); }
+  function lbBytes(ver){ const s=ver&&ver.src; if(s&&s.bytes)return s.bytes;
+    const m=String(ver&&ver.svg||"").match(/src="data:[^;"]+;base64,([^"]+)"/); if(m)return Math.round(m[1].length*3/4);
+    try{ return new Blob([String(ver&&ver.svg||"")]).size; }catch(_){ return 0; } }
+  function renderLbInfo(side,info){
+    const v=info.ver||{}, c=info.cut||{}, s=v.src||{};
+    const isUp=v.by==="upload", isImg=/<img\b/i.test(String(v.svg||""));
+    const where=isUp?(s.site||"직접 올린 그림"):(v.by==="claude"?"Claude (할 일 목록)":"Claude (API)");
+    const model=v.model||s.model||"";
+    const verPrompt=String(v.prompt||"").trim(), cutPrompt=String(c.imgPrompt||"").trim();
+    const prompt=verPrompt||cutPrompt;
+    const row=(k,val,id)=>'<div class="lbi-row"><span class="k">'+k+'</span><span class="v"'+(id?' id="'+id+'"':'')+'>'+(val?esc(val):'—')+'</span></div>';
+    const bytes=lbBytes(v);
+    side.innerHTML=
+      '<div class="lbi-title">'+(cutWord()==="칸"?"칸 ":"Shot. ")+String(c.number||"").padStart(2,"0")+' · '+esc(stageLabel(info.stage))+'</div>'+
+      '<div class="lbi-sec">'+
+        row("버전",(info.total?(info.idx+1)+" / "+info.total:"")+(info.idx===info.total-1?" (대표)":""))+
+        row("만든 곳",where)+
+        (model?row("모델",model):"")+
+        row("만든 날짜",lbDate(v.ts))+
+        row("해상도","",'lbi-res')+
+        row("화면비","",'lbi-ratio')+
+        row("파일 크기",bytes?upFmtBytes(bytes):"")+
+        (isUp&&s.file?row("파일 이름",s.file):"")+
+        row("형식",isImg?((String(v.svg).match(/data:image\/(\w+)/)||[])[1]||"이미지").toUpperCase():"SVG (스케치)")+
+      '</div>'+
+      '<div class="lbi-ph"><span>프롬프트</span>'+(prompt?'<button class="lbi-copy" id="lbi-copy">복사</button>':'')+'</div>'+
+      (prompt?'<div class="lbi-note">'+(verPrompt?"이 그림을 만들 때 쓴 프롬프트":"이 그림엔 기록된 프롬프트가 없어 컷의 그림 프롬프트를 보여 줘요")+'</div><div class="lbi-prompt">'+esc(prompt)+'</div>'
+             :'<div class="lbi-note">기록된 프롬프트가 없어요.</div>');
+    const cp=side.querySelector("#lbi-copy"); if(cp)cp.addEventListener("click",async()=>{ const ok=await copyText(prompt); toast(ok?"프롬프트를 복사했어요.":"복사하지 못했어요.",!ok); });
+    // 해상도: 올릴 때 기록한 값 → 그림에서 직접 읽기(사진은 실제 픽셀, SVG는 viewBox)
+    const setRes=(w,h,note)=>{ const r=$("#lbi-res"), a=$("#lbi-ratio"); if(r)r.textContent=(w&&h)?(w+" × "+h+(note||"")):"—"; if(a)a.textContent=(w&&h)?lbRatio(w,h):"—"; };
+    if(s.w&&s.h){ setRes(s.w,s.h); return; }
+    const st=$("#lb-stage"), im=st&&st.querySelector("img"), sv=st&&st.querySelector("svg");
+    if(im){ const done=()=>setRes(im.naturalWidth,im.naturalHeight); if(im.complete&&im.naturalWidth)done(); else im.addEventListener("load",done,{once:true}); }
+    else if(sv){ const vb=sv.viewBox&&sv.viewBox.baseVal; if(vb&&vb.width)setRes(Math.round(vb.width),Math.round(vb.height)," (벡터)"); else setRes(0,0); }
+    else setRes(0,0);
+  }
   $("#lb-close").addEventListener("click",closeLightbox);
   $("#lightbox").addEventListener("mousedown",e=>{if(e.target===$("#lightbox"))closeLightbox();});
   let cfResolve=null;
