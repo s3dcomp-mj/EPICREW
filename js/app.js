@@ -1080,7 +1080,7 @@
     const arr=doc.cutsByScene[sceneId]; const cc=arr&&arr[idx]; if(!cc)return null;
     const scn=(doc.scenes||[]).find(s=>s.id===sceneId);
     trash.unshift({tid:nid("t"),kind:"cut",label:(cc.description||cc.shot)||cutWord(),ts:Date.now(),docId:doc.id,sceneId,pos:idx,
-      from:epLabel(doc)+(scn?" · S#"+scn.number:""),data:cc});
+      from:epLabel(doc)+(scn?" · S#"+scn.number:""),sceneTitle:scn?stripSlug(scn.title||""):"",data:cc});
     arr.splice(idx,1); arr.forEach((c,k)=>c.number=k+1);
     persistLocal(); renderTree();
     return cc;
@@ -1089,7 +1089,7 @@
   function trashCutSet(tr,doc,scn){
     const old=(doc.cutsByScene[scn.id]||[]); if(!old.length)return;
     tr.unshift({tid:nid("t"),kind:"cuts",label:"S#"+scn.number+" 바꾸기 전 "+cutWord()+" "+old.length+"개",ts:Date.now(),
-      docId:doc.id,sceneId:scn.id,from:epLabel(doc)+" · S#"+scn.number,data:old});
+      docId:doc.id,sceneId:scn.id,from:epLabel(doc)+" · S#"+scn.number,sceneTitle:stripSlug(scn.title||""),data:old});
   }
   // 장면 분석을 다시 할 때 옛 장면·컷 전체를 묶음 하나로 휴지통에
   function trashSceneSet(tr,doc){
@@ -1151,6 +1151,72 @@
     if(diff===1)return "어제 · "+base;
     return base;
   }
+  /* 휴지통 카드: 무엇을 지웠는지 한눈에 — 그림 미리보기, 위치(작품 › 화 › 장면 › 컷), 내용, 지운 시각 */
+  function tpCutPic(c){
+    // 이미지 → 스토리보드 순으로, 확정한 그림(없으면 마지막 그림)
+    const p=c&&c.pipe; if(!p)return "";
+    for(const k of ["image","storyboard"]){ const st=p[k]; if(!st||!Array.isArray(st.versions)||!st.versions.length)continue;
+      const v=st.versions.find(x=>x.id===st.lockedId)||st.versions[st.versions.length-1]; if(v&&v.svg)return v.svg; }
+    return "";
+  }
+  function tpThumb(c,big){
+    const pic=tpCutPic(c);
+    const no=(c&&c.number)?(cutWord()+" "+String(c.number).padStart(2,"0")):cutWord();
+    return '<div class="tp-thumb'+(big?" big":"")+(pic?"":" empty")+'"'+(pic?' data-tplight="1"':'')+'>'+(pic||'<span>그림 없음</span>')+
+      '<span class="tp-no">'+esc(no)+'</span></div>';
+  }
+  function tpSceneTitle(t,sceneId){
+    if(t.sceneTitle)return t.sceneTitle;
+    const doc=scenarios.find(d=>d.id===t.docId), scn=doc&&doc.scenes.find(x=>x.id===sceneId);
+    if(scn)return stripSlug(scn.title||"");
+    const st=trash.find(x=>x.kind==="scene"&&x.data&&x.data.scene&&x.data.scene.id===sceneId);
+    return st?stripSlug(st.data.scene.title||""):"";
+  }
+  function tpPath(parts){ return '<div class="tp-path">'+parts.filter(Boolean).map(x=>'<span>'+esc(x)+'</span>').join('<i>›</i>')+'</div>'; }
+  function tpWhen(ts){
+    if(!ts)return "";
+    const d=new Date(ts), hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    const lbl=tpDateLabel(ts).split(" · ")[0];
+    return (lbl==="오늘"||lbl==="어제"?lbl+" ":(d.getMonth()+1)+"월 "+d.getDate()+"일 ")+hm+"에 지움";
+  }
+  function tpCardBody(t){
+    const proj=(projectTitle||"").trim()||"이 작품";
+    const fromEp=(t.from||"").split(" · S#")[0] || (()=>{const d=scenarios.find(x=>x.id===t.docId);return d?epLabel(d):"";})();
+    const strip=(cuts)=>{ const list=(cuts||[]).slice(0,6); if(!list.length)return '<div class="tp-none">'+cutWord()+' 없음</div>';
+      return '<div class="tp-strip">'+list.map(c=>tpThumb(c,false)).join('')+((cuts.length>6)?'<span class="tp-more">외 '+(cuts.length-6)+'개</span>':'')+'</div>'; };
+    if(t.kind==="cut"){
+      const c=t.data||{}, scNo=((t.from||"").match(/S#(\d+)/)||[])[1];
+      const meta=[c.shot,c.camera,c.duration?c.duration+"초":""].filter(Boolean).join(" · ");
+      return { pic:tpThumb(c,true),
+        main: tpPath([proj,fromEp,scNo?("S#"+scNo+" "+tpSceneTitle(t,t.sceneId)).trim():"",cutWord()+" "+String(c.number||"").padStart(2,"0")])+
+          '<div class="tp-desc">'+esc(c.description||c.prompt||"(설명 없음)")+'</div>'+
+          (c.dialogue?'<div class="tp-dlg">대사 “'+esc(c.dialogue)+'”</div>':'')+
+          (meta?'<div class="tp-meta">'+esc(meta)+'</div>':'') };
+    }
+    if(t.kind==="cuts"){
+      const cuts=t.data||[], scNo=((t.from||"").match(/S#(\d+)/)||[])[1];
+      return { pic:"",
+        main: tpPath([proj,fromEp,scNo?("S#"+scNo+" "+tpSceneTitle(t,t.sceneId)).trim():""])+
+          '<div class="tp-desc">다시 만들기 전 '+cutWord()+' '+cuts.length+'개 — 복원하면 지금 '+cutWord()+'과 서로 바뀌어요</div>'+strip(cuts) };
+    }
+    if(t.kind==="scene"){
+      const sc=(t.data&&t.data.scene)||{}, cuts=(t.data&&t.data.cuts)||[];
+      return { pic:"",
+        main: tpPath([proj,fromEp,"S#"+(sc.number||"")+" "+stripSlug(sc.title||"")])+
+          (sc.summary?'<div class="tp-desc">'+esc(sc.summary)+'</div>':'')+
+          '<div class="tp-meta">'+cutWord()+' '+cuts.length+'개 함께 들어 있음</div>'+(cuts.length?strip(cuts):'') };
+    }
+    if(t.kind==="scenes"){
+      const scs=(t.data&&t.data.scenes)||[], cbs=(t.data&&t.data.cutsByScene)||{};
+      const n=scs.reduce((m,x)=>m+((cbs[x.id]||[]).length),0);
+      return { pic:"",
+        main: tpPath([proj,fromEp])+
+          '<div class="tp-desc">장면 분석을 다시 하기 전 장면 '+scs.length+'개 ('+cutWord()+' '+n+'개) — 복원하면 지금 장면과 서로 바뀌어요</div>'+
+          '<div class="tp-scenes">'+scs.slice(0,8).map(x=>'<span>S#'+x.number+' '+esc(stripSlug(x.title||""))+'</span>').join('')+(scs.length>8?'<span>외 '+(scs.length-8)+'개</span>':'')+'</div>' };
+    }
+    const d=t.data||{};
+    return { pic:"", main: tpPath([proj,t.label||epLabel(d)])+'<div class="tp-meta">장면 '+((d.scenes||[]).length)+'개</div>' };
+  }
   function renderTrashPage(){
     const v=$("#tp-view"); if(!v)return;
     const cnt=$("#tp-count"); if(cnt)cnt.textContent=trash.length;
@@ -1161,17 +1227,15 @@
     sorted.forEach(t=>{
       const dl=tpDateLabel(t.ts);
       if(dl!==lastDate){ h+='<div class="tp-date">'+dl+'</div>'; lastDate=dl; }
-      const tm=t.ts?new Date(t.ts):null;
-      const time=tm?(String(tm.getHours()).padStart(2,"0")+":"+String(tm.getMinutes()).padStart(2,"0")):"—";
-      h+='<div class="trash-row" data-t="'+t.tid+'"><span class="kind '+t.kind+'">'+kn[t.kind]+'</span>'+
-         '<span class="lbl">'+esc(t.label||"(제목 없음)")+'</span>'+
-         (trashFromLabel(t)?'<span class="tp-from">'+esc(trashFromLabel(t))+'</span>':'')+
-         '<span class="tp-time">'+time+'</span>'+
-         '<button class="act restore" data-act="restore" data-t="'+t.tid+'">복원</button>'+
-         '<button class="act purge" data-act="purge" data-t="'+t.tid+'">영구삭제</button></div>';
+      let b; try{ b=tpCardBody(t); }catch(_){ b={pic:"",main:'<div class="tp-desc">'+esc(t.label||"(제목 없음)")+'</div>'}; }
+      h+='<div class="tp-card" data-t="'+t.tid+'">'+(b.pic||'')+
+         '<div class="tp-main"><div class="tp-top"><span class="kind '+t.kind+'">'+(kn[t.kind]||"항목")+'</span><span class="tp-when">'+esc(tpWhen(t.ts))+'</span></div>'+b.main+'</div>'+
+         '<div class="tp-acts"><button class="act restore" data-act="restore" data-t="'+t.tid+'">복원</button>'+
+         '<button class="act purge" data-act="purge" data-t="'+t.tid+'">영구삭제</button></div></div>';
     });
     h+='</div></div>';
     v.innerHTML=h;
+    v.querySelectorAll("[data-tplight]").forEach(el=>el.addEventListener("click",()=>{ const sv=el.querySelector("svg,img"); if(sv)openLightbox(sv.outerHTML); }));
     v.querySelectorAll(".act").forEach(b=>b.addEventListener("click",async()=>{
       const t=trash.find(x=>x.tid===b.dataset.t); if(!t)return;
       if(b.dataset.act==="purge"){
