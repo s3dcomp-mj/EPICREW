@@ -275,7 +275,7 @@
   .editor-wrap.th-pc .editor-hl{color:var(--text);text-shadow:0 0 1.6px rgba(150,190,255,.65);}
   .editor-wrap.th-pc #editor,.editor-wrap.th-pc .editor-hl{font-family:"Galmuri11","Galmuri9",monospace;letter-spacing:0;font-weight:400;}
   .editor-wrap.th-pc #editor{caret-color:#9fefff;}
-  .editor-wrap.th-pc .editor-hl .shl{color:var(--text)06a;text-shadow:0 0 2px rgba(255,225,90,.6);}
+  .editor-wrap.th-pc .editor-hl .shl{color:#fff06a;text-shadow:0 0 2px rgba(255,225,90,.6);}
   .editor-wrap.th-pc .editor-hl .note{color:#9fdcff;}
   .editor-wrap.th-pc .editor-hl .hr{background:repeating-linear-gradient(90deg,#8aa0ff 0 7px,transparent 7px 14px);}
   /* 편지 */
@@ -291,7 +291,7 @@
   /* 전체화면 에디터 테마 */
   #scnfull.th-pc{background:#00006e;}
   #scnfull.th-pc .sf-head{background:#000060;border-bottom-color:#2a2a8a;}
-  #scnfull.th-pc .sf-title{color:var(--text)06a;}
+  #scnfull.th-pc .sf-title{color:#fff06a;}
   #scnfull.th-pc .sf-back{color:#b8c2ff;}
   #scnfull.th-pc #sf-editor{background:#00008f;color:var(--text);border-color:#3a3aae;caret-color:#9fefff;font-weight:400;
     text-shadow:0 0 1.6px rgba(150,190,255,.65);font-family:"Galmuri11","Galmuri9",monospace;}
@@ -2043,3 +2043,7 @@
   #cloudwelcome.show{display:flex;}
   #cloudwelcome .set-modal{width:min(420px,100%);}
   #cloudwelcome .cw-foot{justify-content:flex-end;}
+
+/* 시나리오 글쓰기 칸만 시스템 글꼴(맑은 고딕 등) — 비교용 (2026-12-10).
+   글꼴 파일을 싣지 않고 각 컴퓨터에 깔린 글꼴 이름만 부른다. 테마(PC통신·편지지)는 각자 글꼴을 그대로 쓴다. */
+#editor,.editor-hl,#sf-editor{font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Pretendard",-apple-system,"Segoe UI",sans-serif;}
