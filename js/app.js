@@ -685,7 +685,7 @@
         if(Array.isArray(d.scenarios)&&d.scenarios.length){
           scenarios=d.scenarios.map(s=>({id:s.id||nid("doc"),name:s.name||"스토리",text:s.text||"",
             scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:s.cutsByScene&&typeof s.cutsByScene==="object"?s.cutsByScene:{},
-            style:s.style||{size:16,align:"left"}}));
+            style:s.style||{size:15,align:"left"}}));
           activeId=d.activeId&&scenarios.some(s=>s.id===d.activeId)?d.activeId:scenarios[0].id;
         } else {
           // v1 단일 스토리 호환
@@ -828,12 +828,12 @@
   /* ===== Scenario documents ===== */
   function active(){return scenarios.find(s=>s.id===activeId)||null;}
   function newScenarioObj(name){return {id:nid("doc"),name:name||"",
-    text:"",scenes:[],cutsByScene:{},style:{size:16,align:"left"}};}
+    text:"",scenes:[],cutsByScene:{},style:{size:15,align:"left"}};}
   function loadActiveIntoUI(){
     const a=active(); if(!a)return;
     editor.value=a.text||""; scenes=a.scenes; cutsByScene=a.cutsByScene; uiStale=false;
-    // 글자 크기를 16px로 통일하기 전에 저장된 작품은 한 번만 16으로 올린다(이후 A−/A+ 로 바꾼 값은 유지).
-    const st=a.style?{...a.style}:{size:16,align:"left"}; if(!st.v16){ if(!(st.size>=16))st.size=16; st.v16=1; }
+    // 글자 크기를 15px로 통일하기 전에 저장된 작품은 한 번만 15로 맞춘다(이후 A−/A+ 로 바꾼 값은 유지).
+    const st=a.style?{...a.style}:{size:15,align:"left"}; if(!st.v15){ if(!(st.size>=15)||st.size===16)st.size=15; st.v15=1; }
     applyEdStyle(st);
     selectedSceneId=null;editingSceneId=null;highlightedCut=null;
     refreshCount();renderScenes();renderCuts();updateHighlight();
@@ -882,7 +882,7 @@
     const list=Array.isArray(d.scenarios)?d.scenarios:[];
     scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
-      style:s.style||{size:16,align:"left"}}));
+      style:s.style||{size:15,align:"left"}}));
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
     trash=Array.isArray(d.trash)?d.trash:[];
