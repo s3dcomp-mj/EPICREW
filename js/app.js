@@ -1480,6 +1480,7 @@
     if(name==="todo"){ ctPaint(); if(ctOn()&&!ctBusy)pollTasks(); }
   }
   document.querySelectorAll("#ai-tabs .ai-tab").forEach(b=>b.addEventListener("click",()=>aiTab(b.dataset.aitab)));
+  aiTab("todo"); // 처음 열 때는 할 일 목록이 먼저 보이게 (API 키 없이 Claude 구독으로 쓰는 게 기본)
   async function ctAdd(t){
     t.v=1; t.id=ctNewId(); t.status="draft"; t.order=ctNextOrder(); t.createdAt=Date.now(); t.memo=t.memo||"";
     showBusy("할 일 목록에 담는 중…");
