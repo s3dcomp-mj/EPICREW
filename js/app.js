@@ -1473,10 +1473,34 @@
   const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
   const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 분석", apply:applyScenesTask},
     split:{label:"컷 나누기", apply:applySplitTask}, frames:{label:"그림 생성", apply:applyFramesTask},
-    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"그림 프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:t=>"답변"} };
+    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"그림 프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask} };
   const NOTE_GUIDE="사용자가 EPICREW 앱에서 남긴 자유 요청이다. 아래 [앱 위치]의 작품·장면을 대상으로 요청을 처리하라. "+
     "필요하면 `python3 tools/epicrew_cloud.py project <작품 id>`로 작품 내용을 읽어 참고한다. 작품 데이터는 직접 고치지 말고, "+
-    "사용자가 바로 읽고 앱에 옮길 수 있는 결과(다듬은 글·아이디어·목록 등)를 한국어로 reply에 적는다.";
+    "사용자가 바로 읽을 결과(다듬은 글·아이디어·목록 등)를 한국어로 reply에 적는다. "+
+    "요청이 컷 내용을 만들거나 고치는 일(그림 프롬프트·영상 프롬프트·컷 설명·대사 등)이면 reply와 함께 cuts 배열도 내라: "+
+    "[{\"cut\": 컷 번호, 바꿀 칸만}] — 칸은 imgPrompt(영어 그림 프롬프트), prompt(한국어 영상 프롬프트), description, shot, camera, dialogue, audio, duration. "+
+    "앱이 [앱 위치]의 장면(다른 장면이면 sceneId) 컷에 바로 넣는다. 컷을 새로 만들거나 지우지는 않는다.";
+  const NOTE_CUT_FIELDS=["imgPrompt","prompt","description","shot","camera","dialogue","audio","duration"];
+  // 자유 요청 결과: reply는 목록에 보여 주고, cuts가 있으면 해당 장면 컷의 칸을 바꾼다.
+  function applyNoteTask(t){
+    const r=t.result||{}, list=Array.isArray(r.cuts)?r.cuts:[];
+    if(!list.length)return "답변";
+    const sid=r.sceneId||t.sceneId;
+    if(!t.docId||!sid)throw new Error("어느 장면의 컷인지 알 수 없어요(답 글은 목록에 있어요).");
+    let n=0;
+    ctEditProject(t,docs=>{ const d=ctFindDoc(docs,t), arr=(d.cutsByScene||{})[sid];
+      if(!arr||!arr.length)throw new Error("장면의 컷을 찾을 수 없어요(답 글은 목록에 있어요).");
+      list.forEach(x=>{ if(!x)return; const c=arr.find(c=>String(c.number)===String(x.cut)); if(!c)return;
+        let ch=false;
+        NOTE_CUT_FIELDS.forEach(k=>{ if(x[k]==null)return;
+          if(k==="duration"){ const v=Number(x[k]); if(v>0){ c.duration=v; ch=true; } return; }
+          const v=String(x[k]).trim(); if(v||k==="dialogue"){ c[k]=v; ch=true; } });
+        if(ch)n++; });
+      if(!n)throw new Error("넣을 컷 내용이 없어요(컷 번호가 바뀌었을 수 있어요). 답 글은 목록에 있어요.");
+    });
+    if(t.projectId===curProjectId){ renderCuts(); if($("#sw")&&$("#sw").classList.contains("show")){ renderSBBoard(); if(sseIdx>=0)sseFillImgPrompt(); } }
+    return "컷 "+n+"개 수정";
+  }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null;
   function ctOn(){ return !!(window.Cloud&&Cloud.isOn()); }
   function ctSave(t){ return Cloud.kvPut(TASK_PREFIX+t.id, JSON.stringify(t)); }
@@ -1563,7 +1587,7 @@
     if(!txt){ inp.focus(); return; }
     if(!(await ctNeedCloud()))return;
     saveActiveFromUI(); persistLocal();
-    const t={kind:"note",...noteContext(),memo:txt,guide:NOTE_GUIDE,output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\"}"};
+    const t={kind:"note",...noteContext(),memo:txt,guide:NOTE_GUIDE,output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\", \"cuts\": [ {\"cut\": 번호, \"imgPrompt\": …} ](컷을 바꿀 때만)}"};
     t.title=txt.replace(/\s+/g," ").slice(0,40)+(txt.length>40?"…":""); t.prompt=notePrompt(t);
     if(await ctAdd(t)) inp.value="";
   }

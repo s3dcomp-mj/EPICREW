@@ -29,7 +29,7 @@
   split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}]),
   imgprompts(컷별 스토리보드 그림 프롬프트, 영어, 결과=[{"cut": 번호, "prompt": "English prompt"}]),
   sceneinfo(새 장면 정리, 결과={title,summary,description,characters,location}),
-  draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도), note(결과={"reply": 글}).
+  draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도), note(결과={"reply": 글} — 컷을 만들거나 고치는 요청이면 "cuts": [{"cut": 번호, imgPrompt/prompt/description… 바꿀 칸}] 도 함께, 앱이 그 장면 컷에 바로 넣음).
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -43,6 +43,10 @@ from datetime import datetime, timezone
 TABLE, PIDX_KEY, PDATA_PREFIX = "epicrew_kv", "epicrew_projects.v1", "epicrew_project."
 TASK_PREFIX = "epicrew_task."
 CUT_KEYS = ("number", "shot", "camera", "description", "dialogue", "audio", "duration", "prompt")
+NOTE_CUT_FIELDS = ("imgPrompt", "prompt", "description", "shot", "camera", "dialogue", "audio", "duration")
+NOTE_CUTS_HINT = ("요청이 컷 내용을 만들거나 고치는 일(그림 프롬프트·영상 프롬프트·컷 설명·대사 등)이면 reply와 함께 "
+                  '"cuts": [{"cut": 컷 번호, 바꿀 칸만}] 도 내라. 칸: imgPrompt(영어 그림 프롬프트), prompt(한국어 영상 프롬프트), '
+                  "description, shot, camera, dialogue, audio, duration. 앱이 [앱 위치] 장면(다른 장면이면 \"sceneId\")의 컷에 바로 넣는다.")
 
 
 def env(name):
@@ -207,7 +211,23 @@ def check_result(t, res):
     if t.get("kind") == "note":
         if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
             sys.exit('요청(note) 결과는 {"reply": "사용자에게 보여 줄 글"} 이어야 합니다.')
-        return None
+        cuts = res.get("cuts")
+        if cuts is None:
+            return None
+        if not isinstance(cuts, list) or not cuts:
+            sys.exit('cuts는 [{"cut": 번호, "imgPrompt": ...}, ...] 배열이어야 합니다(컷을 안 바꾸면 빼세요).')
+        if not (res.get("sceneId") or t.get("sceneId")):
+            sys.exit("이 요청에는 장면 위치가 없어 cuts를 넣을 수 없습니다. sceneId를 함께 넣거나 cuts를 빼세요.")
+        for i, x in enumerate(cuts):
+            if not isinstance(x, dict) or x.get("cut") is None:
+                sys.exit(f"cuts {i + 1}번째 항목에 cut(컷 번호)이 없습니다.")
+            fields = [k for k in x if k in NOTE_CUT_FIELDS]
+            if not fields:
+                sys.exit(f"cuts {i + 1}번째 항목에 바꿀 칸이 없습니다({', '.join(NOTE_CUT_FIELDS)} 중).")
+            extra = [k for k in x if k not in NOTE_CUT_FIELDS and k != "cut"]
+            if extra:
+                print(f"참고: cuts {i + 1}번째 항목의 {extra} 는 앱이 쓰지 않는 칸이라 버려집니다.")
+        return len(cuts)
     return None
 
 
@@ -218,6 +238,8 @@ def print_task(t):
     print("\n## 지침(guide)\n" + (t.get("guide") or ""))
     print("\n## 입력(prompt)\n" + (t.get("prompt") or ""))
     print("\n## 결과 형식(output)\n" + (t.get("output") or ""))
+    if t.get("kind") == "note" and "cuts" not in (t.get("guide") or ""):
+        print("\n## 컷 반영(옛 앱에서 담긴 요청에도 적용)\n" + NOTE_CUTS_HINT)
 
 
 def main(a):
