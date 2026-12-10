@@ -832,7 +832,9 @@
   function loadActiveIntoUI(){
     const a=active(); if(!a)return;
     editor.value=a.text||""; scenes=a.scenes; cutsByScene=a.cutsByScene; uiStale=false;
-    applyEdStyle(a.style||{size:16,align:"left"});
+    // 글자 크기를 16px로 통일하기 전에 저장된 작품은 한 번만 16으로 올린다(이후 A−/A+ 로 바꾼 값은 유지).
+    const st=a.style?{...a.style}:{size:16,align:"left"}; if(!st.v16){ if(!(st.size>=16))st.size=16; st.v16=1; }
+    applyEdStyle(st);
     selectedSceneId=null;editingSceneId=null;highlightedCut=null;
     refreshCount();renderScenes();renderCuts();updateHighlight();
   }
