@@ -27,6 +27,7 @@
   처리 순서: tasks --full → 할 일마다 guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → 하나씩 task-done.
   memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), scenes(장면 분석, 결과=장면 배열),
   split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}]),
+  imgprompts(컷별 스토리보드 그림 프롬프트, 영어, 결과=[{"cut": 번호, "prompt": "English prompt"}]),
   sceneinfo(새 장면 정리, 결과={title,summary,description,characters,location}),
   draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도), note(결과={"reply": 글}).
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
@@ -179,6 +180,17 @@ def check_result(t, res):
         for i, x in enumerate(arr):
             if not isinstance(x, dict) or "<svg" not in str(x.get("svg") or "").lower():
                 sys.exit(f"{i + 1}번째 항목에 svg가 없습니다.")
+            if str(x.get("cut")) not in want:
+                sys.exit(f"{i + 1}번째 항목의 cut 번호 {x.get('cut')} 는 이 할 일의 컷({', '.join(sorted(want))})이 아닙니다.")
+        return len(arr)
+    if t.get("kind") == "imgprompts":
+        arr = res if isinstance(res, list) else (res or {}).get("prompts")
+        if not isinstance(arr, list) or not arr:
+            sys.exit('그림 프롬프트 결과는 [{"cut": 번호, "prompt": "English prompt"}, ...] 배열이어야 합니다.')
+        want = {str(x.get("number")) for x in t.get("items") or []}
+        for i, x in enumerate(arr):
+            if not isinstance(x, dict) or not str(x.get("prompt") or "").strip():
+                sys.exit(f"{i + 1}번째 항목에 prompt가 없습니다.")
             if str(x.get("cut")) not in want:
                 sys.exit(f"{i + 1}번째 항목의 cut 번호 {x.get('cut')} 는 이 할 일의 컷({', '.join(sorted(want))})이 아닙니다.")
         return len(arr)
