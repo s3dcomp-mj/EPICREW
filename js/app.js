@@ -3642,9 +3642,6 @@
          '</div>'+
          '<div class="sb-meta"><div class="sb-label">'+(cutWord()==="칸"?"칸 ":"Shot. ")+String(c.number).padStart(2,"0")+'</div>'+
            '<div class="sb-desc" data-desc>'+esc(c.description||c.prompt||"—")+'</div>'+
-           (String(c.imgPrompt||"").trim()
-             ?'<div class="sb-ip"><span class="sb-ip-l">그림 프롬프트</span><button class="sb-ip-copy" data-act="ipcopy" title="프롬프트 복사">복사</button><div class="sb-ip-t" data-act="ipopen" title="눌러서 보기·수정">'+esc(c.imgPrompt)+'</div></div>'
-             :'<div class="sb-ip none"><button class="sb-ip-make" data-act="ipmake">＋ 그림 프롬프트 만들기</button></div>')+
            '</div>'+
          '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic del" data-act="trash" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
          '</div>';
@@ -3659,9 +3656,6 @@
       const eb=card.querySelector('[data-act="edit"]');
       if(eb){ eb.addEventListener("click",()=>openSbShot(i)); }
       const tb=card.querySelector('[data-act="trash"]'); if(tb)tb.addEventListener("click",()=>sbTrashCut(i));
-      const ipc=card.querySelector('[data-act="ipcopy"]'); if(ipc)ipc.addEventListener("click",async()=>{ const ok=await copyText(String(c.imgPrompt||"")); toast(ok?"그림 프롬프트를 복사했어요.":"복사하지 못했어요.",!ok); });
-      const ipo=card.querySelector('[data-act="ipopen"]'); if(ipo)ipo.addEventListener("click",()=>openSbShot(i,true));
-      const ipm=card.querySelector('[data-act="ipmake"]'); if(ipm)ipm.addEventListener("click",e=>imgPromptRoute([i],e.currentTarget,"C"+String(c.number).padStart(2,"0")+" 그림 프롬프트"));
     });
   }
   // 스토리보드 화면에서 컷 하나를 휴지통으로 (카드·표 보기 공용)

@@ -2070,14 +2070,6 @@
 
 
   /* ===== 컷별 그림 프롬프트 (스토리보드 그림용, 영어) ===== */
-  .sb-ip{margin-top:9px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
-  .sb-ip-l{font-size:14px;color:var(--muted);flex:1;}
-  .sb-ip-copy,.sb-ip-make{font-family:inherit;font-size:14px;font-weight:400;color:var(--text-2);background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 9px;cursor:pointer;}
-  .sb-ip-copy:hover,.sb-ip-make:hover{border-color:var(--accent-line);color:var(--text);}
-  .sb-ip.none{border-top:0;padding-top:0;}
-  .sb-ip-make{color:var(--muted);}
-  .sb-ip-t{width:100%;font-size:14px;line-height:1.5;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;}
-  .sb-ip-t:hover{color:var(--text);}
   .ct-c.c-con .ctv-ip{width:100%;color:var(--muted);font-size:14px;line-height:1.45;outline:0;margin-top:4px;}
   .ct-c .ctv-ip:empty::before{content:attr(data-ph);color:var(--muted-2);}
   .ct-c .ctv-ip:focus{background:rgba(160,160,160,.07);color:var(--text);}
