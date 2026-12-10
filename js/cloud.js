@@ -2,7 +2,11 @@
    이 브라우저의 데이터(Store)를 사용자 본인의 Supabase 프로젝트에 자동으로 올리고 내려받는다.
    - 글·장면·설정 같은 데이터는 DB 표(epicrew_kv)에, 이미지는 Storage 버킷(epicrew)에 따로 저장한다.
      (데이터 속 이미지(data:image/...)를 파일로 떼어 올리고, 표에는 "epicrew-img:해시" 표시만 남긴다.)
-   - 접속 정보(Project URL, publishable/anon 키, 로그인 토큰)는 이 브라우저에만 저장한다. 코드에는 넣지 않는다.
+   - 기본 창고(EPICREW 공용 Supabase)의 주소와 publishable 키는 아래 DEFAULT_* 로 코드에 들어 있다.
+     publishable 키는 브라우저에 공개돼도 되는 키이고, 데이터는 로그인 + RLS로 본인만 볼 수 있다.
+     그래서 새 PC·새 브라우저에서는 이메일과 비밀번호만 넣으면 된다.
+     설정 > 클라우드 > "내 창고 따로 쓰기"에서 다른 Supabase 주소·키로 바꿀 수 있다(그때만 브라우저에 저장).
+   - 로그인 토큰은 이 브라우저에만 저장한다. 비밀번호는 저장하지 않는다.
    - 보안: 로그인한 본인만 자기 행·파일을 읽고 쓸 수 있도록 Supabase RLS 정책을 쓴다(supabase/setup.sql).
    - API 키(epicrew_apikeys)와 클라우드 접속 정보는 클라우드에 올리지 않는다.
    - 동기화 규칙: 키(데이터 묶음)마다 "마지막으로 맞춘 시각"을 기억해 두고,
@@ -11,9 +15,17 @@
      앱이 열려 있는 동안 다른 기기의 변경이 보이면 바로 덮어쓰지 않고 "불러올까요?"라고 묻는다. */
 (function () {
   var CFG_KEY = "epicrew_cloud", STATE_KEY = "__cloudSync", TABLE = "epicrew_kv", BUCKET = "epicrew", IMG_PREFIX = "epicrew-img:";
+  var DEFAULT_URL = "https://wlarvmmfverjgveodexe.supabase.co",
+      DEFAULT_KEY = "sb_publishable_K8VtNQp3mSNV4dqB8DSIqA_TjS1bBIl";
   var listeners = [], timer = null, running = false, appStarted = false, status = { state: "off", msg: "" };
 
-  function cfg() { try { return JSON.parse(Store.getItem(CFG_KEY) || "null") || {}; } catch (_) { return {}; } }
+  // 저장된 값이 없으면 기본 창고 주소·키를 쓴다.
+  function cfg() {
+    var c; try { c = JSON.parse(Store.getItem(CFG_KEY) || "null") || {}; } catch (_) { c = {}; }
+    if (!c.url || !c.key) { c.url = DEFAULT_URL; c.key = DEFAULT_KEY; }
+    return c;
+  }
+  function isDefault(c) { return c.url.replace(/\/+$/, "") === DEFAULT_URL && c.key === DEFAULT_KEY; }
   function saveCfg(c) { Store.rawSet(CFG_KEY, JSON.stringify(c)); Store.flush(); }
   function state() { try { return JSON.parse(Store.getItem(STATE_KEY) || "null") || {}; } catch (_) { return {}; } }
   function saveState(s) { Store.rawSet(STATE_KEY, JSON.stringify(s)); Store.flush(); }
@@ -51,7 +63,9 @@
     saveCfg(c); return c;
   }
   function signIn(url, key, email, password) {
-    var c = { url: String(url || "").trim().replace(/\/+$/, ""), key: String(key || "").trim(), email: String(email || "").trim(), enabled: true };
+    // 주소·키를 비워 두면 기본 창고를 쓴다.
+    var c = { url: String(url || "").trim().replace(/\/+$/, "") || DEFAULT_URL, key: String(key || "").trim() || DEFAULT_KEY, email: String(email || "").trim(), enabled: true };
+    if (!c.email) return Promise.reject(new Error("이메일을 입력하세요."));
     if (!/^https:\/\/.+/.test(c.url)) return Promise.reject(new Error("Project URL은 https:// 로 시작해야 합니다."));
     if (!c.key) return Promise.reject(new Error("API 키(publishable 또는 anon)를 입력하세요."));
     return fetch(c.url + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: c.key, "Content-Type": "application/json" }, body: JSON.stringify({ email: c.email, password: password }) })
@@ -59,7 +73,7 @@
             function () { throw new Error("서버에 연결할 수 없습니다. Project URL을 확인하세요."); })
       .then(function (b) {
         var prev = cfg();
-        if (prev.user_id && b.user && prev.user_id !== b.user.id) saveState({}); // 다른 계정이면 동기화 기록을 새로 시작
+        if (prev.user_id && b.user && (prev.user_id !== b.user.id || prev.url !== c.url)) saveState({}); // 다른 계정·창고면 동기화 기록을 새로 시작
         return applySession(c, b);
       });
   }
@@ -242,7 +256,8 @@
   setInterval(function () { if (isOn() && document.visibilityState === "visible" && !running) sync({ allowPull: !appStarted }).catch(function () {}); }, 5 * 60 * 1000);
 
   window.Cloud = {
-    isOn: isOn, cfg: function () { var c = cfg(); return { url: c.url || "", key: c.key || "", email: c.email || "", loggedIn: !!c.refresh_token, enabled: c.enabled !== false }; },
+    isOn: isOn, cfg: function () { var c = cfg(); return { url: c.url || "", key: c.key || "", email: c.email || "", loggedIn: !!c.refresh_token, enabled: c.enabled !== false, custom: !isDefault(c) }; },
+    defaults: { url: DEFAULT_URL },
     state: function () { return state(); }, status: function () { return status; },
     signIn: signIn, signOut: signOut, sync: sync, firstSync: firstSync,
     setEnabled: function (on) { var c = cfg(); c.enabled = !!on; saveCfg(c); if (on) schedule(500); else setStatus("off", "자동 동기화 꺼짐"); },
