@@ -664,7 +664,7 @@
         if(Array.isArray(d.scenarios)&&d.scenarios.length){
           scenarios=d.scenarios.map(s=>({id:s.id||nid("doc"),name:s.name||"스토리",text:s.text||"",
             scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:s.cutsByScene&&typeof s.cutsByScene==="object"?s.cutsByScene:{},
-            style:s.style||{size:15,align:"left"}}));
+            style:s.style||{size:14,align:"left"}}));
           activeId=d.activeId&&scenarios.some(s=>s.id===d.activeId)?d.activeId:scenarios[0].id;
         } else {
           // v1 단일 스토리 호환
@@ -810,12 +810,12 @@
   /* ===== Scenario documents ===== */
   function active(){return scenarios.find(s=>s.id===activeId)||null;}
   function newScenarioObj(name){return {id:nid("doc"),name:name||"",
-    text:"",scenes:[],cutsByScene:{},style:{size:15,align:"left"}};}
+    text:"",scenes:[],cutsByScene:{},style:{size:14,align:"left"}};}
   function loadActiveIntoUI(){
     const a=active(); if(!a)return;
     editor.value=a.text||""; scenes=a.scenes; cutsByScene=a.cutsByScene; uiStale=false;
-    // 글자 크기를 15px로 통일하기 전에 저장된 작품은 한 번만 15로 맞춘다(이후 A−/A+ 로 바꾼 값은 유지).
-    const st=a.style?{...a.style}:{size:15,align:"left"}; if(!st.v15){ if(!(st.size>=15)||st.size===16)st.size=15; st.v15=1; }
+    // 글자 크기를 14px로 통일하기 전에 저장된 작품은 한 번만 14로 맞춘다(이후 A−/A+ 로 바꾼 값은 유지).
+    const st=a.style?{...a.style}:{size:14,align:"left"}; if(!st.v14){ if(!(st.size>=14)||st.size===15||st.size===16)st.size=14; st.v14=1; }
     applyEdStyle(st);
     selectedSceneId=null;editingSceneId=null;highlightedCut=null;
     refreshCount();renderScenes();renderCuts();updateHighlight();
@@ -864,7 +864,7 @@
     const list=Array.isArray(d.scenarios)?d.scenarios:[];
     scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
-      style:s.style||{size:15,align:"left"}}));
+      style:s.style||{size:14,align:"left"}}));
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
     trash=Array.isArray(d.trash)?d.trash:[];
@@ -5381,6 +5381,42 @@
     document.addEventListener("click",()=>updateAiCtx(),true);
     applyAiPanel();
     aiRenderGate();
+  })();
+  /* ===== 새로고침해도 보던 화면 그대로 =====
+     떠나기 직전 지금 화면(작품·화·페이지·장면)을 이 탭의 sessionStorage에 적어 두고, 다시 열리면 그 화면으로 돌아간다. */
+  (function(){
+    const RK="epicrew.route.v1";
+    const shown=sel=>{ const e=$(sel); return !!(e&&e.classList.contains("show")); };
+    function snapRoute(){
+      try{
+        const r={p:curProjectId, doc:activeId, sel:selectedSceneId};
+        if($("#index")&&!$("#index").classList.contains("hidden")) r.pg="home";
+        else if(shown("#castpage")){ r.pg="cast"; r.v=castView; }
+        else if(shown("#locpage")){ r.pg="loc"; r.v=locView; }
+        else if(shown("#trashpage")) r.pg="trash";
+        else if(shown("#sw")){ r.pg="sw"; r.sc=swSceneId; }
+        else if(shown("#planpage")) r.pg="plan";
+        else r.pg="ws";
+        sessionStorage.setItem(RK,JSON.stringify(r));
+      }catch(_){}
+    }
+    window.addEventListener("pagehide",snapRoute);
+    window.addEventListener("beforeunload",snapRoute);
+    let r=null; try{ r=JSON.parse(sessionStorage.getItem(RK)||"null"); }catch(_){}
+    if(!r||!r.pg||r.pg==="home")return;
+    try{
+      if(r.p&&r.p!==curProjectId){ const idx=loadIdx(); if(!idx||!idx.items.some(x=>x.id===r.p))return; switchProject(r.p); }
+      if(r.pg==="plan"){ openPlanPage(); return; }
+      enterWorkspace();
+      if(r.doc&&r.doc!==activeId&&scenarios.some(s=>s.id===r.doc))switchScenario(r.doc);
+      const a=active();
+      if(r.sel&&a&&a.scenes.some(x=>x.id===r.sel)&&selectedSceneId!==r.sel)selectScene(r.sel);
+      if(r.pg==="cast")openCastPage(["casting","board","relations"].includes(r.v)?r.v:"casting");
+      else if(r.pg==="loc")openLocPage(["gen","board"].includes(r.v)?r.v:"gen");
+      else if(r.pg==="trash")openTrashPage();
+      else if(r.pg==="sw"&&r.sc&&a&&a.scenes.some(x=>x.id===r.sc))openSceneWorkspace(r.sc);
+      updateAiCtx();
+    }catch(e){ console.warn("[route] 화면 복원 실패",e); try{goIndex();}catch(_){} }
   })();
   /* 데이터 패널(js/datapanel.js)에서 쓰는 도구 */
   window.EPI={toast,confirmDialog,persistLocal,showBusy,hideBusy,openSettings};
