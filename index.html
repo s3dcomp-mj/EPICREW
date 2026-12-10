@@ -534,10 +534,10 @@
         <button class="fold" id="ai-fold" title="접기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
       <div class="ai-tabs" id="ai-tabs">
-        <button class="ai-tab" data-aitab="todo">할 일 목록<span class="ai-tab-n" id="ai-todo-n" hidden></span></button>
-        <button class="ai-tab on" data-aitab="chat">AI 채팅</button>
+        <button class="ai-tab on" data-aitab="todo">할 일 목록<span class="ai-tab-n" id="ai-todo-n" hidden></span></button>
+        <button class="ai-tab" data-aitab="chat">AI 채팅</button>
       </div>
-      <div class="ai-pane" id="ai-pane-chat">
+      <div class="ai-pane" id="ai-pane-chat" hidden>
       <div class="ai-ctx"><span class="dot"></span><span>지금 보는 곳</span><b id="ai-ctx-label">홈</b></div>
       <div class="ai-log" id="ai-log">
         <div class="ai-empty">말로 지시하면 앱을 직접 조작하는 어시스턴트예요.<br>예: "짧은 웹툰 시나리오를 써줘"</div>
@@ -549,7 +549,7 @@
         </div>
       </div>
       </div>
-      <div class="ai-pane" id="ai-pane-todo" hidden>
+      <div class="ai-pane" id="ai-pane-todo">
         <div class="td-intro">Claude에게 시킬 일을 모아 두었다가 <b>전달하기</b>로 한 번에 보내요. API 비용 없이 Claude 구독으로 처리돼요.</div>
         <div class="td-list" id="td-list"></div>
         <div class="td-add">
