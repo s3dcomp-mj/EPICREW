@@ -392,7 +392,6 @@
   .sb-ctpg{display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px;color:var(--muted-2);font-weight:400;}
   .sb-ctpg button{width:15px;height:14px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;border-radius:3px;padding:0;}
   .sb-ctpg button:hover{color:var(--accent-2);}
-  .c-num .sb-ctlock{color:var(--accent-2);font-size:14px;}
   .ct-c.c-acts{align-items:center;justify-content:flex-start;gap:5px;flex-wrap:wrap;border-right:0;}
   .sb-lbtn{height:26px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--muted);font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;}
   .sb-lbtn:hover{color:var(--accent-2);border-color:var(--accent-line);}
@@ -416,9 +415,9 @@
   .sb-thumb{position:relative;aspect-ratio:var(--frame-ar,16 / 9);background:#0e0e0e;overflow:hidden;}
   .sb-img{position:absolute;inset:0;}
   .sb-img svg{width:100%;height:100%;display:block;}
+  .sb-img.zoomable{cursor:zoom-in;}
   .sb-img.empty{display:flex;align-items:center;justify-content:center;color:var(--muted-2);font-size:14px;font-weight:400;}
   .sb-vidico{position:absolute;top:9px;left:9px;font-size:14px;background:rgba(0,0,0,.45);border-radius:6px;padding:2px 6px;}
-  .sb-lockbadge{position:absolute;top:9px;right:9px;font-size:14px;font-weight:400;color:var(--text);background:var(--accent);border-radius:6px;padding:3px 7px;}
   .sb-pager{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);border-radius:9px;padding:4px 6px;}
   .sb-pager button{width:22px;height:20px;border:0;background:transparent;color:var(--text);cursor:pointer;font-size:14px;border-radius:5px;}
   .sb-pager button:hover{background:rgba(255,255,255,.15);}
@@ -508,12 +507,6 @@
   .sw-pipe i.pd{width:7px;height:7px;border-radius:50%;background:#333;display:block;transition:background .12s;}
   .sw-pipe i.pd.part{background:var(--muted);}
   .sw-pipe i.pd.on{background:var(--accent);}
-  /* 갤러리 확정(lock) */
-  .sw-item.locked{outline:2px solid var(--accent);outline-offset:-2px;}
-  .sw-lock{height:22px;padding:0 9px;border:1px solid var(--line);border-radius:6px;background:rgba(0,0,0,.55);
-    color:var(--text);font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;backdrop-filter:blur(2px);}
-  .sw-lock:hover{border-color:var(--accent-line);color:var(--text);}
-  .sw-lock.on{background:var(--accent-dim);border-color:var(--accent-line);color:var(--accent-2);}
   .sw-colhead .t{font-size:14px;font-weight:400;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;white-space:nowrap;}
   #sw-stagectx{text-transform:none;letter-spacing:0;font-size:14px;color:var(--muted);font-weight:400;}
   .sw-scenesel{height:27px;max-width:230px;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;color:var(--text);font-family:inherit;font-size:14px;font-weight:400;padding:0 8px;outline:none;cursor:pointer;}
@@ -2078,14 +2071,6 @@
 
 
   /* ===== 컷별 그림 프롬프트 (스토리보드 그림용, 영어) ===== */
-  .sb-ip{margin-top:9px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
-  .sb-ip-l{font-size:14px;color:var(--muted);flex:1;}
-  .sb-ip-copy,.sb-ip-make{font-family:inherit;font-size:14px;font-weight:400;color:var(--text-2);background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 9px;cursor:pointer;}
-  .sb-ip-copy:hover,.sb-ip-make:hover{border-color:var(--accent-line);color:var(--text);}
-  .sb-ip.none{border-top:0;padding-top:0;}
-  .sb-ip-make{color:var(--muted);}
-  .sb-ip-t{width:100%;font-size:14px;line-height:1.5;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;}
-  .sb-ip-t:hover{color:var(--text);}
   .ct-c.c-con .ctv-ip{width:100%;color:var(--muted);font-size:14px;line-height:1.45;outline:0;margin-top:4px;}
   .ct-c .ctv-ip:empty::before{content:attr(data-ph);color:var(--muted-2);}
   .ct-c .ctv-ip:focus{background:rgba(160,160,160,.07);color:var(--text);}

@@ -134,10 +134,12 @@
     ["storyboard","image","video"].forEach(k=>{const s=cut.pipe[k]||{};cut.pipe[k]={versions:Array.isArray(s.versions)?s.versions:[],lockedId:s.lockedId||null};});
     return cut.pipe;
   }
-  function lockedVer(pipe,stage){const s=pipe[stage];return s?s.versions.find(v=>v.id===s.lockedId)||null:null;}
+  // 확정 기능은 없앴다: 각 단계의 대표 그림 = 가장 최근에 추가된 버전. (예전 데이터의 lockedId 값은 지우지 않고 그대로 두되 쓰지 않는다)
+  function repVer(s){return (s&&Array.isArray(s.versions)&&s.versions.length)?s.versions[s.versions.length-1]:null;}
+  function lockedVer(pipe,stage){return repVer(pipe&&pipe[stage]);}
   function stageLabel(s){return SW_STAGE_LABEL[s]||s;}
   function pipeDotsHTML(cut){
-    const p=cut.pipe; const st=k=>(p&&p[k]&&p[k].lockedId)?" on":((p&&p[k]&&p[k].versions&&p[k].versions.length)?" part":"");
+    const p=cut.pipe; const st=k=>repVer(p&&p[k])?" on":"";
     return '<span class="sw-pipe" title="콘티 · 스틸 · 클립 진행"><i class="pd'+st("storyboard")+'"></i><i class="pd'+st("image")+'"></i><i class="pd'+st("video")+'"></i></span>';
   }
   function setSWStage(stage){
@@ -152,7 +154,7 @@
   }
   function renderSWStepper(){
     const cuts=swCutArr();
-    const anyLocked=st=>cuts.some(c=>c.pipe&&c.pipe[st]&&c.pipe[st].lockedId);
+    const anyLocked=st=>cuts.some(c=>c.pipe&&repVer(c.pipe[st]));
     const locked={storyboard:anyLocked("storyboard"),image:anyLocked("image"),video:anyLocked("video")};
     document.querySelectorAll("#sw-stepper .sw-step").forEach(b=>{
       const st=b.dataset.stage;
@@ -170,8 +172,8 @@
     const p=ensureCutPipe(cut);
     el.textContent={
       storyboard:"",
-      image:p.storyboard.lockedId?"":"⚠ 스토리보드를 먼저 확정하세요.",
-      video:p.image.lockedId?"":"⚠ 이미지를 먼저 확정하세요."
+      image:repVer(p.storyboard)?"":"⚠ 스토리보드를 먼저 만들어 주세요.",
+      video:repVer(p.image)?"":"⚠ 이미지를 먼저 만들어 주세요."
     }[swStage];
   }
   function swSyncStage(){renderSWStepper();updateStageHint();renderSWGallery();}
@@ -1153,10 +1155,10 @@
   }
   /* 휴지통 카드: 무엇을 지웠는지 한눈에 — 그림 미리보기, 위치(작품 › 화 › 장면 › 컷), 내용, 지운 시각 */
   function tpCutPic(c){
-    // 이미지 → 스토리보드 순으로, 확정한 그림(없으면 마지막 그림)
+    // 이미지 → 스토리보드 순으로, 가장 최근 그림
     const p=c&&c.pipe; if(!p)return "";
     for(const k of ["image","storyboard"]){ const st=p[k]; if(!st||!Array.isArray(st.versions)||!st.versions.length)continue;
-      const v=st.versions.find(x=>x.id===st.lockedId)||st.versions[st.versions.length-1]; if(v&&v.svg)return v.svg; }
+      const v=repVer(st); if(v&&v.svg)return v.svg; }
     return "";
   }
   function tpThumb(c,big){
@@ -1772,12 +1774,12 @@
     if(!sc||!idxs.length)return;
     const stage=swStage, items=[], skip=[];
     idxs.forEach(i=>{ const c=cuts[i]; if(!c)return; const pipe=ensureCutPipe(c), key=cutGenText(c,stage);
-      if(!key||(stage==="image"&&!pipe.storyboard.lockedId)||(stage==="video"&&!pipe.image.lockedId)){ skip.push(c.number); return; }
+      if(!key||(stage==="image"&&!repVer(pipe.storyboard))||(stage==="video"&&!repVer(pipe.image))){ skip.push(c.number); return; }
       let base="";
       if(stage==="image"){const b=lockedVer(pipe,"storyboard"); if(b&&b.prompt)base="기준 스토리보드(구도 유지): "+b.prompt;}
       if(stage==="video"){const b=lockedVer(pipe,"image"); if(b&&b.prompt)base="기준 스틸(이 프레임에서 시작): "+b.prompt;}
       items.push({index:i,number:c.number,key,base}); });
-    if(!items.length){ toast(stage==="storyboard"?"컷 설명이 비어 있어요. ‘편집’으로 채워 주세요.":"먼저 앞 단계 결과를 ✓ 로 확정하세요.",true); return; }
+    if(!items.length){ toast(stage==="storyboard"?"컷 설명이 비어 있어요. ‘편집’으로 채워 주세요.":"먼저 앞 단계 그림을 만들어 주세요.",true); return; }
     if(!(await ctNeedCloud()))return;
     saveActiveFromUI(); persistLocal();
     const look=(sc.look||"").trim(), ep=epLabel(a), cw=cutWord(), lab=stageLabel(stage);
@@ -1789,7 +1791,7 @@
       prompt:"장면: "+sc.title+sceneRefBlock(sc)+(look?"\n공통 비주얼 룩(장면 전 컷 동일): "+look:"")+"\n\n"+
         items.map(x=>"=== "+cw+" C"+String(x.number).padStart(2,"0")+" ===\n"+(x.base?x.base+"\n":"")+"프롬프트: "+x.key).join("\n\n"),
       output:"JSON 배열 [ {\"cut\": 컷 번호(정수), \"svg\": \"<svg …>…</svg>\"}, … ]"});
-    if(t){ sbSel.clear(); renderSBBoard(); if(skip.length)toast("C"+skip.join(", C")+"은 앞 단계가 확정되지 않았거나 설명이 없어 뺐어요."); }
+    if(t){ sbSel.clear(); renderSBBoard(); if(skip.length)toast("C"+skip.join(", C")+"은 앞 단계 그림이 없거나 설명이 없어 뺐어요."); }
   }
   function applyFramesTask(t){
     const res=Array.isArray(t.result)?t.result:(t.result&&t.result.frames)||[];
@@ -1801,7 +1803,7 @@
         const c=key(arr[it.index])===it.key?arr[it.index]:arr.find(x=>key(x)===it.key); if(!c)return;
         const st=ensureCutPipe(c)[t.stage]; if(!st)return;
         const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:it.key,ts:Date.now(),by:"claude"};
-        st.versions.push(ver); st._view=st.versions.length-1; if(!st.lockedId)st.lockedId=ver.id; n++; });
+        st.versions.push(ver); st._view=st.versions.length-1; n++; });
       if(!n)throw new Error("넣을 그림이 없어요(컷이 그사이 바뀌었거나 SVG가 비어 있어요).");
     });
     if(t.projectId===curProjectId&&$("#sw")&&$("#sw").classList.contains("show")){ renderSBBoard(); if(typeof renderSWStepper==="function")renderSWStepper(); }
@@ -2687,7 +2689,8 @@
   $("#m-close").addEventListener("click",closeModal);
   $("#m-ok").addEventListener("click",closeModal);
   scrim.addEventListener("mousedown",e=>{if(e.target===scrim)closeModal();});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#locpage")&&$("#locpage").classList.contains("show")){closeLocPage();return;}if($("#castpage")&&$("#castpage").classList.contains("show")){closeCastPage();return;}if($("#sbshotedit")&&$("#sbshotedit").classList.contains("show")){closeSbShot();return;}if($("#settings")&&$("#settings").classList.contains("show")){closeSettings();return;}if($("#confirm")&&$("#confirm").classList.contains("show")){cfClose(false);return;}if($("#lightbox")&&$("#lightbox").classList.contains("show")){closeLightbox();return;}if($("#swshotpop")&&$("#swshotpop").classList.contains("show")){closeSWShot();return;}if(openMenu!==null){closeMenu();return;}if($("#cutopts").classList.contains("show")){closeCutOpts();return;}if($("#scnfull").classList.contains("show")){closeScnFull();return;}if($("#charpage").classList.contains("show")){closeCharPage();return;}if($("#trashpage")&&$("#trashpage").classList.contains("show")){closeTrashPage();return;}if($("#epics").classList.contains("show")){closeEpics();return;}closeModal();if($("#sw").classList.contains("show"))closeSceneWorkspace();}});
+  // Esc는 열린 창(샷 편집·설정·확인·크게 보기·메뉴 등)만 닫는다. 인물·장소·휴지통·장면 목록 같은 "페이지"는 Esc로 나가지 않는다(돌아가기 버튼으로).
+  document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; const on=id=>{const el=$("#"+id);return !!(el&&el.classList.contains("show"));};if(on("confirm")){cfClose(false);return;}if(on("lightbox")){closeLightbox();return;}if(on("sbshotedit")){closeSbShot();return;}if(on("settings")){closeSettings();return;}if(on("swshotpop")){closeSWShot();return;}if(openMenu!==null){closeMenu();return;}if(on("cutopts")){closeCutOpts();return;}if(on("epics")){closeEpics();return;}closeModal();});
 
   /* ===== Collapse / expand / resize engine ===== */
   const FULL=["tree","scenario","scenes"];
@@ -2859,13 +2862,13 @@
     if(projectCast.chars.length||projectLocs.locs.length)return true;
     return !!((projectMeta.logline||"").trim()||projectMeta.keyImage);
   }
-  // 저장된 작품 내용에서 대표 이미지를 찾는다 (대표 이미지 → 확정된 컷 이미지 → 장면 갤러리 순)
+  // 저장된 작품 내용에서 대표 이미지를 찾는다 (대표 이미지 → 컷의 최근 이미지 → 장면 갤러리 순)
   function keyImageOf(d){
     if(!d)return null;
     const pm=d.projectMeta||{}; if(pm.keyImage)return{url:pm.keyImage};
     for(const s of (d.scenarios||[])){ const cb=s.cutsByScene||{};
       for(const scn of (s.scenes||[])){ for(const c of (cb[scn.id]||[])){
-        const p=c.pipe; if(p&&p.image&&p.image.lockedId){const v=(p.image.versions||[]).find(x=>x.id===p.image.lockedId); if(v&&v.svg)return{svg:v.svg};}
+        const p=c.pipe; if(p&&p.image){const v=repVer(p.image); if(v&&v.svg)return{svg:v.svg};}
       }}}
     for(const s of (d.scenarios||[])){ for(const scn of (s.scenes||[])){ const g=(scn.gallery||[]).find(it=>!it.sample&&it.svg); if(g)return{svg:g.svg}; }}
     return null;
@@ -3176,7 +3179,7 @@
     if(projectMeta.keyImage)return{url:projectMeta.keyImage};
     for(const s of scenarios){ const cb=s.cutsByScene||{};
       for(const scn of (s.scenes||[])){ for(const c of (cb[scn.id]||[])){
-        const p=c.pipe; if(p&&p.image&&p.image.lockedId){const v=(p.image.versions||[]).find(x=>x.id===p.image.lockedId); if(v&&v.svg)return{svg:v.svg};}
+        const p=c.pipe; if(p&&p.image){const v=repVer(p.image); if(v&&v.svg)return{svg:v.svg};}
       }}}
     for(const s of scenarios){ for(const scn of (s.scenes||[])){ const g=(scn.gallery||[]).find(it=>!it.sample&&it.svg); if(g)return{svg:g.svg}; }}
     if(fallback)return{url:fallback};
@@ -3185,7 +3188,7 @@
   function ppProgress(){
     let total=0,sb=0,img=0,vid=0,scn=0;
     scenarios.forEach(s=>{ const cb=s.cutsByScene||{}; (s.scenes||[]).forEach(x=>{ scn++;
-      (cb[x.id]||[]).forEach(c=>{ total++; const p=c.pipe; if(p){ if(p.storyboard&&p.storyboard.lockedId)sb++; if(p.image&&p.image.lockedId)img++; if(p.video&&p.video.lockedId)vid++; } }); }); });
+      (cb[x.id]||[]).forEach(c=>{ total++; const p=c.pipe; if(p){ if(repVer(p.storyboard))sb++; if(repVer(p.image))img++; if(repVer(p.video))vid++; } }); }); });
     const pct= total? Math.round(((sb+img+vid)/(total*3))*100):0;
     return {docs:scenarios.length, scn, total, sb, img, vid, pct};
   }
@@ -3252,8 +3255,7 @@
       const col=i%cols, row=Math.floor(i/cols);
       const x=padX+col*(cw+gap), y=padTop+row*(ch+labelH+gap);
       const p=c.pipe||{};
-      const fr=(p.image&&p.image.lockedId&&(p.image.versions||[]).find(v=>v.id===p.image.lockedId))
-             ||(p.storyboard&&p.storyboard.lockedId&&(p.storyboard.versions||[]).find(v=>v.id===p.storyboard.lockedId))||null;
+      const fr=repVer(p.image)||repVer(p.storyboard)||null;
       if(fr&&fr.svg){
         cells+='<image href="'+frameDataURI(fr.svg)+'" x="'+x+'" y="'+y+'" width="'+cw+'" height="'+ch+'" preserveAspectRatio="xMidYMid slice"/>';
       } else {
@@ -3293,7 +3295,7 @@
     const cuts=(a.cutsByScene[sc.id]||[]);
     if(!cuts.length){toast("이 장면에 컷이 없습니다.",true);return;}
     openSkillJob("스토리보드 덱 만드는 중…","장면의 컷 프레임을 모아 덱으로 구성하고 있어요.");
-    await runJobSteps(["컷·샷 정보 수집","확정된 프레임 정렬","레이아웃 조립","덱 렌더링"]);
+    await runJobSteps(["컷·샷 정보 수집","컷 프레임 정렬","레이아웃 조립","덱 렌더링"]);
     const svg=buildStoryboardSheet(sc,cuts);
     const d={id:"dl"+Date.now().toString(36), type:"storyboard", title:"스토리보드 · "+stripSlug(sc.title), sceneTitle:sc.title, ts:Date.now(), svg};
     ensureDeliverables().unshift(d); persistLocal();
@@ -3632,21 +3634,17 @@
     cuts.forEach((c,i)=>{
       const st=ensureCutPipe(c)[swStage], total=st.versions.length;
       let vi=(typeof st._view==="number")?st._view:total-1; vi=Math.max(0,Math.min(vi,total-1));
-      const cur=total?st.versions[vi]:null, locked=cur&&st.lockedId===cur.id;
+      const cur=total?st.versions[vi]:null;
       h+='<div class="sb-card'+(sbSel.has(i)?" selected":"")+'" data-i="'+i+'">'+
          '<label class="sb-check" title="선택"><input type="checkbox" data-check="'+i+'"'+(sbSel.has(i)?" checked":"")+'></label>'+
          '<div class="sb-thumb">'+
-           (cur?'<div class="sb-img">'+cur.svg+'</div>':'<div class="sb-img empty"><span>'+stageLabel(swStage)+' 미생성</span></div>')+
-           (locked?'<span class="sb-lockbadge">✓ 확정</span>':'')+
+           (cur?'<div class="sb-img zoomable" data-act="zoom" title="눌러서 크게 보기">'+cur.svg+'</div>':'<div class="sb-img empty"><span>'+stageLabel(swStage)+' 미생성</span></div>')+
            (total>1?'<div class="sb-pager"><button data-pg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-pg="1">→</button></div>':'')+
          '</div>'+
          '<div class="sb-meta"><div class="sb-label">'+(cutWord()==="칸"?"칸 ":"Shot. ")+String(c.number).padStart(2,"0")+'</div>'+
            '<div class="sb-desc" data-desc>'+esc(c.description||c.prompt||"—")+'</div>'+
-           (String(c.imgPrompt||"").trim()
-             ?'<div class="sb-ip"><span class="sb-ip-l">그림 프롬프트</span><button class="sb-ip-copy" data-act="ipcopy" title="프롬프트 복사">복사</button><div class="sb-ip-t" data-act="ipopen" title="눌러서 보기·수정">'+esc(c.imgPrompt)+'</div></div>'
-             :'<div class="sb-ip none"><button class="sb-ip-make" data-act="ipmake">＋ 그림 프롬프트 만들기</button></div>')+
            '</div>'+
-         '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic'+(locked?" on":"")+'" data-act="lock" title="확정">✓</button><button class="sb-fbtn ic" data-act="light" title="크게 보기">⤢</button><button class="sb-fbtn ic del" data-act="trash" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
+         '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic del" data-act="trash" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
          '</div>';
     });
     sbEditIdx=-1;
@@ -3658,12 +3656,8 @@
       card.querySelector('[data-act="gen"]').addEventListener("click",e=>sbGenRoute(i,e.currentTarget));
       const eb=card.querySelector('[data-act="edit"]');
       if(eb){ eb.addEventListener("click",()=>openSbShot(i)); }
-      card.querySelector('[data-act="lock"]').addEventListener("click",()=>sbLock(i));
-      const lt=card.querySelector('[data-act="light"]'); if(lt)lt.addEventListener("click",()=>{ const cur=sbCurVer(i); if(cur)openLightbox(cur.svg); else toast("먼저 생성하세요.",true); });
       const tb=card.querySelector('[data-act="trash"]'); if(tb)tb.addEventListener("click",()=>sbTrashCut(i));
-      const ipc=card.querySelector('[data-act="ipcopy"]'); if(ipc)ipc.addEventListener("click",async()=>{ const ok=await copyText(String(c.imgPrompt||"")); toast(ok?"그림 프롬프트를 복사했어요.":"복사하지 못했어요.",!ok); });
-      const ipo=card.querySelector('[data-act="ipopen"]'); if(ipo)ipo.addEventListener("click",()=>openSbShot(i,true));
-      const ipm=card.querySelector('[data-act="ipmake"]'); if(ipm)ipm.addEventListener("click",e=>imgPromptRoute([i],e.currentTarget,"C"+String(c.number).padStart(2,"0")+" 그림 프롬프트"));
+      const zm=card.querySelector('[data-act="zoom"]'); if(zm)zm.addEventListener("click",()=>{ const cur=sbCurVer(i); if(cur)openLightbox(cur.svg); });
     });
   }
   // 스토리보드 화면에서 컷 하나를 휴지통으로 (카드·표 보기 공용)
@@ -3712,7 +3706,7 @@
     cuts.forEach((c,i)=>{
       const st=ensureCutPipe(c)[swStage], total=st.versions.length;
       let vi=(typeof st._view==="number")?st._view:total-1; vi=Math.max(0,Math.min(vi,total-1));
-      const cur=total?st.versions[vi]:null, locked=cur&&st.lockedId===cur.id;
+      const cur=total?st.versions[vi]:null;
       const ds='data-cut-scene="'+sc.id+'" data-cut-index="'+i+'"';
       h+='<div class="ct-row sb-ctrow" data-i="'+i+'">'+
         '<div class="ct-c c-drag"><span class="grip" title="드래그하여 순서 변경">⠿</span></div>'+
@@ -3720,18 +3714,17 @@
           (cur?'<div class="sb-ctimg" data-sblight="'+i+'">'+cur.svg+'</div>':'<div class="sb-ctimg empty" data-sbgen="'+i+'">＋</div>')+
           (total>1?'<div class="sb-ctpg"><button data-pg="-1">‹</button><span>'+(vi+1)+'/'+total+'</span><button data-pg="1">›</button></div>':'')+
         '</div>'+
-        '<div class="ct-c c-num">C'+String(c.number).padStart(2,"0")+(locked?' <span class="sb-ctlock">✓</span>':'')+'</div>'+
+        '<div class="ct-c c-num">C'+String(c.number).padStart(2,"0")+'</div>'+
         '<div class="ct-c c-con"><div class="ctv-desc" contenteditable="true" data-ph="컷 설명" data-field="description" '+ds+'>'+esc(c.description||"")+'</div><div class="ctv-dlg" contenteditable="true" data-ph="＋ 대사" data-field="dialogue" '+ds+'>'+esc(c.dialogue||"")+'</div><div class="ctv-ip" contenteditable="true" data-ph="＋ 그림 프롬프트 (영어)" data-field="imgPrompt" '+ds+'>'+esc(c.imgPrompt||"")+'</div></div>'+
         '<div class="ct-c c-shot" contenteditable="true" data-ph="샷" data-field="shot" '+ds+'>'+esc(c.shot||"")+'</div>'+
         '<div class="ct-c c-cam" contenteditable="true" data-ph="카메라 무빙" data-field="camera" '+ds+'>'+esc(c.camera||"")+'</div>'+
         '<div class="ct-c c-dur" contenteditable="true" data-ph="초" data-field="duration" '+ds+'>'+(c.duration?c.duration:"")+'</div>'+
-        '<div class="ct-c c-acts"><button class="sb-lbtn" data-sbgen="'+i+'">'+(total?"재생성":"생성")+'</button><button class="sb-lbtn ic'+(locked?" on":"")+'" data-sblock="'+i+'" title="확정">✓</button><button class="sb-lbtn ic del" data-sbtrash="'+i+'" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
+        '<div class="ct-c c-acts"><button class="sb-lbtn" data-sbgen="'+i+'">'+(total?"재생성":"생성")+'</button><button class="sb-lbtn ic del" data-sbtrash="'+i+'" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
       '</div>';
     });
     h+='</div>';
     grid.innerHTML=h;
     grid.querySelectorAll("[data-sbgen]").forEach(b=>b.addEventListener("click",e=>sbGenRoute(+b.dataset.sbgen,e.currentTarget)));
-    grid.querySelectorAll("[data-sblock]").forEach(b=>b.addEventListener("click",()=>sbLock(+b.dataset.sblock)));
     grid.querySelectorAll("[data-sbtrash]").forEach(b=>b.addEventListener("click",()=>sbTrashCut(+b.dataset.sbtrash)));
     grid.querySelectorAll("[data-sblight]").forEach(b=>b.addEventListener("click",()=>{ const cur=sbCurVer(+b.dataset.sblight); if(cur)openLightbox(cur.svg); }));
     grid.querySelectorAll(".sb-ctpg [data-pg]").forEach(b=>b.addEventListener("click",()=>{ const row=b.closest(".sb-ctrow"); if(row)sbPage(+row.dataset.i,+b.dataset.pg); }));
@@ -4292,12 +4285,6 @@
     let vi=(typeof st._view==="number")?st._view:st.versions.length-1;
     vi=(vi+dir+st.versions.length)%st.versions.length; st._view=vi; renderSBBoard();
   }
-  function sbLock(i){
-    const c=swCutArr()[i]; if(!c)return; const st=ensureCutPipe(c)[swStage]; const cur=sbCurVer(i);
-    if(!cur){toast("먼저 생성하세요.",true);return;}
-    st.lockedId=(st.lockedId===cur.id)?null:cur.id; persistLocal(); renderSBBoard(); renderSWStepper();
-    toast(st.lockedId?(stageLabel(swStage)+" 확정 — 다음 단계의 기준이 됩니다."):"확정을 해제했습니다.");
-  }
   function finishSbEdit(){
     if(sbEditIdx===-1)return;
     const i=sbEditIdx; sbEditIdx=-1;
@@ -4333,8 +4320,8 @@
     const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId), cuts=(a&&a.cutsByScene[swSceneId])||[];
     const cut=cuts[i]; if(!cut||!sc)return;
     const pipe=ensureCutPipe(cut);
-    if(swStage==="image"&&!pipe.storyboard.lockedId){toast("먼저 스토리보드를 생성하고 ✓ 로 확정하세요.",true);return;}
-    if(swStage==="video"&&!pipe.image.lockedId){toast("먼저 이미지를 생성하고 ✓ 로 확정하세요.",true);return;}
+    if(swStage==="image"&&!repVer(pipe.storyboard)){toast("먼저 스토리보드를 만들어 주세요.",true);return;}
+    if(swStage==="video"&&!repVer(pipe.image)){toast("먼저 이미지를 만들어 주세요.",true);return;}
     const prompt=cutGenText(cut,swStage);
     if(!prompt){toast("컷 설명이 비어 있습니다. ‘편집’으로 내용을 채워주세요.",true);return;}
     const card=$("#sb-grid").querySelector('[data-i="'+i+'"]');
@@ -4354,7 +4341,6 @@
       if(!svg){toast("생성에 실패했습니다. 다시 시도하세요.",true);return;}
       const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt,ts:Date.now()};
       pipe[swStage].versions.push(ver); pipe[swStage]._view=pipe[swStage].versions.length-1;
-      if(!pipe[swStage].lockedId)pipe[swStage].lockedId=ver.id;
       persistLocal(); renderSBBoard(); renderSWStepper();
       toast(stageLabel(swStage)+" 결과를 생성했습니다.");
     }catch(e){toast("생성 실패: "+e.message,true);}
@@ -4639,11 +4625,9 @@
     const rev=g.slice().reverse();
     let h="";
     rev.forEach(it=>{
-      const isLk=it.id===stage.lockedId;
-      h+='<div class="sw-item'+(isLk?" locked":"")+'" data-vid="'+it.id+'">'+
+      h+='<div class="sw-item" data-vid="'+it.id+'">'+
            '<div class="media">'+it.svg+'</div>'+
            '<div class="sw-ovl">'+
-             '<button class="sw-lock'+(isLk?" on":"")+'" data-vid="'+it.id+'" title="이 버전을 기준으로 확정">'+(isLk?"✓ 확정":"확정")+'</button>'+
              '<div class="sw-acts">'+
                '<button class="sw-act" data-a="dl" title="다운로드">⬇</button>'+
                '<button class="sw-act" data-a="more" title="더보기">⋯</button>'+
@@ -4658,12 +4642,6 @@
       card.addEventListener("dragstart",e=>{ if(it){swDragRef={svg:it.svg}; card.classList.add("dragging"); e.dataTransfer.effectAllowed="copy"; try{e.dataTransfer.setData("text/plain","ref");}catch(_){}}});
       card.addEventListener("dragend",()=>{swDragRef=null; card.classList.remove("dragging");});
       card.addEventListener("click",()=>{ if(it)openLightbox(it.svg); });
-      const lk=card.querySelector(".sw-lock");
-      lk.addEventListener("click",e=>{e.stopPropagation();
-        stage.lockedId=(stage.lockedId===vid?null:vid);
-        renderSWGallery(); renderSWStepper(); updateStageHint(); renderSWCuts(); persistLocal();
-        toast(stage.lockedId?(stageLabel(swStage)+"을(를) 확정했습니다. 다음 단계의 기준이 됩니다."):"확정을 해제했습니다.");
-      });
       card.querySelectorAll(".sw-act").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();}));
     });
   }
@@ -4733,8 +4711,8 @@
     const cut=swCutArr()[swSelCut];
     if(!cut){toast("먼저 왼쪽 컷 리스트에서 컷을 선택하세요.",true);return;}
     const pipe=ensureCutPipe(cut);
-    if(swStage==="image"&&!pipe.storyboard.lockedId){toast("먼저 스토리보드를 생성하고 한 컷을 ‘확정’하세요.",true);setSWStage("storyboard");return;}
-    if(swStage==="video"&&!pipe.image.lockedId){toast("먼저 이미지를 생성하고 한 컷을 ‘확정’하세요.",true);setSWStage("image");return;}
+    if(swStage==="image"&&!repVer(pipe.storyboard)){toast("먼저 스토리보드를 만들어 주세요.",true);setSWStage("storyboard");return;}
+    if(swStage==="video"&&!repVer(pipe.image)){toast("먼저 이미지를 만들어 주세요.",true);setSWStage("image");return;}
     const prompt=($("#sw-prompt").value.trim())||cut.prompt||cut.description||"";
     if(!prompt){toast("프롬프트를 입력하거나 컷의 ‘사용 →’로 가져오세요.",true);return;}
     const btn=$("#sw-gen"); btn.disabled=true; btn.innerHTML='<span class="spin"></span>생성 중';
@@ -4753,7 +4731,6 @@
       if(!svg){toast("생성에 실패했습니다. 다시 시도하세요.",true);return;}
       const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt,ts:Date.now()};
       pipe[swStage].versions.push(ver);
-      if(!pipe[swStage].lockedId)pipe[swStage].lockedId=ver.id;
       renderSWGallery(); renderSWStepper(); updateStageHint(); renderSWCuts(); persistLocal();
       toast(stageLabel(swStage)+" 결과를 생성했습니다.");
     }catch(e){toast("생성 실패: "+e.message,true);}
