@@ -335,6 +335,19 @@
           <div class="tt-foot"><button class="tt-btn" id="sw-lookgen">⟳ 자동 생성</button><span class="grow"></span><button class="tt-btn" id="sblook-cancel">취소</button><button class="tt-btn primary" id="sblook-save">저장</button></div>
         </div>
       </div>
+      <div id="sbup">
+        <div class="tt-panel sbup-panel">
+          <div class="tt-head" id="sbup-head">외부 그림 올리기</div>
+          <div class="sbup-list" id="sbup-list"></div>
+          <div class="tt-field sbup-site"><label>만든 곳 (선택)</label>
+            <div class="sbup-chips" id="sbup-chips"><button type="button" data-site="Higgsfield">Higgsfield</button><button type="button" data-site="Flova">Flova</button><button type="button" data-site="뉴테이크">뉴테이크</button><button type="button" data-site="탑뷰">탑뷰</button></div>
+            <input type="text" id="sbup-site" placeholder="직접 적기 (예: Midjourney)" autocomplete="off">
+          </div>
+          <div class="sbup-note" id="sbup-note"></div>
+          <div class="tt-foot"><button class="tt-btn" id="sbup-more">＋ 파일 더 고르기</button><span class="grow"></span><button class="tt-btn" id="sbup-cancel">취소</button><button class="tt-btn primary" id="sbup-ok">올리기</button></div>
+        </div>
+      </div>
+      <input type="file" id="sbup-file" accept="image/*" multiple hidden>
     </div>
   </div>
 
@@ -354,6 +367,7 @@
             <div class="sse-imgwrap">
               <div class="sse-img" id="sse-img"></div>
               <div class="sse-pager" id="sse-pager"></div>
+              <div class="sse-src" id="sse-src"></div>
             </div>
             <div class="sse-cam" id="sse-cam"></div>
           </div>

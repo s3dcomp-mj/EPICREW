@@ -2690,7 +2690,7 @@
   $("#m-ok").addEventListener("click",closeModal);
   scrim.addEventListener("mousedown",e=>{if(e.target===scrim)closeModal();});
   // Esc는 열린 창(샷 편집·설정·확인·크게 보기·메뉴 등)만 닫는다. 인물·장소·휴지통·장면 목록 같은 "페이지"는 Esc로 나가지 않는다(돌아가기 버튼으로).
-  document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; const on=id=>{const el=$("#"+id);return !!(el&&el.classList.contains("show"));};if(on("confirm")){cfClose(false);return;}if(on("lightbox")){closeLightbox();return;}if(on("sbshotedit")){closeSbShot();return;}if(on("settings")){closeSettings();return;}if(on("swshotpop")){closeSWShot();return;}if(openMenu!==null){closeMenu();return;}if(on("cutopts")){closeCutOpts();return;}if(on("epics")){closeEpics();return;}closeModal();});
+  document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; const on=id=>{const el=$("#"+id);return !!(el&&el.classList.contains("show"));};if(on("confirm")){cfClose(false);return;}if(on("sbup")){closeSbUp();return;}if(on("lightbox")){closeLightbox();return;}if(on("sbshotedit")){closeSbShot();return;}if(on("settings")){closeSettings();return;}if(on("swshotpop")){closeSWShot();return;}if(openMenu!==null){closeMenu();return;}if(on("cutopts")){closeCutOpts();return;}if(on("epics")){closeEpics();return;}closeModal();});
 
   /* ===== Collapse / expand / resize engine ===== */
   const FULL=["tree","scenario","scenes"];
@@ -3244,7 +3244,7 @@
   }
   /* ===== 산출물 · 스킬 작업 (UI 스캐폴딩) ===== */
   function ensureDeliverables(){ if(!Array.isArray(projectMeta.deliverables))projectMeta.deliverables=[]; return projectMeta.deliverables; }
-  function frameDataURI(svg){ return "data:image/svg+xml;utf8,"+encodeURIComponent(svg); }
+  function frameDataURI(svg){ const m=/^\s*<img\b[^>]*\ssrc="([^"]+)"/.exec(String(svg||"")); if(m)return m[1]; return "data:image/svg+xml;utf8,"+encodeURIComponent(svg); }
   function buildStoryboardSheet(sc,cuts){
     const cols=2, cw=320, ch=180, gap=22, padX=28, padTop=88, labelH=26;
     const rows=Math.max(1,Math.ceil(cuts.length/cols));
@@ -3607,6 +3607,7 @@
               (sc.aspect&&!ASPECTS.includes(sc.aspect)?'<option value="'+esc(sc.aspect)+'" selected>'+esc(sc.aspect)+'</option>':'')+
             '</select></label>'+
             '<button class="sb-topbtn'+(sbInfoEdit?" accent":"")+'" id="sb-siedit">'+(sbInfoEdit?"완료":"편집")+'</button>'+
+            (cuts.length?'<button class="sb-topbtn" id="sb-upload" title="Higgsfield·Flova 등에서 만든 그림 파일을 컷에 올려요. 그림 파일을 컷 카드에 바로 끌어놓아도 돼요">'+(sbSel.size?"선택 "+sbSel.size+"개에 ":"")+'그림 올리기</button>':'')+
             (cuts.length?'<button class="sb-topbtn" id="sb-imgp" title="컷마다 스토리보드 그림을 만들 영어 프롬프트를 만들어요">'+(sbSel.size?"선택 "+sbSel.size+"개 ":"")+'그림 프롬프트</button>':'')+
             '<button class="sb-topbtn accent" id="sb-gencuts">'+(cuts.length?"↻ "+cutWord()+" 재생성":"＋ "+cutWord()+" 생성")+'</button>';
         const sa=$("#sb-aspect"); if(sa)sa.addEventListener("change",()=>{ if(sa.value)sc.aspect=sa.value; else delete sc.aspect; persistLocal(); renderSBBoard(); toast("이 장면 화면비: "+frameAspect(sc).raw+" — 다음 생성부터 적용돼요."); });
@@ -3622,6 +3623,7 @@
           const idxs=sbSel.size?[...sbSel].filter(i=>i<n).sort((a,b)=>a-b):[...Array(n).keys()];
           const empty=idxs.filter(i=>!String(swCutArr()[i].imgPrompt||"").trim()).length;
           imgPromptRoute(idxs,ipb,(sbSel.size?"선택 "+idxs.length+"개":"이 장면 "+cutWord()+" "+idxs.length+"개")+" 그림 프롬프트"+(!sbSel.size&&empty<idxs.length?" (있는 것도 새로)":"")); });
+        const upb=$("#sb-upload"); if(upb)upb.addEventListener("click",()=>sbUpPick(null));
         const cl=$("#sb-selclear"); if(cl)cl.addEventListener("click",()=>{ sbSel.clear(); renderSBBoard(); });
         if(sbInfoEdit)info.querySelectorAll("[data-sf]").forEach(x=>x.addEventListener("blur",()=>{ if(!x.isConnected)return; sc[x.dataset.sf]=x.innerText.trim(); persistLocal(); }));
       }
@@ -3639,12 +3641,13 @@
          '<label class="sb-check" title="선택"><input type="checkbox" data-check="'+i+'"'+(sbSel.has(i)?" checked":"")+'></label>'+
          '<div class="sb-thumb">'+
            (cur?'<div class="sb-img zoomable" data-act="zoom" title="눌러서 크게 보기">'+cur.svg+'</div>':'<div class="sb-img empty"><span>'+stageLabel(swStage)+' 미생성</span></div>')+
+           (cur&&cur.by==="upload"?'<span class="sb-src" title="밖에서 만들어 올린 그림">'+esc(upSrcLabel(cur))+'</span>':'')+
            (total>1?'<div class="sb-pager"><button data-pg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-pg="1">→</button></div>':'')+
          '</div>'+
          '<div class="sb-meta"><div class="sb-label">'+(cutWord()==="칸"?"칸 ":"Shot. ")+String(c.number).padStart(2,"0")+'</div>'+
            '<div class="sb-desc" data-desc>'+esc(c.description||c.prompt||"—")+'</div>'+
            '</div>'+
-         '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic del" data-act="trash" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
+         '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic" data-act="up" title="밖에서 만든 그림 올리기 (그림 파일을 이 카드에 끌어놓아도 돼요)">'+UP_ICON+'</button><button class="sb-fbtn ic del" data-act="trash" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
          '</div>';
     });
     sbEditIdx=-1;
@@ -3658,7 +3661,10 @@
       if(eb){ eb.addEventListener("click",()=>openSbShot(i)); }
       const tb=card.querySelector('[data-act="trash"]'); if(tb)tb.addEventListener("click",()=>sbTrashCut(i));
       const zm=card.querySelector('[data-act="zoom"]'); if(zm)zm.addEventListener("click",()=>{ const cur=sbCurVer(i); if(cur)openLightbox(cur.svg); });
+      const ub=card.querySelector('[data-act="up"]'); if(ub)ub.addEventListener("click",()=>sbUpPick([i]));
+      upDropZone(card,()=>[i]);
     });
+    upDropZone(grid,()=>null);
   }
   // 스토리보드 화면에서 컷 하나를 휴지통으로 (카드·표 보기 공용)
   function sbTrashCut(i){
@@ -3719,13 +3725,16 @@
         '<div class="ct-c c-shot" contenteditable="true" data-ph="샷" data-field="shot" '+ds+'>'+esc(c.shot||"")+'</div>'+
         '<div class="ct-c c-cam" contenteditable="true" data-ph="카메라 무빙" data-field="camera" '+ds+'>'+esc(c.camera||"")+'</div>'+
         '<div class="ct-c c-dur" contenteditable="true" data-ph="초" data-field="duration" '+ds+'>'+(c.duration?c.duration:"")+'</div>'+
-        '<div class="ct-c c-acts"><button class="sb-lbtn" data-sbgen="'+i+'">'+(total?"재생성":"생성")+'</button><button class="sb-lbtn ic del" data-sbtrash="'+i+'" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
+        '<div class="ct-c c-acts"><button class="sb-lbtn" data-sbgen="'+i+'">'+(total?"재생성":"생성")+'</button><button class="sb-lbtn ic" data-sbup="'+i+'" title="밖에서 만든 그림 올리기 (그림 파일을 이 줄에 끌어놓아도 돼요)">'+UP_ICON+'</button><button class="sb-lbtn ic del" data-sbtrash="'+i+'" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
       '</div>';
     });
     h+='</div>';
     grid.innerHTML=h;
     grid.querySelectorAll("[data-sbgen]").forEach(b=>b.addEventListener("click",e=>sbGenRoute(+b.dataset.sbgen,e.currentTarget)));
     grid.querySelectorAll("[data-sbtrash]").forEach(b=>b.addEventListener("click",()=>sbTrashCut(+b.dataset.sbtrash)));
+    grid.querySelectorAll("[data-sbup]").forEach(b=>b.addEventListener("click",()=>sbUpPick([+b.dataset.sbup])));
+    grid.querySelectorAll(".sb-ctrow").forEach(row=>upDropZone(row,()=>[+row.dataset.i]));
+    upDropZone(grid,()=>null);
     grid.querySelectorAll("[data-sblight]").forEach(b=>b.addEventListener("click",()=>{ const cur=sbCurVer(+b.dataset.sblight); if(cur)openLightbox(cur.svg); }));
     grid.querySelectorAll(".sb-ctpg [data-pg]").forEach(b=>b.addEventListener("click",()=>{ const row=b.closest(".sb-ctrow"); if(row)sbPage(+row.dataset.i,+b.dataset.pg); }));
     grid.querySelectorAll(".sb-ctrow [contenteditable]").forEach(ed=>ed.addEventListener("blur",()=>{
@@ -4227,6 +4236,18 @@
       pager.innerHTML='<button data-ssepg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-ssepg="1">→</button>';
       pager.style.display="flex";
     } else { pager.innerHTML=""; pager.style.display="none"; }
+    const src=$("#sse-src");
+    if(src){
+      let h="";
+      if(cur&&cur.by==="upload"){
+        const s=cur.src||{};
+        h+='<div class="sse-src-line"><b>올린 그림</b>'+esc(s.site||"만든 곳 미기록")+(s.file?' · '+esc(s.file):'')+'</div>';
+        if(String(cur.prompt||"").trim())h+='<div class="sse-src-prompt">'+esc(cur.prompt)+'</div>';
+      }
+      h+='<button class="sse-imgp-btn" id="sse-up">'+UP_ICON+' 그림 올리기</button>';
+      src.innerHTML=h;
+      const ub=$("#sse-up"); if(ub)ub.addEventListener("click",()=>{ if(sseIdx>=0)sbUpPick([sseIdx]); });
+    }
   }
   function sseFillImgPrompt(){ const {c}=sseCtx(); const b=$("#sse-imgp"); if(c&&b)b.value=c.imgPrompt||""; }
   function openSbShot(i,focusImg){
@@ -4279,6 +4300,128 @@
     const modeBar=$("#sse-prompt-sec"); if(modeBar)modeBar.addEventListener("click",e=>{ const m=e.target.closest("[data-ssemode]"); if(m){sseSetMode(m.dataset.ssemode);} });
     const ptog=$("#sse-prompt-toggle"); if(ptog)ptog.addEventListener("click",()=>{ const s=$("#sse-prompt-sec"); if(s){const col=s.classList.toggle("collapsed"); ptog.setAttribute("aria-expanded",col?"false":"true");} });
     ["sse-desc","sse-shot","sse-camera","sse-dialogue"].forEach(id=>{ const el=$("#"+id); if(el)el.addEventListener("input",()=>{ if(ssePromptMode==="auto")sseRenderPrompt(); }); });
+  }
+  /* ===== 외부 그림 올리기 (Higgsfield·Flova·뉴테이크·탑뷰 등에서 만든 그림 → 컷의 새 버전) =====
+     - 올린 그림은 컷의 지금 단계(콘티/스틸/클립)에 새 버전으로 추가된다. 가장 최근 버전이 대표.
+     - 링크가 아니라 파일(data:image)로 버전 안에 저장 → 클라우드 동기화가 Storage 버킷에 파일로 떼어 올린다(cloud.js externalize).
+     - 버전 형식: {id, svg:'<img class="up-img" src="data:…">', prompt:쓴 프롬프트, ts, by:"upload", src:{site,file,w,h,bytes}}
+       (svg 칸에 <img>를 넣어 기존 화면·휴지통·크게 보기가 그대로 보여 준다. 새 칸은 선택 사항이라 데이터 버전은 그대로.)
+     - 큰 그림은 긴 변 2560px JPG로 줄여 저장(무료 창고 1GB·파일 50MB 한도 고려). 50MB 넘는 파일은 받지 않는다. */
+  const UP_ICON='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>';
+  const UP_MAX_IN=50*1024*1024, UP_KEEP=3*1024*1024, UP_EDGE=2560, UP_SITE_KEY="epicrew_upload_site";
+  let sbUp={items:[],targets:null,stage:"storyboard",sceneId:null};
+  function upSrcLabel(v){ const s=(v&&v.src&&v.src.site)||""; return s||"올린 그림"; }
+  function upFmtBytes(n){ return n>=1048576?(n/1048576).toFixed(n>=10485760?0:1)+"MB":Math.max(1,Math.round(n/1024))+"KB"; }
+  function upReadURL(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(file); }); }
+  function upLoadImg(url){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error("열 수 없는 그림")); im.src=url; }); }
+  function upURLBytes(u){ const i=u.indexOf(","); return Math.round((u.length-i-1)*3/4); }
+  async function upPrepare(file){
+    const it={name:file.name||"그림",bytes0:file.size,prompt:"",cutIdx:0};
+    if(!/^image\//.test(file.type||"")){ it.err="그림 파일이 아니에요"; return it; }
+    if(file.size>UP_MAX_IN){ it.err="50MB가 넘어 올릴 수 없어요"; return it; }
+    try{
+      const url=await upReadURL(file), im=await upLoadImg(url);
+      const ow=im.naturalWidth, oh=im.naturalHeight; it.w=ow; it.h=oh;
+      const okType=/^image\/(jpeg|png|webp|gif)$/.test(file.type);
+      if(okType&&file.size<=UP_KEEP&&Math.max(ow,oh)<=UP_EDGE){ it.url=url; it.bytes=file.size; return it; }
+      const k=Math.min(1,UP_EDGE/Math.max(ow,oh)), w=Math.max(1,Math.round(ow*k)), h=Math.max(1,Math.round(oh*k));
+      const cv=document.createElement("canvas"); cv.width=w; cv.height=h;
+      const g=cv.getContext("2d"); g.fillStyle="#000"; g.fillRect(0,0,w,h); g.drawImage(im,0,0,w,h);
+      let out=cv.toDataURL("image/jpeg",0.9); if(upURLBytes(out)>UP_KEEP)out=cv.toDataURL("image/jpeg",0.8);
+      it.url=out; it.bytes=upURLBytes(out); it.w=w; it.h=h; it.shrunk={ow,oh}; return it;
+    }catch(_){ it.err="이 형식은 열 수 없어요 (HEIC 등은 JPG·PNG로 바꿔 주세요)"; return it; }
+  }
+  // targets: 컷 번호 목록(인덱스). null이면 선택한 컷 → 없으면 C01부터 차례로.
+  function sbUpPick(targets){
+    sbUp.pickTargets=targets;
+    const fi=$("#sbup-file"); if(!fi)return; fi.value=""; fi.click();
+  }
+  async function sbUpOpen(files,targets){
+    files=[...(files||[])]; if(!files.length)return;
+    const cuts=swCutArr(); if(!cuts.length){ toast("먼저 "+cutWord()+"을 만들어 주세요.",true); return; }
+    const adding=$("#sbup").classList.contains("show");
+    if(!adding){
+      sbUp={items:[],stage:swStage,sceneId:swSceneId};
+      if(!targets){ const sel=[...sbSel].filter(i=>i<cuts.length).sort((a,b)=>a-b); targets=sel.length?sel:null; }
+      sbUp.targets=targets;
+    }
+    files.sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
+    showBusy("그림을 읽는 중입니다…");
+    try{
+      for(const f of files){
+        const it=await upPrepare(f); const k=sbUp.items.length, t=sbUp.targets;
+        it.cutIdx=t?(t[Math.min(k,t.length-1)]):Math.min(k,cuts.length-1);
+        sbUp.items.push(it);
+      }
+    } finally{ hideBusy(); }
+    if(!adding){ const si=$("#sbup-site"); if(si)si.value=Store.getItem(UP_SITE_KEY)||""; }
+    renderSbUp(); $("#sbup").classList.add("show");
+  }
+  function renderSbUp(){
+    const cuts=swCutArr(), list=$("#sbup-list"); if(!list)return;
+    const ok=sbUp.items.filter(x=>!x.err);
+    $("#sbup-head").textContent="외부 그림 올리기 · "+stageLabel(sbUp.stage)+(ok.length?" "+ok.length+"장":"");
+    const q=v=>esc(v).replace(/"/g,"&quot;");
+    list.innerHTML=sbUp.items.map((it,k)=>'<div class="sbup-row'+(it.err?" err":"")+'" data-k="'+k+'">'+
+      '<div class="sbup-th">'+(it.url?'<img src="'+it.url+'" alt="">':'<span>!</span>')+'</div>'+
+      '<div class="sbup-body">'+
+        '<div class="sbup-top"><span class="sbup-name" title="'+q(it.name)+'">'+esc(it.name)+'</span>'+
+          (it.err?'':'<label class="sbup-to">넣을 '+cutWord()+' <select data-cut="'+k+'">'+cuts.map((c,i)=>'<option value="'+i+'"'+(i===it.cutIdx?" selected":"")+'>C'+String(c.number).padStart(2,"0")+'</option>').join("")+'</select></label>')+
+          '<button class="sbup-x" data-rm="'+k+'" title="빼기">×</button></div>'+
+        (it.err?'<div class="sbup-info bad">'+esc(it.err)+'</div>':
+          '<div class="sbup-info">'+(it.shrunk?('큰 그림이라 줄여서 저장해요 · '+it.shrunk.ow+'×'+it.shrunk.oh+' '+upFmtBytes(it.bytes0)+' → '+it.w+'×'+it.h+' '+upFmtBytes(it.bytes)):(it.w+'×'+it.h+' · '+upFmtBytes(it.bytes)))+'</div>'+
+          '<textarea class="sbup-prompt" data-pr="'+k+'" rows="2" placeholder="쓴 프롬프트 (선택) — 붙여넣어 두면 나중에 다시 쓸 수 있어요">'+esc(it.prompt)+'</textarea>')+
+      '</div></div>').join("")||'<div class="sbup-empty">올릴 그림이 없어요.</div>';
+    list.querySelectorAll("[data-cut]").forEach(s=>s.addEventListener("change",()=>{ sbUp.items[+s.dataset.cut].cutIdx=+s.value; }));
+    list.querySelectorAll("[data-pr]").forEach(t=>t.addEventListener("input",()=>{ sbUp.items[+t.dataset.pr].prompt=t.value; }));
+    list.querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{ sbUp.items.splice(+b.dataset.rm,1); renderSbUp(); }));
+    const tot=ok.reduce((n,x)=>n+(x.bytes||0),0);
+    $("#sbup-note").textContent=ok.length?("링크가 아니라 파일로 저장돼요. 클라우드를 켜 두었으면 창고에도 함께 올라가요. (이번에 "+upFmtBytes(tot)+" · 무료 창고는 전체 1GB)"):"";
+    $("#sbup-ok").disabled=!ok.length;
+    const site=($("#sbup-site").value||"").trim();
+    document.querySelectorAll("#sbup-chips [data-site]").forEach(b=>b.classList.toggle("on",b.dataset.site===site));
+  }
+  function closeSbUp(){ const m=$("#sbup"); if(m)m.classList.remove("show"); sbUp={items:[],targets:null,stage:swStage,sceneId:null}; }
+  function sbUpApply(){
+    const a=active(); if(!a||sbUp.sceneId!==swSceneId){ closeSbUp(); toast("장면이 바뀌어 올리지 않았어요. 다시 시도해 주세요.",true); return; }
+    const cuts=a.cutsByScene[swSceneId]||[], site=($("#sbup-site").value||"").trim();
+    const done=new Set(); let n=0;
+    sbUp.items.forEach((it,k)=>{
+      if(it.err||!it.url)return; const c=cuts[it.cutIdx]; if(!c)return;
+      const st=ensureCutPipe(c)[sbUp.stage];
+      const src={file:it.name,w:it.w,h:it.h,bytes:it.bytes}; if(site)src.site=site;
+      st.versions.push({id:"v"+Date.now().toString(36)+k+Math.random().toString(36).slice(2,5),svg:'<img class="up-img" src="'+it.url+'" alt="">',
+        prompt:String(it.prompt||"").trim(),ts:Date.now(),by:"upload",src});
+      st._view=st.versions.length-1; n++; done.add("C"+String(c.number).padStart(2,"0"));
+    });
+    if(site)Store.setItem(UP_SITE_KEY,site);
+    closeSbUp(); sbSel.clear();
+    if(!n)return;
+    persistLocal(); renderSBBoard(); renderSWStepper();
+    if($("#sbshotedit").classList.contains("show"))sseRenderPreview();
+    toast([...done].join(", ")+"에 그림 "+n+"장을 올렸어요"+(site?" ("+site+")":"")+".");
+  }
+  // 그림 파일 끌어놓기: el 위에 파일을 놓으면 올리기 창을 연다. getTargets()가 null이면 선택 컷/C01부터.
+  function upDropZone(el,getTargets){
+    if(!el||el._upDrop)return; el._upDrop=true;
+    const isFiles=e=>{ const t=e.dataTransfer&&e.dataTransfer.types; return !!t&&[...t].includes("Files"); };
+    el.addEventListener("dragover",e=>{ if(!isFiles(e))return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect="copy"; el.classList.add("updrop"); });
+    el.addEventListener("dragleave",e=>{ if(!el.contains(e.relatedTarget))el.classList.remove("updrop"); });
+    el.addEventListener("drop",e=>{ if(!isFiles(e))return; e.preventDefault(); e.stopPropagation(); el.classList.remove("updrop");
+      const fs=[...e.dataTransfer.files].filter(f=>/^image\//.test(f.type||"")||/\.(heic|heif)$/i.test(f.name||""));
+      if(!fs.length){ toast("그림 파일만 올릴 수 있어요.",true); return; }
+      sbUpOpen(fs,getTargets()); });
+  }
+  { const fi=$("#sbup-file"); if(fi)fi.addEventListener("change",()=>{ const fs=[...fi.files]; if(fs.length)sbUpOpen(fs,sbUp.pickTargets||null); sbUp.pickTargets=null; });
+    const ok=$("#sbup-ok"); if(ok)ok.addEventListener("click",sbUpApply);
+    const cc=$("#sbup-cancel"); if(cc)cc.addEventListener("click",closeSbUp);
+    const mo=$("#sbup-more"); if(mo)mo.addEventListener("click",()=>{ const f=$("#sbup-file"); if(f){ f.value=""; f.click(); } });
+    const md=$("#sbup"); if(md){ md.addEventListener("mousedown",e=>{ if(e.target===md)closeSbUp(); }); upDropZone(md.querySelector(".sbup-panel"),()=>null); }
+    const si=$("#sbup-site"); if(si)si.addEventListener("input",renderSbUp);
+    const ch=$("#sbup-chips"); if(ch)ch.addEventListener("click",e=>{ const b=e.target.closest("[data-site]"); if(!b)return; const si=$("#sbup-site"); si.value=(si.value.trim()===b.dataset.site)?"":b.dataset.site; renderSbUp(); });
+    // 장면 화면 밖 빈 곳에 그림을 떨어뜨려도 브라우저가 그림을 열어 버리지 않게
+    window.addEventListener("dragover",e=>{ const t=e.dataTransfer&&e.dataTransfer.types; if(t&&[...t].includes("Files")&&$("#sw")&&$("#sw").classList.contains("show"))e.preventDefault(); });
+    window.addEventListener("drop",e=>{ const t=e.dataTransfer&&e.dataTransfer.types; if(t&&[...t].includes("Files")&&$("#sw")&&$("#sw").classList.contains("show"))e.preventDefault(); });
   }
   function sbPage(i,dir){
     const c=swCutArr()[i]; if(!c)return; const st=ensureCutPipe(c)[swStage]; if(!st.versions.length)return;
