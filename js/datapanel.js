@@ -109,8 +109,12 @@
     $("#cl-form").hidden = on;
     $("#cl-on").hidden = !on || st.state === "first";
     $("#cl-first").hidden = !(on && st.state === "first");
-    if (!on) { if (!$("#cl-url").value) $("#cl-url").value = cf.url; if (!$("#cl-key").value) $("#cl-key").value = cf.key; if (!$("#cl-email").value) $("#cl-email").value = cf.email; }
-    else { $("#cl-acc").textContent = cf.email || "-"; $("#cl-last").textContent = fmtTime(C.state().lastSyncAt); $("#cl-auto").checked = cf.enabled; }
+    if (!on) {
+      // 기본 창고면 주소·키 칸은 비워 둔다(비우면 기본 창고). 따로 쓰는 창고만 채워서 보여 준다.
+      if (cf.custom) { if (!$("#cl-url").value) $("#cl-url").value = cf.url; if (!$("#cl-key").value) $("#cl-key").value = cf.key; $("#cl-adv").open = true; }
+      if (!$("#cl-email").value) $("#cl-email").value = cf.email;
+    }
+    else { $("#cl-acc").textContent = cf.email || "-"; $("#cl-where").textContent = cf.custom ? cf.url.replace(/^https:\/\//, "") + " (내 창고)" : "기본 EPICREW 창고"; $("#cl-last").textContent = fmtTime(C.state().lastSyncAt); $("#cl-auto").checked = cf.enabled; }
   }
   function paintDot() { var d = $("#set-cloud-dot"); if (d && C) d.className = "set-dot " + (C.cfg().loggedIn ? dotClass(C.status().state) : ""); }
 
@@ -175,7 +179,66 @@
     paintDot();
     // 시작 직후 한 번 확인
     if (C.isOn()) setTimeout(function () { C.sync({ allowPull: false }).catch(function () {}); }, 3000);
+    else setTimeout(showWelcome, 400);
   }
 
-  window.EPIData = { openTab: openTab, exportNow: exportNow };
+  /* ----- 새 브라우저: 이메일·비밀번호만으로 로그인하고 작품 불러오기 ----- */
+  var OFF_KEY = "__cloudWelcomeOff", LATER_KEY = "epicrew_cloud_later";
+  var cw = $("#cloudwelcome");
+  // 이 브라우저에 아직 손댄 작품이 없으면 true (그럼 묻지 않고 클라우드 내용을 그대로 받는다)
+  function localEmpty() {
+    var idx = null; try { idx = JSON.parse(Store.getItem("epicrew_projects.v1") || "null"); } catch (_) {}
+    var items = (idx && idx.items) || [];
+    return !items.some(function (x) { return x && (!x.empty || String(x.title || "").trim()); });
+  }
+  function cwMsg(text, cls) { var m = $("#cw-msg"); if (!m) return; m.hidden = !text; m.textContent = text || ""; m.className = "set-status " + (cls || ""); }
+  function closeWelcome() { if (cw) cw.classList.remove("show"); }
+  function showWelcome(force) {
+    if (!C || !cw || C.cfg().loggedIn) return;
+    if (!force) {
+      if (Store.getItem(OFF_KEY)) return;
+      try { if (sessionStorage.getItem(LATER_KEY)) return; } catch (_) {}
+    }
+    var cf = C.cfg(); if (!$("#cw-email").value) $("#cw-email").value = cf.email || "";
+    cwMsg(""); cw.classList.add("show");
+    setTimeout(function () { ($("#cw-email").value ? $("#cw-pw") : $("#cw-email")).focus(); }, 30);
+  }
+  function later() {
+    if ($("#cw-never") && $("#cw-never").checked) { Store.rawSet(OFF_KEY, "1"); Store.flush(); }
+    try { sessionStorage.setItem(LATER_KEY, "1"); } catch (_) {}
+    closeWelcome();
+  }
+  function welcomeLogin() {
+    var btn = $("#cw-login"), email = $("#cw-email").value.trim(), pw = $("#cw-pw").value;
+    if (!email || !pw) { cwMsg("이메일과 비밀번호를 모두 입력하세요.", "err"); return; }
+    var cf = C.cfg();
+    btn.disabled = true; btn.textContent = "연결 중…"; cwMsg("로그인하는 중…", "busy");
+    var done = function () { btn.disabled = false; btn.textContent = "로그인하고 불러오기"; };
+    C.signIn(cf.custom ? cf.url : "", cf.custom ? cf.key : "", email, pw)
+      .then(function () { $("#cw-pw").value = ""; saveNow(); return C.sync({ allowPull: false }); })
+      .then(function (res) {
+        paintDot();
+        if (res && res.first) {
+          if (!res.remoteCount) return C.firstSync("up").then(function () { closeWelcome(); toast("로그인했어요. 이 브라우저의 작업을 클라우드에 올렸습니다."); });
+          if (localEmpty()) {
+            cwMsg("작품을 불러오는 중…", "busy"); Store.lock();
+            return C.firstSync("down").then(function () { toast("작품을 불러왔습니다. 다시 시작합니다…"); reloadSoon(); });
+          }
+          // 이 브라우저에도 작업이 있으면 어느 쪽을 쓸지 설정 창에서 고르게 한다.
+          closeWelcome(); openTab("cloud"); afterLogin(res); return;
+        }
+        if (res && res.pending && res.pending.length) { cwMsg("새 내용을 불러오는 중…", "busy"); saveNow(); return C.applyRemote(); }
+        closeWelcome(); toast("로그인했어요. 클라우드와 연결되었습니다.");
+      })
+      .catch(function (e) { cwMsg("연결하지 못했어요: " + e.message, "err"); })
+      .then(done, done);
+  }
+  if (cw && C) {
+    $("#cw-login").addEventListener("click", welcomeLogin);
+    $("#cw-pw").addEventListener("keydown", function (e) { if (e.key === "Enter") welcomeLogin(); });
+    $("#cw-later").addEventListener("click", later);
+    $("#cw-x").addEventListener("click", later);
+  }
+
+  window.EPIData = { openTab: openTab, exportNow: exportNow, showCloudLogin: function () { showWelcome(true); } };
 })();

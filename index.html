@@ -463,15 +463,20 @@
       <div class="set-body" data-setpane="cloud" hidden>
         <div class="set-status" id="cl-status"></div>
         <div id="cl-form">
-          <p class="set-desc">내 Supabase(무료) 프로젝트에 자동 저장합니다. 처음이라면 <b>함께 받은 안내서(docs/클라우드-저장-설정.md)</b> 순서대로 Supabase를 준비한 뒤 아래를 채워 주세요. 입력값은 이 브라우저에만 저장됩니다.</p>
-          <div class="set-field"><label for="cl-url">Project URL</label><input id="cl-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://xxxx.supabase.co"></div>
-          <div class="set-field"><label for="cl-key">Publishable 키 (또는 anon 키)</label><input id="cl-key" type="password" autocomplete="off" spellcheck="false" placeholder="sb_publishable_... 또는 eyJ..."></div>
-          <div class="set-field"><label for="cl-email">로그인 이메일</label><input id="cl-email" type="email" autocomplete="username" spellcheck="false" placeholder="Supabase에 만든 사용자 이메일"></div>
+          <p class="set-desc">EPICREW 클라우드 창고에 자동 저장합니다. <b>이메일과 비밀번호만</b> 넣으면 다른 PC·브라우저에서도 같은 작품을 이어서 볼 수 있어요.</p>
+          <div class="set-field"><label for="cl-email">로그인 이메일</label><input id="cl-email" type="email" autocomplete="username" spellcheck="false" placeholder="가입한 이메일"></div>
           <div class="set-field"><label for="cl-pw">비밀번호</label><input id="cl-pw" type="password" autocomplete="current-password" placeholder="비밀번호는 저장하지 않아요"></div>
           <div class="set-foot"><button class="set-save" id="cl-login">로그인하고 연결</button></div>
+          <details class="set-adv" id="cl-adv">
+            <summary>내 창고 따로 쓰기 (고급)</summary>
+            <p class="set-desc">내 Supabase 프로젝트를 따로 만든 경우에만 채우세요(안내서: docs/클라우드-저장-설정.md). 비워 두면 기본 EPICREW 창고를 씁니다.</p>
+            <div class="set-field"><label for="cl-url">Project URL</label><input id="cl-url" type="url" autocomplete="off" spellcheck="false" placeholder="비워 두면 기본 창고"></div>
+            <div class="set-field"><label for="cl-key">Publishable 키 (또는 anon 키)</label><input id="cl-key" type="password" autocomplete="off" spellcheck="false" placeholder="sb_publishable_... 또는 eyJ..."></div>
+          </details>
         </div>
         <div id="cl-on" hidden>
           <div class="set-kv"><span>계정</span><b id="cl-acc"></b></div>
+          <div class="set-kv"><span>창고</span><b id="cl-where"></b></div>
           <div class="set-kv"><span>마지막 동기화</span><b id="cl-last">-</b></div>
           <label class="set-check"><input type="checkbox" id="cl-auto" checked> 자동 동기화 (작업 내용이 바뀌면 몇 초 뒤 자동 저장)</label>
           <div class="set-row">
@@ -772,6 +777,24 @@
     <button data-act="up">앞으로 옮기기</button>
     <button data-act="down">뒤로 옮기기</button>
     <button data-act="delete">삭제</button>
+  </div>
+  <div id="cloudwelcome">
+    <div class="set-modal">
+      <header><span class="tag">클라우드</span><span class="ttl">내 작품 불러오기</span>
+        <button class="x" id="cw-x" aria-label="닫기">×</button></header>
+      <div class="set-body">
+        <p class="set-desc">이 브라우저는 아직 클라우드에 연결되지 않았어요. <b>이메일과 비밀번호</b>로 로그인하면 저장해 둔 작품을 불러오고, 앞으로 작업도 자동으로 저장됩니다.</p>
+        <div class="set-field"><label for="cw-email">이메일</label><input id="cw-email" type="email" autocomplete="username" spellcheck="false"></div>
+        <div class="set-field"><label for="cw-pw">비밀번호</label><input id="cw-pw" type="password" autocomplete="current-password" placeholder="비밀번호는 저장하지 않아요"></div>
+        <div class="set-status" id="cw-msg" hidden></div>
+        <div class="set-row cw-foot">
+          <button class="set-btn" id="cw-later">나중에</button>
+          <button class="set-save" id="cw-login">로그인하고 불러오기</button>
+        </div>
+        <label class="set-check"><input type="checkbox" id="cw-never"> 이 브라우저에서는 다시 묻지 않기</label>
+        <p class="set-desc">나중에 연결하려면 설정 &gt; 클라우드 저장에서 로그인하면 됩니다.</p>
+      </div>
+    </div>
   </div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
