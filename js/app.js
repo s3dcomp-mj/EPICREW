@@ -1472,7 +1472,8 @@
      새 작업 종류: TASK_KINDS에 {label, apply(task)→설명}을 추가하고 할 일을 담는 버튼만 만들면 된다. */
   const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
   const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 분석", apply:applyScenesTask},
-    split:{label:"컷 나누기", apply:applySplitTask}, note:{label:"요청", apply:t=>"답변"} };
+    split:{label:"컷 나누기", apply:applySplitTask}, frames:{label:"그림 생성", apply:applyFramesTask},
+    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:t=>"답변"} };
   const NOTE_GUIDE="사용자가 EPICREW 앱에서 남긴 자유 요청이다. 아래 [앱 위치]의 작품·장면을 대상으로 요청을 처리하라. "+
     "필요하면 `python3 tools/epicrew_cloud.py project <작품 id>`로 작품 내용을 읽어 참고한다. 작품 데이터는 직접 고치지 말고, "+
     "사용자가 바로 읽고 앱에 옮길 수 있는 결과(다듬은 글·아이디어·목록 등)를 한국어로 reply에 적는다.";
@@ -1677,6 +1678,92 @@
     if(t.projectId===curProjectId){ highlightedCut=null; renderCuts(); if($("#sw")&&$("#sw").classList.contains("show"))renderSBBoard(); }
     return (t.cutWord||"컷")+" "+parts.length+"개로 나눔";
   }
+  // 컷 그림(스토리보드·이미지·영상 단계) 담기: 고른 컷들을 한 할 일로. 결과는 컷마다 SVG 한 장 → 새 버전으로 쌓인다.
+  async function delegateFrames(idxs){
+    const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId), cuts=(a&&a.cutsByScene[swSceneId])||[];
+    if(!sc||!idxs.length)return;
+    const stage=swStage, items=[], skip=[];
+    idxs.forEach(i=>{ const c=cuts[i]; if(!c)return; const pipe=ensureCutPipe(c), key=(c.prompt||c.description||"").trim();
+      if(!key||(stage==="image"&&!pipe.storyboard.lockedId)||(stage==="video"&&!pipe.image.lockedId)){ skip.push(c.number); return; }
+      let base="";
+      if(stage==="image"){const b=lockedVer(pipe,"storyboard"); if(b&&b.prompt)base="기준 스토리보드(구도 유지): "+b.prompt;}
+      if(stage==="video"){const b=lockedVer(pipe,"image"); if(b&&b.prompt)base="기준 스틸(이 프레임에서 시작): "+b.prompt;}
+      items.push({index:i,number:c.number,key,base}); });
+    if(!items.length){ toast(stage==="storyboard"?"컷 설명이 비어 있어요. ‘편집’으로 채워 주세요.":"먼저 앞 단계 결과를 ✓ 로 확정하세요.",true); return; }
+    if(!(await ctNeedCloud()))return;
+    saveActiveFromUI(); persistLocal();
+    const look=(sc.look||"").trim(), ep=epLabel(a), cw=cutWord(), lab=stageLabel(stage);
+    const nums=items.map(x=>"C"+String(x.number).padStart(2,"0"));
+    const t=await ctAdd({kind:"frames",projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
+      sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),cutWord:cw,stage,stageLabel:lab,items,
+      title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+"S#"+sc.number+" "+(nums.length>3?nums.slice(0,3).join(",")+" 외 "+(nums.length-3)+"개":nums.join(","))+" "+lab,
+      guide:stageSys(stage,sc)+"\n\n(여러 "+cw+"을 한 번에 그린다. "+cw+"마다 위 지침대로 SVG 한 장씩 만들고, 결과는 아래 결과 형식의 JSON 배열 하나로 낸다. 장면 공통 룩과 시트를 모든 "+cw+"에 똑같이 지킨다.)",
+      prompt:"장면: "+sc.title+sceneRefBlock(sc)+(look?"\n공통 비주얼 룩(장면 전 컷 동일): "+look:"")+"\n\n"+
+        items.map(x=>"=== "+cw+" C"+String(x.number).padStart(2,"0")+" ===\n"+(x.base?x.base+"\n":"")+"프롬프트: "+x.key).join("\n\n"),
+      output:"JSON 배열 [ {\"cut\": 컷 번호(정수), \"svg\": \"<svg …>…</svg>\"}, … ]"});
+    if(t){ sbSel.clear(); renderSBBoard(); if(skip.length)toast("C"+skip.join(", C")+"은 앞 단계가 확정되지 않았거나 설명이 없어 뺐어요."); }
+  }
+  function applyFramesTask(t){
+    const res=Array.isArray(t.result)?t.result:(t.result&&t.result.frames)||[];
+    let n=0;
+    ctEditProject(t,docs=>{ const d=ctFindDoc(docs,t), arr=(d.cutsByScene||{})[t.sceneId];
+      if(!arr)throw new Error("장면을 찾을 수 없어요(지워졌거나 옮겨졌을 수 있어요).");
+      res.forEach(r=>{ if(!r)return; const it=(t.items||[]).find(x=>String(x.number)===String(r.cut)); const svg=extractSVG(String(r.svg||"")); if(!it||!svg)return;
+        const key=c=>(c&&(c.prompt||c.description||"")).trim();
+        const c=key(arr[it.index])===it.key?arr[it.index]:arr.find(x=>key(x)===it.key); if(!c)return;
+        const st=ensureCutPipe(c)[t.stage]; if(!st)return;
+        const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:it.key,ts:Date.now(),by:"claude"};
+        st.versions.push(ver); st._view=st.versions.length-1; if(!st.lockedId)st.lockedId=ver.id; n++; });
+      if(!n)throw new Error("넣을 그림이 없어요(컷이 그사이 바뀌었거나 SVG가 비어 있어요).");
+    });
+    if(t.projectId===curProjectId&&$("#sw")&&$("#sw").classList.contains("show")){ renderSBBoard(); if(typeof renderSWStepper==="function")renderSWStepper(); }
+    return (t.stageLabel||"그림")+" "+n+"장";
+  }
+  // 선택한 글로 장면 추가 → 제목·요약 정리 담기
+  async function delegateSceneInfo(sc,span){
+    if(!(await ctNeedCloud()))return;
+    saveActiveFromUI(); persistLocal();
+    const doc=active(), ep=epLabel(doc);
+    await ctAdd({kind:"sceneinfo",projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:doc.id,docLabel:ep,
+      sceneId:sc.id,sceneNumber:sc.number,sceneTitle:"(새 장면)",
+      title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+"S#"+sc.number+" 새 장면 정리",
+      guide:"선택한 스토리 구간을 한 장면으로 정리한다. 결과는 아래 결과 형식의 JSON 객체 하나로 낸다. title은 슬러그라인(예 'S#1. 장소 / 시간'), summary는 한 문장 요약, description은 2문장 이내 핵심, characters는 등장인물 쉼표 구분, location은 장소.",
+      prompt:"다음 스토리 구간을 한 장면으로 정리해줘:\n「"+span+"」",
+      output:"JSON 객체 {\"title\", \"summary\", \"description\", \"characters\", \"location\"}"});
+  }
+  function applySceneInfoTask(t){
+    const o=t.result||{}; if(typeof o!=="object"||!String(o.title||o.summary||"").trim())throw new Error("Claude가 보낸 장면 정리가 비어 있어요.");
+    let title="";
+    ctEditProject(t,docs=>{ const d=ctFindDoc(docs,t), sc=(d.scenes||[]).find(x=>x.id===t.sceneId);
+      if(!sc)throw new Error("장면을 찾을 수 없어요(지워졌을 수 있어요).");
+      ["title","summary","description","characters","location"].forEach(k=>{ if(o[k]!=null&&String(o[k]).trim())sc[k]=String(o[k]).trim(); });
+      title=stripSlug(sc.title); });
+    if(t.projectId===curProjectId){ renderScenes(); updateHighlight(); }
+    return "장면 정리("+title+")";
+  }
+  // 새 작품의 스토리 초안 담기 (장면 자동 분할을 켰으면 장면까지 함께)
+  async function delegateDraft(plan,transcript,withScenes){
+    if(!ctOn()){ toast("초안은 클라우드 저장을 연결하면 Claude에게 맡길 수 있어요. 지금은 빈 원고로 시작해요."); return; }
+    const doc=active(); if(!doc)return;
+    persistLocal();
+    await ctAdd({kind:"draft",projectId:curProjectId,projectTitle:plan.title,docId:doc.id,docLabel:epLabel(doc),withScenes:!!withScenes,
+      title:plan.title+" · 스토리 초안"+(withScenes?" + 장면 분할":""),
+      guide:"[1단계 · 초안] "+DRAFT_SYS+(withScenes?"\n\n[2단계 · 장면 분할] 1단계 초안을 아래 지침대로 장면으로 나눈다.\n"+SCENE_SYS.replace("반드시 JSON 배열만 출력. 마크다운·코드펜스·여분 텍스트 금지.","")+
+        "\n\n(두 단계 결과를 함께 아래 결과 형식의 JSON 객체 하나로 낸다. startText는 text 안의 글자를 그대로 발췌.)":"\n\n(결과는 아래 결과 형식의 JSON 객체 하나로 낸다.)"),
+      prompt:draftInput(plan,transcript),
+      output:withScenes?"JSON 객체 {\"text\": \"스토리 초안 본문\", \"scenes\": [ {number, title, summary, description, characters, location, startText}, … ]}":"JSON 객체 {\"text\": \"스토리 초안 본문\"}"});
+  }
+  function applyDraftTask(t){
+    const r=t.result||{}, text=String((typeof r==="string"?r:r.text)||"").trim();
+    if(!text)throw new Error("Claude가 보낸 초안이 비어 있어요.");
+    const list=normScenes(r.scenes); let appended=false;
+    ctEditProject(t,docs=>{ const d=ctFindDoc(docs,t);
+      if((d.text||"").trim()){ d.text=d.text.replace(/\s+$/,"")+"\n\n"+text; appended=true; } else d.text=text;
+      if(list.length&&!(d.scenes||[]).length){ d.scenes=list; d.cutsByScene={}; }
+      if(t.projectId===curProjectId&&d.id===activeId)loadActiveIntoUI(); });
+    if(appended)toast("원고에 이미 글이 있어서 Claude 초안은 맨 아래에 붙였어요.");
+    return "스토리 초안"+(list.length?"·장면 "+list.length+"개":"");
+  }
   async function pollTasks(){
     if(!ctOn()||ctBusy)return;
     ctBusy=true;
@@ -1713,7 +1800,8 @@
   }
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&ctasks.some(t=>t.status==="pending"))ctSchedule(800); });
   const CT_MEMO_PH={note:"요청 내용",cuts:"추가 요청 (선택) 예: 손 클로즈업을 많이, 8컷 안으로",
-    scenes:"추가 요청 (선택) 예: 장면 10개 안으로, 회상은 따로",split:"추가 요청 (선택) 예: 대사마다 한 컷씩"};
+    scenes:"추가 요청 (선택) 예: 장면 10개 안으로, 회상은 따로",split:"추가 요청 (선택) 예: 대사마다 한 컷씩",
+    frames:"추가 요청 (선택) 예: 인물을 더 크게, 역광으로",sceneinfo:"추가 요청 (선택)",draft:"추가 요청 (선택) 예: 더 어둡게, 첫 장면은 회상으로"};
   const CT_ST={draft:"담김",pending:"Claude 대기",done:"받는 중",applied:"완료",failed:"실패"};
   function ctTime(ms){ if(!ms)return ""; const d=new Date(ms); return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
   function ctItemHTML(t,i,n){
@@ -2349,8 +2437,14 @@
   /* ===== Add scene from scenario selection ===== */
   function renumberScenes(){scenes.forEach((s,i)=>s.number=i+1);}
   function posOf(s){const f=editor.value;const k=s.spanText||s.startText;return k?f.indexOf(k):-1;}
-  $("#sel-addscene").addEventListener("click",async()=>{
-    const sel=lastSel; seltool.classList.remove("show");
+  $("#sel-addscene").addEventListener("click",()=>{
+    const sel=lastSel; if(!sel||!sel.target||sel.target.kind!=="textarea")return;
+    // 장면은 바로 추가하고, 제목·요약 정리는 할 일 목록(기본) 또는 API로
+    openRoute($("#sel-addscene"),"장면 추가 · 정리",{todo:()=>addSceneFromSel(sel,"todo"),api:()=>addSceneFromSel(sel,"api")});
+  });
+  const SCENEINFO_SYS='다음 JSON만 출력(코드펜스·여분 텍스트 금지): {"title":"슬러그라인 예 S#1. 장소 / 시간","summary":"한 문장 요약","description":"2문장 이내 핵심","characters":"등장인물 쉼표구분","location":"장소"}.';
+  async function addSceneFromSel(sel,how){
+    seltool.classList.remove("show");
     if(!sel||!sel.target||sel.target.kind!=="textarea")return;
     const span=editor.value.slice(sel.target.start,sel.target.end);
     if(!span.trim())return;
@@ -2361,17 +2455,18 @@
     let at=scenes.length;
     for(let k=0;k<scenes.length;k++){const p=posOf(scenes[k]);if(p>sel.target.start){at=k;break;}}
     scenes.splice(at,0,sceneObj); renumberScenes();
-    renderScenes(); selectScene(id,false); toast("장면을 추가했습니다. AI로 정리 중…");
+    renderScenes(); selectScene(id,false); toast(how==="api"?"장면을 추가했습니다. AI로 정리 중…":"장면을 추가했어요. 제목·요약 정리는 할 일 목록에 담아요.");
     requestAnimationFrame(()=>{const c=scenesBody.querySelector('.scene.card[data-id="'+id+'"]');if(c)c.scrollIntoView({block:"center",behavior:"smooth"});});
+    if(how!=="api"){ persistLocal(); delegateSceneInfo(sceneObj,span); return; }
     try{
       const res=await callClaude("다음 스토리 구간을 한 장면으로 정리해줘:\n「"+span+"」",
-        '다음 JSON만 출력(코드펜스·여분 텍스트 금지): {"title":"슬러그라인 예 S#1. 장소 / 시간","summary":"한 문장 요약","description":"2문장 이내 핵심","characters":"등장인물 쉼표구분","location":"장소"}.');
+        SCENEINFO_SYS);
       const o=parseObj(res);
       if(o.title)sceneObj.title=o.title; sceneObj.summary=o.summary||""; if(o.description)sceneObj.description=o.description;
       sceneObj.characters=o.characters||""; sceneObj.location=o.location||"";
       renderScenes(); updateHighlight();
     }catch(_){ }
-  });
+  }
 
   async function runAI(){
     if(!lastSel)return; const {text,where,target}=lastSel;
@@ -2827,7 +2922,7 @@
       startDate:$("#ne-start-date").value, endDate:$("#ne-end-date").value
     };
     const transcript=neIdeaPrefill&&neIdeaPrefill.transcript;
-    const autoSplit=$("#ne-autosplit").checked;
+    const autoSplit=$("#ne-autosplit").checked, draftApi=$("#ne-draftapi").checked;
     neIdeaPrefill=null;
     closeNewEpic(); newProject();
     { const sp=String(newEpicPlan.spec||"").split(" · ");
@@ -2835,22 +2930,26 @@
       setProjectFormat(newEpicFormat); persistLocal(); }
     enterWorkspace(name);
     renderTree();
+    if(newEpicPlan.logline&&!draftApi){ delegateDraft(newEpicPlan, transcript, autoSplit); return; }
     if(newEpicPlan.logline){
       await seedScenarioDraft(newEpicPlan, transcript);
       if(autoSplit && editor.value.trim()){ await analyzeScenes(); }
     }
+  }
+  const DRAFT_SYS="너는 한국어 스토리 작가다. 주어진 기획 정보를 바탕으로 사용자가 '이어서 쓸 수 있는' 시작 초안을 작성하라.\n"+
+    "구성: 1) 첫 줄에 로그라인 한 문장, 2) 빈 줄 뒤 3~5문장 시놉시스, 3) 빈 줄 뒤 도입부 주요 장면 3개를 'S#1 장소 - 시간(낮/밤)' 형식 헤딩과 간결한 지문·짧은 대사로.\n"+
+    "장면 번호는 S#1, S#2, S#3 순서. 전체를 과하게 길게 쓰지 말고 출발점 수준으로. 머리말·해설·코드블록 없이 스토리 본문만 출력하라.";
+  function draftInput(plan,transcript){
+    let u="작품명: "+plan.title+"\n유형: "+(plan.typeLabel||"")+"\n로그라인: "+plan.logline+"\n제작 규격: "+(plan.spec||"");
+    if(transcript) u+="\n\n[기획 대화 내용]\n"+transcript;
+    return u;
   }
   async function seedScenarioDraft(plan, transcript){
     const a=active(); if(!a) return;
     editor.value="스토리 초안을 작성하는 중입니다…\n로그라인과 기획 대화를 바탕으로 출발점을 만들고 있어요.";
     editor.disabled=true; editor.scrollTop=0; refreshCount(); updateHighlight();
     try{
-      const sys="너는 한국어 스토리 작가다. 주어진 기획 정보를 바탕으로 사용자가 '이어서 쓸 수 있는' 시작 초안을 작성하라.\n"+
-        "구성: 1) 첫 줄에 로그라인 한 문장, 2) 빈 줄 뒤 3~5문장 시놉시스, 3) 빈 줄 뒤 도입부 주요 장면 3개를 'S#1 장소 - 시간(낮/밤)' 형식 헤딩과 간결한 지문·짧은 대사로.\n"+
-        "장면 번호는 S#1, S#2, S#3 순서. 전체를 과하게 길게 쓰지 말고 출발점 수준으로. 머리말·해설·코드블록 없이 스토리 본문만 출력하라.";
-      let u="작품명: "+plan.title+"\n유형: "+(plan.typeLabel||"")+"\n로그라인: "+plan.logline+"\n제작 규격: "+(plan.spec||"");
-      if(transcript) u+="\n\n[기획 대화 내용]\n"+transcript;
-      const draft=await callClaude(u, sys);
+      const draft=await callClaude(draftInput(plan,transcript), DRAFT_SYS);
       editor.value=(draft||"").trim();
       toast("로그라인을 바탕으로 스토리 초안을 채웠어요. 이어서 다듬어 보세요.");
     }catch(e){
@@ -3351,7 +3450,8 @@
           if(sbInfoEdit){ info.querySelectorAll("[data-sf]").forEach(x=>{ sc[x.dataset.sf]=x.innerText.trim(); }); persistLocal(); }
           sbInfoEdit=!sbInfoEdit; renderSBBoard();
         });
-        const rg=$("#sb-regensel"); if(rg)rg.addEventListener("click",sbRegenSelected);
+        const rg=$("#sb-regensel"); if(rg)rg.addEventListener("click",()=>{ const idxs=[...sbSel].filter(i=>i<swCutArr().length).sort((a,b)=>a-b); if(!idxs.length)return;
+          openRoute(rg,"선택 "+idxs.length+"개 "+stageLabel(swStage),{todo:()=>delegateFrames(idxs),api:sbRegenSelected}); });
         const cl=$("#sb-selclear"); if(cl)cl.addEventListener("click",()=>{ sbSel.clear(); renderSBBoard(); });
         if(sbInfoEdit)info.querySelectorAll("[data-sf]").forEach(x=>x.addEventListener("blur",()=>{ if(!x.isConnected)return; sc[x.dataset.sf]=x.innerText.trim(); persistLocal(); }));
       }
@@ -3383,7 +3483,7 @@
       const i=+card.dataset.i;
       const cb=card.querySelector('[data-check]'); if(cb)cb.addEventListener("change",()=>{ if(cb.checked)sbSel.add(i); else sbSel.delete(i); renderSBBoard(); });
       card.querySelectorAll("[data-pg]").forEach(b=>b.addEventListener("click",()=>sbPage(i,+b.dataset.pg)));
-      card.querySelector('[data-act="gen"]').addEventListener("click",()=>sbGen(i));
+      card.querySelector('[data-act="gen"]').addEventListener("click",e=>sbGenRoute(i,e.currentTarget));
       const eb=card.querySelector('[data-act="edit"]');
       if(eb){ eb.addEventListener("click",()=>openSbShot(i)); }
       card.querySelector('[data-act="lock"]').addEventListener("click",()=>sbLock(i));
@@ -3455,7 +3555,7 @@
     });
     h+='</div>';
     grid.innerHTML=h;
-    grid.querySelectorAll("[data-sbgen]").forEach(b=>b.addEventListener("click",()=>sbGen(+b.dataset.sbgen)));
+    grid.querySelectorAll("[data-sbgen]").forEach(b=>b.addEventListener("click",e=>sbGenRoute(+b.dataset.sbgen,e.currentTarget)));
     grid.querySelectorAll("[data-sblock]").forEach(b=>b.addEventListener("click",()=>sbLock(+b.dataset.sblock)));
     grid.querySelectorAll("[data-sbtrash]").forEach(b=>b.addEventListener("click",()=>sbTrashCut(+b.dataset.sbtrash)));
     grid.querySelectorAll("[data-sblight]").forEach(b=>b.addEventListener("click",()=>{ const cur=sbCurVer(+b.dataset.sblight); if(cur)openLightbox(cur.svg); }));
@@ -3996,7 +4096,7 @@
   }
   { const x=$("#sse-x"); if(x)x.addEventListener("click",closeSbShot);
     const sv=$("#sse-save"); if(sv)sv.addEventListener("click",sseSave);
-    const rt=$("#sse-retry"); if(rt)rt.addEventListener("click",()=>{ const i=sseIdx; closeSbShot(); if(i>=0)sbGen(i); });
+    const rt=$("#sse-retry"); if(rt)rt.addEventListener("click",e=>{ const i=sseIdx; if(i>=0)sbGenRoute(i,e.currentTarget,closeSbShot); });
     const bg=$("#sbshotedit"); if(bg)bg.addEventListener("mousedown",e=>{ if(e.target===bg)closeSbShot(); });
     const pg=$("#sse-pager"); if(pg)pg.addEventListener("click",e=>{ const b=e.target.closest("[data-ssepg]"); if(!b)return; sbPage(sseIdx,+b.dataset.ssepg); sseRenderPreview(); });
     const cam=$("#sse-camera"); if(cam)cam.addEventListener("input",renderCamDiagram);
@@ -4039,6 +4139,12 @@
     const btn=card.querySelector('[data-act="edit"]'); if(btn){btn.textContent="완료"; btn.classList.add("on");}
     const onBlur=()=>{ if(sbEditIdx===i) finishSbEdit(); };
     d._sbBlur=onBlur; d.addEventListener("blur",onBlur);
+  }
+  // 컷 그림 생성 버튼: 할 일 목록에 담기(기본) / API로 바로
+  function sbGenRoute(i,btn,before){
+    const c=swCutArr()[i]; if(!c)return;
+    openRoute(btn,"C"+String(c.number).padStart(2,"0")+" "+stageLabel(swStage),{
+      todo:()=>{ if(before)before(); delegateFrames([i]); }, api:()=>{ if(before)before(); sbGen(i); } });
   }
   async function sbGen(i){
     const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId), cuts=(a&&a.cutsByScene[swSceneId])||[];

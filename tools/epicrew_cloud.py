@@ -26,7 +26,9 @@
   python3 tools/epicrew_cloud.py task-fail <id> <이유>   # 처리할 수 없을 때 이유와 함께 실패 표시
   처리 순서: tasks --full → 할 일마다 guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → 하나씩 task-done.
   memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), scenes(장면 분석, 결과=장면 배열),
-  split(컷 하나 나누기, 결과=새 컷 배열), note(결과={"reply": 글}).
+  split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}]),
+  sceneinfo(새 장면 정리, 결과={title,summary,description,characters,location}),
+  draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도), note(결과={"reply": 글}).
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -169,6 +171,27 @@ def check_result(t, res):
             if extra:
                 print(f"참고: {i + 1}번째 컷의 {extra} 는 앱이 쓰지 않는 칸이라 버려집니다.")
         return len(cuts)
+    if t.get("kind") == "frames":
+        arr = res if isinstance(res, list) else (res or {}).get("frames")
+        if not isinstance(arr, list) or not arr:
+            sys.exit('그림 결과는 [{"cut": 번호, "svg": "<svg ...>...</svg>"}, ...] 배열이어야 합니다.')
+        want = {str(x.get("number")) for x in t.get("items") or []}
+        for i, x in enumerate(arr):
+            if not isinstance(x, dict) or "<svg" not in str(x.get("svg") or "").lower():
+                sys.exit(f"{i + 1}번째 항목에 svg가 없습니다.")
+            if str(x.get("cut")) not in want:
+                sys.exit(f"{i + 1}번째 항목의 cut 번호 {x.get('cut')} 는 이 할 일의 컷({', '.join(sorted(want))})이 아닙니다.")
+        return len(arr)
+    if t.get("kind") == "sceneinfo":
+        if not isinstance(res, dict) or not str(res.get("title") or "").strip():
+            sys.exit('장면 정리 결과는 {"title": "S#1. 장소 / 시간", "summary": ..., ...} 객체여야 합니다.')
+        return None
+    if t.get("kind") == "draft":
+        if not isinstance(res, dict) or not str(res.get("text") or "").strip():
+            sys.exit('초안 결과는 {"text": "본문"} 객체여야 합니다.')
+        if t.get("withScenes") and not isinstance(res.get("scenes"), list):
+            print("참고: 장면 분할도 요청된 할 일인데 scenes 배열이 없습니다.")
+        return None
     if t.get("kind") == "note":
         if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
             sys.exit('요청(note) 결과는 {"reply": "사용자에게 보여 줄 글"} 이어야 합니다.')
