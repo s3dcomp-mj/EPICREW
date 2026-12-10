@@ -3,7 +3,7 @@
     --line:#2a2a2a; --line-soft:#222;
     --chrome:#0c0c0c; --chrome-line:#1d1d1d;
     /* 글자 색: Claude 앱(다크 모드) 값 — 흰색 대신 따뜻한 미색, 회색 3단계 */
-    --text:#f0f0f0; --text-2:#f0f0f0; --muted:#f0f0f0; --muted-2:#f0f0f0;
+    --text:#f0f0f0; --text-2:#d9d9d9; --muted:#b5b5b5; --muted-2:#9b9b9b;  /* 본문 > 보조 > 덜 중요 > 안내문구 */
     --accent:#6d6d6d; --accent-2:#a8a8a8; --accent-dim:rgba(160,160,160,.16); --accent-line:rgba(160,160,160,.5);
     --danger:#f87171; --radius:10px;
   }
@@ -21,7 +21,7 @@
   body{
     background:var(--chrome);color:var(--text);
     font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:normal;
+    font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:0.015em;
     overflow:hidden;display:flex;flex-direction:column;
   }
   ::selection{background:var(--accent-dim);}
@@ -779,7 +779,7 @@
   .set-field{display:flex;flex-direction:column;gap:8px;}
   .set-field label{font-size:14px;font-weight:300;color:#383834;}
   .set-field input{width:100%;box-sizing:border-box;height:40px;padding:0 13px;border-radius:10px;border:1px solid #d7dbe0;background:#f8f9fa;color:#131311;font:inherit;font-size:14px;outline:0;transition:border-color .12s,background .12s,box-shadow .12s;}
-  .set-field input::placeholder{color:var(--text);}
+  .set-field input::placeholder{color:var(--muted-2);}
   .set-field input:focus{border-color:#111418;background:#fff;box-shadow:0 0 0 3px rgba(17,20,24,.08);}
   .set-foot{display:flex;justify-content:flex-end;margin-top:2px;}
   .set-save{height:38px;padding:0 22px;border-radius:10px;border:0;background:#111418;color:var(--text);font:inherit;font-size:14px;font-weight:300;cursor:pointer;transition:background .12s;}
@@ -1498,7 +1498,7 @@
   .ac-ef input,.ac-ef textarea{background:#fff;border:1px solid #d4d7dd;border-radius:9px;padding:7px 10px;color:#131311;font-family:inherit;font-size:14px;outline:none;transition:border-color .12s;}
   .ac-ef textarea{min-height:56px;resize:vertical;line-height:1.5;}
   .ac-ef input:focus,.ac-ef textarea:focus{border-color:#c06c38;}
-  .ac-ef input::placeholder,.ac-ef textarea::placeholder{color:var(--text);}
+  .ac-ef input::placeholder,.ac-ef textarea::placeholder{color:var(--muted-2);}
   .ac-erow{display:flex;gap:8px;}
   .ac-swatches{display:flex;gap:8px;flex-wrap:wrap;}
   .ac-sw{width:24px;height:24px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;}
@@ -1559,7 +1559,7 @@
   .ac-panel .idea-bub.load{color:var(--text);background:#fff;border:1px solid #e4e6ea;}
   .ac-panel .idea-bub.load .spin{border-color:#9aa0a6;border-top-color:transparent;}
   .ac-panel .idea-ta{background:#fff;border-color:#d4d7dd;color:#131311;min-height:42px;padding:10px 46px 10px 14px;font-size:14px;}
-  .ac-panel .idea-ta::placeholder{color:var(--text);}
+  .ac-panel .idea-ta::placeholder{color:var(--muted-2);}
   .ac-panel .idea-ta:focus{border-color:#c06c38;}
   .ac-cap{background:#fff;border-color:#d4d7dd;color:var(--text);}
   .ac-cap:hover,.ac-cap.on{background:#e3f6ee;border-color:#c06c38;color:#0c7a54;}
@@ -1620,7 +1620,7 @@
   .pp-chip.accent{color:var(--accent-2);background:var(--accent-dim);border-color:var(--accent-line);}
   .pp-title-in{width:100%;background:transparent;border:0;outline:0;color:var(--text);font-family:inherit;
     font-size:14px;font-weight:400;letter-spacing:-.01em;padding:0;}
-  .pp-title-in::placeholder{color:var(--text);}
+  .pp-title-in::placeholder{color:var(--muted-2);}
   .pp-cols{display:grid;grid-template-columns:1.7fr 1fr;gap:16px;margin-top:16px;}
   @media(max-width:820px){.pp-cols{grid-template-columns:1fr;}}
   .pp-card{background:var(--panel);border:1px solid var(--line-soft);border-radius:14px;padding:18px 18px;}
@@ -1631,7 +1631,7 @@
   .pp-logline-in:focus{border-color:var(--accent-line);}
   .pp-hero-logline{width:100%;max-width:760px;box-sizing:border-box;margin-top:11px;background:transparent;border:0;outline:0;
     resize:none;color:var(--text);font-family:inherit;font-size:14px;font-weight:300;line-height:1.55;padding:0;overflow:hidden;min-height:1.6em;}
-  .pp-hero-logline::placeholder{color:var(--text);}
+  .pp-hero-logline::placeholder{color:var(--muted-2);}
   .pp-cast{display:flex;flex-wrap:wrap;gap:7px;margin-top:0;}
   /* ===== 4-섹션 세로 레이아웃 ===== */
   .pp-section{margin-top:26px;}
