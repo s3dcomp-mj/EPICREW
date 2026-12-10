@@ -4360,9 +4360,20 @@
     }catch(e){toast("생성 실패: "+e.message,true);}
     finally{ if(gb){gb.disabled=false;gb.textContent=old;} hideBusy(); }
   }
-  { const ob=$("#sb-look"); if(ob)ob.addEventListener("click",()=>{ const a=active(),sc=a&&a.scenes.find(x=>x.id===swSceneId); const lk=$("#sw-look"); if(lk)lk.value=(sc&&sc.look)||""; $("#sblook").classList.add("show"); });
+  let sbLookBefore="";
+  { const ob=$("#sb-look"); if(ob)ob.addEventListener("click",()=>{ const a=active(),sc=a&&a.scenes.find(x=>x.id===swSceneId); const lk=$("#sw-look"); if(lk)lk.value=(sc&&sc.look)||""; sbLookBefore=String((sc&&sc.look)||"").trim(); $("#sblook").classList.add("show"); });
     const cc=$("#sblook-cancel"); if(cc)cc.addEventListener("click",()=>$("#sblook").classList.remove("show"));
-    const sv=$("#sblook-save"); if(sv)sv.addEventListener("click",()=>{ const a=active(),sc=a&&a.scenes.find(x=>x.id===swSceneId); const lk=$("#sw-look"); if(sc&&lk){sc.look=lk.value.trim(); persistLocal();} $("#sblook").classList.remove("show"); toast("장면 룩을 저장했습니다. 이후 생성에 반영됩니다."); });
+    const sv=$("#sblook-save"); if(sv)sv.addEventListener("click",async()=>{ const a=active(),sc=a&&a.scenes.find(x=>x.id===swSceneId); const lk=$("#sw-look");
+      let changed=false; if(sc&&lk){ const v=lk.value.trim(); changed=v!==sbLookBefore; sc.look=v; persistLocal(); }
+      $("#sblook").classList.remove("show"); toast("장면 룩을 저장했습니다. 이후 생성에 반영됩니다.");
+      // 룩이 바뀌었고 이미 그림 프롬프트가 있는 컷이 있으면, 새 룩으로 다시 만들지 묻는다(기본은 할 일 목록에 담기).
+      const cuts=swCutArr(), has=cuts.filter(c=>String(c.imgPrompt||"").trim()).length;
+      if(!changed||!has)return;
+      if(!(await confirmDialog("장면 룩이 바뀌었어요.\n이 장면 "+cutWord()+" "+cuts.length+"개의 그림 프롬프트도 새 룩으로 다시 만들까요?","다시 만들기")))return;
+      renderSBBoard();
+      const anchor=$("#sb-imgp")||$("#sb-look"); if(!anchor)return;
+      imgPromptRoute([...Array(cuts.length).keys()],anchor,"새 룩으로 "+cutWord()+" "+cuts.length+"개 그림 프롬프트 다시 만들기");
+    });
     const md=$("#sblook"); if(md)md.addEventListener("mousedown",e=>{if(e.target===md)md.classList.remove("show");});
   }
   { const vt=$("#sb-viewtoggle"); if(vt)vt.querySelectorAll("[data-sbview]").forEach(b=>b.addEventListener("click",()=>{
