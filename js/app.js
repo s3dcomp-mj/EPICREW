@@ -734,7 +734,7 @@
     const info=
       (s.location?'<div class="mrow"><span class="mk">로케이션</span><span>'+esc(s.location)+'</span></div>':'')+
       (s.characters?'<div class="mrow"><span class="mk">등장인물</span><span>'+esc(s.characters)+'</span></div>':'')+
-      '<div class="mrow"><span class="mk">상태</span>'+statusSelect(s)+'</div>';
+      '';
     const actions=(s.id===selectedSceneId)?
       '<div class="scene-actions">'+
 
@@ -770,7 +770,7 @@
           '<div class="smeta"><div class="minfo">'+
             '<div class="mrow"><span class="mk">로케이션</span><span class="ed" style="flex:1" contenteditable="true" data-ph="로케이션" data-field="location" data-id="'+s.id+'">'+esc(s.location)+'</span></div>'+
             '<div class="mrow"><span class="mk">등장인물</span><span class="ed" style="flex:1" contenteditable="true" data-ph="등장인물" data-field="characters" data-id="'+s.id+'">'+esc(s.characters)+'</span></div>'+
-            '<div class="mrow"><span class="mk">상태</span>'+statusSelect(s)+'</div>'+
+
           '</div></div>';
         const save=()=>c.querySelectorAll("[contenteditable]").forEach(ed=>{const sc=scenes.find(x=>x.id===ed.dataset.id);if(sc)sc[ed.dataset.field]=ed.innerText.trim();});
         c.querySelectorAll("[contenteditable]").forEach(ed=>ed.addEventListener("blur",save));
@@ -3610,12 +3610,12 @@
         if(act) act.innerHTML=
             '<span class="sb-si-tag">🎞 '+cutWord()+' '+cuts.length+'</span>'+
             (sbSel.size?'<button class="sb-topbtn accent" id="sb-regensel">✓ 선택 '+sbSel.size+'개 재생성</button><button class="sb-topbtn" id="sb-selclear">해제</button>':'')+
-            '<label class="sb-asp" title="이 장면의 화면비. 처음엔 작품을 만들 때 고른 화면비로 맞춰져 있어요"><span>화면비</span><select id="sb-aspect">'+
+            '<label class="sb-asp gone" title="이 장면의 화면비. 처음엔 작품을 만들 때 고른 화면비로 맞춰져 있어요"><span>화면비</span><select id="sb-aspect">'+
               '<option value="">작품 기본 ('+esc(String(projectMeta.aspect||"").trim()||"16:9")+')</option>'+
               ASPECTS.map(x=>'<option value="'+esc(x)+'"'+(x===sc.aspect?" selected":"")+'>'+esc(x)+'</option>').join("")+
               (sc.aspect&&!ASPECTS.includes(sc.aspect)?'<option value="'+esc(sc.aspect)+'" selected>'+esc(sc.aspect)+'</option>':'')+
             '</select></label>'+
-            '<button class="sb-topbtn'+(sbInfoEdit?" accent":"")+'" id="sb-siedit">'+(sbInfoEdit?"완료":"편집")+'</button>'+
+            '<button class="sb-topbtn'+(sbInfoEdit?" accent":"")+'" id="sb-siedit">'+(sbInfoEdit?"완료":"장면 정보 수정")+'</button>'+
             (cuts.length?'<button class="sb-topbtn" id="sb-upload" title="Higgsfield·Flova 등에서 만든 그림 파일을 컷에 올려요. 그림 파일을 컷 카드에 바로 끌어놓아도 돼요">'+(sbSel.size?"선택 "+sbSel.size+"개에 ":"")+'그림 올리기</button>':'')+
             (cuts.length?'<button class="sb-topbtn" id="sb-imgp" title="컷마다 스토리보드 그림을 만들 영어 프롬프트를 만들어요">'+(sbSel.size?"선택 "+sbSel.size+"개 ":"")+'그림 프롬프트</button>':'')+
             '<button class="sb-topbtn accent" id="sb-gencuts">'+(cuts.length?"↻ "+cutWord()+" 재생성":"＋ "+cutWord()+" 생성")+'</button>';

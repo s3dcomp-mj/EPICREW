@@ -2158,3 +2158,5 @@
   .fab{width:auto;height:46px;border-radius:23px;padding:0 18px 0 14px;gap:8px;}
   .fab .fab-ic svg{width:20px;height:20px;}
   .fab-lbl{font-size:14px;white-space:nowrap;}
+  .gone{display:none!important;}
+  #editor-toolbar .edivider{display:none;}
