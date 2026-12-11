@@ -1321,7 +1321,7 @@
     const el=$("#tree-actions"); if(!el)return;
     el.innerHTML=
       '<button class="tact" data-settings="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13a7.7 7.7 0 0 0 0-2l1.8-1.3-1.8-3.1-2.1.8a7.5 7.5 0 0 0-1.8-1L15 3H9l-.4 2.4a7.5 7.5 0 0 0-1.8 1l-2.1-.8-1.8 3.1L4.6 11a7.7 7.7 0 0 0 0 2l-1.8 1.3 1.8 3.1 2.1-.8a7.5 7.5 0 0 0 1.8 1L9 21h6l.4-2.4a7.5 7.5 0 0 0 1.8-1l2.1.8 1.8-3.1z"/></svg></span><span class="tl">설정</span></button>'+
-      '<button class="tact" data-aichat="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.3 0-2.6-.3-3.7-.8L4 21l1.4-4.5A8.5 8.5 0 1 1 21 12z"/></svg></span><span class="tl">AI채팅</span></button>';
+      '<button class="tact adv" data-aichat="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.3 0-2.6-.3-3.7-.8L4 21l1.4-4.5A8.5 8.5 0 1 1 21 12z"/></svg></span><span class="tl">AI채팅</span></button>';
   }
   $("#tree-actions").addEventListener("click",e=>{
     if(e.target.closest("[data-trash]")){openTrashPage();return;}
@@ -1475,6 +1475,7 @@
   /* AI 버튼 공통 선택창: 기본은 '할 일 목록에 담기'(Claude 구독), 보조로 'API로 바로 실행'(크레딧 사용). */
   let routeAct=null, routeAnchor=null;
   function openRoute(anchor,title,act){
+    if(!advOn()){ closeRoute(); if(act&&act.todo)act.todo(); return; }   // API 기능이 꺼져 있으면 바로 할 일 목록에 담는다
     const p=$("#routepop");
     if(p.classList.contains("show")&&routeAnchor===anchor){ closeRoute(); return; }
     if(routeAnchor)routeAnchor.classList.remove("rp-on");
@@ -3617,27 +3618,40 @@
             '</select></label>'+
             '<button class="sb-topbtn'+(sbInfoEdit?" accent":"")+'" id="sb-siedit">'+(sbInfoEdit?"완료":"장면 정보 수정")+'</button>'+
             (cuts.length?'<button class="sb-topbtn" id="sb-upload" title="Higgsfield·Flova 등에서 만든 그림 파일을 컷에 올려요. 그림 파일을 컷 카드에 바로 끌어놓아도 돼요">'+(sbSel.size?"선택 "+sbSel.size+"개에 ":"")+'그림 올리기</button>':'')+
-            (cuts.length?'<button class="sb-topbtn" id="sb-imgp" title="컷마다 스토리보드 그림을 만들 영어 프롬프트를 만들어요">'+(sbSel.size?"선택 "+sbSel.size+"개 ":"")+'그림 프롬프트</button>':'')+
-            '<button class="sb-topbtn accent" id="sb-gencuts">'+(cuts.length?"↻ "+cutWord()+" 재생성":"＋ "+cutWord()+" 생성")+'</button>';
+            (cuts.length?'<button class="sb-topbtn accent" id="sb-ai" title="Claude에게 맡길 일을 골라 할 일 목록에 담아요">✦ AI에게 맡기기 ▾</button>'
+                        :'<button class="sb-topbtn accent" id="sb-gencuts">＋ '+cutWord()+' 만들기</button>');
         const sa=$("#sb-aspect"); if(sa)sa.addEventListener("change",()=>{ if(sa.value)sc.aspect=sa.value; else delete sc.aspect; persistLocal(); renderSBBoard(); toast("이 장면 화면비: "+frameAspect(sc).raw+" — 다음 생성부터 적용돼요."); });
-        const gc=$("#sb-gencuts"); if(gc)gc.addEventListener("click",()=>{ sbSel.clear(); selectedSceneId=swSceneId; splitTarget=null;
-          if($("#cutopts").classList.contains("show")){ closeCutOpts(); return; } openCutOpts("gen",gc); });
+        const genAt=anchor=>{ sbSel.clear(); selectedSceneId=swSceneId; splitTarget=null;
+          if($("#cutopts").classList.contains("show")){ closeCutOpts(); return; } openCutOpts("gen",anchor); };
+        const imgpAt=anchor=>{ const n=swCutArr().length;
+          const idxs=sbSel.size?[...sbSel].filter(i=>i<n).sort((a,b)=>a-b):[...Array(n).keys()];
+          const empty=idxs.filter(i=>!String(swCutArr()[i].imgPrompt||"").trim()).length;
+          imgPromptRoute(idxs,anchor,(sbSel.size?"선택 "+idxs.length+"개":"이 장면 "+cutWord()+" "+idxs.length+"개")+" 그림 프롬프트"+(!sbSel.size&&empty<idxs.length?" (있는 것도 새로)":"")); };
+        const gc=$("#sb-gencuts"); if(gc)gc.addEventListener("click",()=>genAt(gc));
+        // AI에게 맡기기 ▾ : 컷 다시 만들기 / 그림 프롬프트 만들기 (한 버튼에 모음)
+        const aib=$("#sb-ai"); if(aib)aib.addEventListener("click",e=>{ e.stopPropagation();
+          let m=$("#sbaimenu"); if(!m){ m=document.createElement("div"); m.id="sbaimenu"; m.className="sbaimenu"; document.body.appendChild(m);
+            document.addEventListener("mousedown",ev=>{ if(!ev.target.closest("#sbaimenu")&&!ev.target.closest("#sb-ai"))m.classList.remove("show"); }); }
+          if(m.classList.contains("show")){ m.classList.remove("show"); return; }
+          const sel=sbSel.size;
+          m.innerHTML='<button data-ai="imgp"><b>그림 프롬프트 만들기</b><small>'+(sel?"선택한 "+sel+"개 ":"모든 ")+cutWord()+'의 그림용 영어 프롬프트</small></button>'+
+            '<button data-ai="gen"><b>'+cutWord()+' 다시 만들기</b><small>이 장면을 '+cutWord()+'으로 새로 나눠요 (지금 '+cutWord()+'은 휴지통으로)</small></button>';
+          const r=aib.getBoundingClientRect(); m.style.top=(r.bottom+6)+"px"; m.style.left=Math.max(8,r.right-260)+"px"; m.classList.add("show");
+          m.onclick=ev=>{ const b=ev.target.closest("[data-ai]"); if(!b)return; m.classList.remove("show");
+            if(b.dataset.ai==="gen")genAt(aib); else imgpAt(aib); };
+        });
         const ed=$("#sb-siedit"); if(ed)ed.addEventListener("click",()=>{
           if(sbInfoEdit){ info.querySelectorAll("[data-sf]").forEach(x=>{ sc[x.dataset.sf]=x.innerText.trim(); }); persistLocal(); }
           sbInfoEdit=!sbInfoEdit; renderSBBoard();
         });
         const rg=$("#sb-regensel"); if(rg)rg.addEventListener("click",()=>{ const idxs=[...sbSel].filter(i=>i<swCutArr().length).sort((a,b)=>a-b); if(!idxs.length)return;
           openRoute(rg,"선택 "+idxs.length+"개 "+stageLabel(swStage),{todo:()=>delegateFrames(idxs),api:sbRegenSelected}); });
-        const ipb=$("#sb-imgp"); if(ipb)ipb.addEventListener("click",()=>{ const n=swCutArr().length;
-          const idxs=sbSel.size?[...sbSel].filter(i=>i<n).sort((a,b)=>a-b):[...Array(n).keys()];
-          const empty=idxs.filter(i=>!String(swCutArr()[i].imgPrompt||"").trim()).length;
-          imgPromptRoute(idxs,ipb,(sbSel.size?"선택 "+idxs.length+"개":"이 장면 "+cutWord()+" "+idxs.length+"개")+" 그림 프롬프트"+(!sbSel.size&&empty<idxs.length?" (있는 것도 새로)":"")); });
         const upb=$("#sb-upload"); if(upb)upb.addEventListener("click",()=>sbUpPick(null));
         const cl=$("#sb-selclear"); if(cl)cl.addEventListener("click",()=>{ sbSel.clear(); renderSBBoard(); });
         if(sbInfoEdit)info.querySelectorAll("[data-sf]").forEach(x=>x.addEventListener("blur",()=>{ if(!x.isConnected)return; sc[x.dataset.sf]=x.innerText.trim(); persistLocal(); }));
       }
     }
-    if(!cuts.length){ grid.className="sb-grid"; grid.innerHTML='<div class="sb-empty">이 장면에 컷이 없습니다.<br>위의 ‘＋ 컷 생성’으로 이 장면을 컷으로 분해해 주세요.</div>'; return; }
+    if(!cuts.length){ grid.className="sb-grid"; grid.innerHTML='<div class="sb-empty">이 장면에 컷이 없습니다.<br>위의 ‘＋ 컷 만들기’로 이 장면을 컷으로 나눠 주세요.</div>'; return; }
     if(sbView==="list"){ renderSBTable(grid,cuts,sc,sceneNo); return; }
     if(sbView==="cuts"){ renderSBCutList(grid,cuts,sc); return; }
     grid.className="sb-grid";

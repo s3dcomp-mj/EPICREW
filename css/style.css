@@ -2160,3 +2160,11 @@
   .fab-lbl{font-size:14px;white-space:nowrap;}
   .gone{display:none!important;}
   #editor-toolbar .edivider{display:none;}
+  /* 스토리보드 'AI에게 맡기기 ▾' 메뉴 */
+  .sbaimenu{position:fixed;z-index:600;width:260px;display:none;flex-direction:column;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.5);}
+  .sbaimenu.show{display:flex;}
+  .sbaimenu button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:var(--text);font-family:inherit;font-size:14px;text-align:left;cursor:pointer;}
+  .sbaimenu button:hover{background:var(--panel-2);}
+  .sbaimenu small{font-size:14px;color:var(--muted-2);}
+  /* API 기능이 꺼져 있으면 오른쪽 패널 탭 줄은 제목처럼 보인다 */
+  body:not(.adv-on) #ai-tabs .ai-tab.on{background:transparent;cursor:default;}
