@@ -25,12 +25,12 @@
   python3 tools/epicrew_cloud.py task-done <id> <file>  # 결과 JSON 파일을 넣고 완료 표시 → 앱이 자동으로 작품에 넣음
   python3 tools/epicrew_cloud.py task-fail <id> <이유>   # 처리할 수 없을 때 이유와 함께 실패 표시
   처리 순서: tasks --full → 할 일마다 guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → 하나씩 task-done.
-  memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), scenes(장면 분석, 결과=장면 배열),
-  split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}]),
-  imgprompts(컷별 스토리보드 그림 프롬프트, 영어, 결과=[{"cut": 번호, "prompt": "English prompt"}]),
+  memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=샷 배열 또는 {look,cuts}), scenes(장면 분석, 결과=장면 배열),
+  split(샷 하나 나누기, 결과=새 샷 배열), frames(샷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}]),
+  imgprompts(샷별 스토리보드 그림 프롬프트, 영어, 결과=[{"cut": 번호, "prompt": "English prompt"}]),
   sceneinfo(새 장면 정리, 결과={title,summary,description,characters,location}),
   draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도),
-  asset(자산 화면의 인물·장소 시트 묘사, 결과={"prompt": "한국어 2~4문장 묘사"} — 앱이 그 인물/장소의 묘사 칸에 넣음), note(결과={"reply": 글} — 컷을 만들거나 고치는 요청이면 "cuts": [{"cut": 번호, imgPrompt/prompt/description… 바꿀 칸}] 도 함께, 앱이 그 장면 컷에 바로 넣음).
+  asset(자산 화면의 인물·장소 시트 묘사, 결과={"prompt": "한국어 2~4문장 묘사"} — 앱이 그 인물/장소의 묘사 칸에 넣음), note(결과={"reply": 글} — 샷을 만들거나 고치는 요청이면 "cuts": [{"cut": 번호, imgPrompt/prompt/description… 바꿀 칸}] 도 함께, 앱이 그 장면 샷에 바로 넣음).
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -45,9 +45,9 @@ TABLE, PIDX_KEY, PDATA_PREFIX = "epicrew_kv", "epicrew_projects.v1", "epicrew_pr
 TASK_PREFIX = "epicrew_task."
 CUT_KEYS = ("number", "shot", "camera", "description", "dialogue", "audio", "duration", "prompt")
 NOTE_CUT_FIELDS = ("imgPrompt", "prompt", "description", "shot", "camera", "dialogue", "audio", "duration")
-NOTE_CUTS_HINT = ("요청이 컷 내용을 만들거나 고치는 일(그림 프롬프트·영상 프롬프트·컷 설명·대사 등)이면 reply와 함께 "
-                  '"cuts": [{"cut": 컷 번호, 바꿀 칸만}] 도 내라. 칸: imgPrompt(영어 그림 프롬프트), prompt(한국어 영상 프롬프트), '
-                  "description, shot, camera, dialogue, audio, duration. 앱이 [앱 위치] 장면(다른 장면이면 \"sceneId\")의 컷에 바로 넣는다.")
+NOTE_CUTS_HINT = ("요청이 샷 내용을 만들거나 고치는 일(그림 프롬프트·영상 프롬프트·샷 설명·대사 등)이면 reply와 함께 "
+                  '"cuts": [{"cut": 샷 번호, 바꿀 칸만}] 도 내라. 칸: imgPrompt(영어 그림 프롬프트), prompt(한국어 영상 프롬프트), '
+                  "description, shot, camera, dialogue, audio, duration. 앱이 [앱 위치] 장면(다른 장면이면 \"sceneId\")의 샷에 바로 넣는다.")
 
 
 def env(name):
@@ -166,16 +166,16 @@ def check_result(t, res):
     if t.get("kind") in ("cuts", "split"):
         cuts = res if isinstance(res, list) else (res or {}).get("cuts")
         if not isinstance(cuts, list) or not cuts:
-            sys.exit("컷 결과는 JSON 배열이거나 {\"look\": \"...\", \"cuts\": [...]} 이어야 하고 비어 있으면 안 됩니다.")
+            sys.exit("샷 결과는 JSON 배열이거나 {\"look\": \"...\", \"cuts\": [...]} 이어야 하고 비어 있으면 안 됩니다.")
         for i, c in enumerate(cuts):
             if not isinstance(c, dict):
-                sys.exit(f"{i + 1}번째 컷이 객체가 아닙니다.")
+                sys.exit(f"{i + 1}번째 샷이 객체가 아닙니다.")
             missing = [k for k in ("description", "prompt") if not str(c.get(k) or "").strip()]
             if missing:
-                sys.exit(f"{i + 1}번째 컷에 {', '.join(missing)} 가 비어 있습니다.")
+                sys.exit(f"{i + 1}번째 샷에 {', '.join(missing)} 가 비어 있습니다.")
             extra = [k for k in c if k not in CUT_KEYS]
             if extra:
-                print(f"참고: {i + 1}번째 컷의 {extra} 는 앱이 쓰지 않는 칸이라 버려집니다.")
+                print(f"참고: {i + 1}번째 샷의 {extra} 는 앱이 쓰지 않는 칸이라 버려집니다.")
         return len(cuts)
     if t.get("kind") == "frames":
         arr = res if isinstance(res, list) else (res or {}).get("frames")
@@ -186,7 +186,7 @@ def check_result(t, res):
             if not isinstance(x, dict) or "<svg" not in str(x.get("svg") or "").lower():
                 sys.exit(f"{i + 1}번째 항목에 svg가 없습니다.")
             if str(x.get("cut")) not in want:
-                sys.exit(f"{i + 1}번째 항목의 cut 번호 {x.get('cut')} 는 이 할 일의 컷({', '.join(sorted(want))})이 아닙니다.")
+                sys.exit(f"{i + 1}번째 항목의 cut 번호 {x.get('cut')} 는 이 할 일의 샷({', '.join(sorted(want))})이 아닙니다.")
         return len(arr)
     if t.get("kind") == "imgprompts":
         arr = res if isinstance(res, list) else (res or {}).get("prompts")
@@ -197,7 +197,7 @@ def check_result(t, res):
             if not isinstance(x, dict) or not str(x.get("prompt") or "").strip():
                 sys.exit(f"{i + 1}번째 항목에 prompt가 없습니다.")
             if str(x.get("cut")) not in want:
-                sys.exit(f"{i + 1}번째 항목의 cut 번호 {x.get('cut')} 는 이 할 일의 컷({', '.join(sorted(want))})이 아닙니다.")
+                sys.exit(f"{i + 1}번째 항목의 cut 번호 {x.get('cut')} 는 이 할 일의 샷({', '.join(sorted(want))})이 아닙니다.")
         return len(arr)
     if t.get("kind") == "sceneinfo":
         if not isinstance(res, dict) or not str(res.get("title") or "").strip():
@@ -220,12 +220,12 @@ def check_result(t, res):
         if cuts is None:
             return None
         if not isinstance(cuts, list) or not cuts:
-            sys.exit('cuts는 [{"cut": 번호, "imgPrompt": ...}, ...] 배열이어야 합니다(컷을 안 바꾸면 빼세요).')
+            sys.exit('cuts는 [{"cut": 번호, "imgPrompt": ...}, ...] 배열이어야 합니다(샷을 안 바꾸면 빼세요).')
         if not (res.get("sceneId") or t.get("sceneId")):
             sys.exit("이 요청에는 장면 위치가 없어 cuts를 넣을 수 없습니다. sceneId를 함께 넣거나 cuts를 빼세요.")
         for i, x in enumerate(cuts):
             if not isinstance(x, dict) or x.get("cut") is None:
-                sys.exit(f"cuts {i + 1}번째 항목에 cut(컷 번호)이 없습니다.")
+                sys.exit(f"cuts {i + 1}번째 항목에 cut(샷 번호)이 없습니다.")
             fields = [k for k in x if k in NOTE_CUT_FIELDS]
             if not fields:
                 sys.exit(f"cuts {i + 1}번째 항목에 바꿀 칸이 없습니다({', '.join(NOTE_CUT_FIELDS)} 중).")
@@ -244,7 +244,7 @@ def print_task(t):
     print("\n## 입력(prompt)\n" + (t.get("prompt") or ""))
     print("\n## 결과 형식(output)\n" + (t.get("output") or ""))
     if t.get("kind") == "note" and "cuts" not in (t.get("guide") or ""):
-        print("\n## 컷 반영(옛 앱에서 담긴 요청에도 적용)\n" + NOTE_CUTS_HINT)
+        print("\n## 샷 반영(옛 앱에서 담긴 요청에도 적용)\n" + NOTE_CUTS_HINT)
 
 
 def main(a):
