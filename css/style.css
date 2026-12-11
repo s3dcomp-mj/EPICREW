@@ -412,7 +412,7 @@
   .sb-check input:hover{border-color:#fff;}
   .sb-check input:checked{background:#f2f2f2;border-color:#f2f2f2;}
   .sb-check input:checked::after{content:"";width:5px;height:9px;border:solid #141414;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-1px);}
-  .sb-thumb{position:relative;aspect-ratio:var(--frame-ar,16 / 9);background:#0e0e0e;overflow:hidden;}
+  .sb-thumb{flex-shrink:0;position:relative;aspect-ratio:var(--frame-ar,16 / 9);background:#0e0e0e;overflow:hidden;}
   .sb-img{position:absolute;inset:0;}
   .sb-img svg{width:100%;height:100%;display:block;}
   .sb-img.zoomable{cursor:zoom-in;}
@@ -909,7 +909,7 @@
   .cg-promptbar{flex:0 0 auto;border-top:1px solid var(--line-soft);background:#121212;padding:14px 18px;}
   .cg-promptinner{max-width:820px;margin:0 auto;display:flex;gap:10px;align-items:flex-end;background:#1a1a1a;border:1px solid #2f2f2f;border-radius:14px;padding:10px 10px 10px 14px;}
   .cg-promptinner:focus-within{border-color:#E8843C;}
-  #cg-prompt{flex:1;background:transparent;border:0;color:var(--text);font-family:inherit;font-size:14px;line-height:1.5;padding:6px 0;outline:none;resize:none;max-height:120px;}
+  #cg-prompt,#lg-prompt{flex:1;background:transparent;border:0;color:var(--text);font-family:inherit;font-size:14px;line-height:1.5;padding:6px 0;outline:none;resize:none;max-height:120px;}
   .cg-send{flex:0 0 auto;height:40px;padding:0 18px;border-radius:11px;border:0;background:#E8843C;color:#3a1c06;font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
   .cg-send:hover{filter:brightness(1.06);}
   .cg-hint{max-width:820px;margin:8px auto 0;font-size:14px;color:var(--muted-2);text-align:center;}
@@ -2140,3 +2140,17 @@
   .sbup-chips button.on{background:var(--accent-dim);border-color:var(--accent-2);color:var(--text);}
   .sbup-note{font-size:14px;color:var(--muted-2);line-height:1.5;}
   #sbup-ok:disabled{opacity:.45;cursor:default;}
+
+  /* ===== 심플화 (2026-12-11) ===== */
+  /* API 고급 기능: 설정 > API (고급)에서 켤 때만 보인다 */
+  body:not(.adv-on) .adv{display:none!important;}
+  .sb-card>*{flex-shrink:0;}
+  /* 새 작품 창 (한 화면) */
+  .ne-step .ne-h{margin-bottom:18px;}
+  .ne-types{display:flex;flex-wrap:wrap;gap:8px;}
+  .ne-type{height:38px;padding:0 16px;border-radius:19px;background:var(--panel-2);border:1px solid var(--line);color:var(--text-2);font-family:inherit;font-size:14px;cursor:pointer;}
+  .ne-type:hover{color:var(--text);}
+  .ne-type.on{border-color:var(--accent-2);background:var(--accent-dim);color:var(--text);}
+  .ne-note{font-size:14px;color:var(--muted-2);}
+  .ne-opt-note{font-size:14px;color:var(--muted-2);}
+  .sb-grid:not(.list){grid-auto-rows:max-content;align-content:start;}

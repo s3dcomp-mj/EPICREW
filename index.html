@@ -18,7 +18,7 @@
   <div id="index">
     <div class="idx-head">
       <div class="idx-brand">
-        <span class="idx-word"><b>EPIC</b><i>CREW</i></span>
+        <span class="idx-word"><b>EPI</b><i>CREW</i></span>
       </div>
     </div>
     <div class="idx-body">
@@ -157,7 +157,6 @@
         <button class="trail-ic" data-rail="scn" title="스토리"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10.5h18M7.5 6 6 10.5M12.5 6 11 10.5M17.5 6 16 10.5"/></svg></button>
         <button class="trail-ic" data-rail="trash" title="휴지통"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg></button>
         <button class="trail-ic" data-rail="settings" title="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13a7.7 7.7 0 0 0 0-2l1.8-1.3-1.8-3.1-2.1.8a7.5 7.5 0 0 0-1.8-1L15 3H9l-.4 2.4a7.5 7.5 0 0 0-1.8 1l-2.1-.8-1.8 3.1L4.6 11a7.7 7.7 0 0 0 0 2l-1.8 1.3 1.8 3.1 2.1-.8a7.5 7.5 0 0 0 1.8 1L9 21h6l.4-2.4a7.5 7.5 0 0 0 1.8-1l2.1.8 1.8-3.1z"/></svg></button>
-        <button class="trail-ic" data-rail="guide" title="제작 가이드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.2-2.7 4"/><circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/></svg></button>
       </div>
       <div class="tree-foot" id="tree-foot">
         <div class="tree-actions" id="tree-actions"></div>
@@ -430,12 +429,14 @@
       <header><span class="tag">설정</span><span class="ttl" id="set-ttl">API 연결</span>
         <button class="x" id="set-x" aria-label="닫기">×</button></header>
       <div class="set-tabs">
-        <button class="set-tab on" data-settab="api">API 연결</button>
+        <button class="set-tab on" data-settab="cloud">클라우드 저장<span class="set-dot" id="set-cloud-dot"></span></button>
         <button class="set-tab" data-settab="backup">백업·복원</button>
-        <button class="set-tab" data-settab="cloud">클라우드 저장<span class="set-dot" id="set-cloud-dot"></span></button>
+        <button class="set-tab" data-settab="api">API (고급)</button>
       </div>
       <div class="set-body" data-setpane="api">
-        <p class="set-desc">영상·이미지 생성에 사용할 API 키를 입력하세요. 키는 이 브라우저에만 저장됩니다.</p>
+        <p class="set-desc">EPICREW는 API 키 없이 <b>할 일 목록</b>(Claude 구독)으로 모든 기능을 쓸 수 있어요. API 크레딧으로 바로 실행하고 싶을 때만 아래를 켜세요.</p>
+        <label class="set-check"><input type="checkbox" id="set-adv"> API 기능 쓰기 <small>(켜면 ‘API로 바로 실행’ 버튼과 AI 채팅 탭이 보여요)</small></label>
+        <p class="set-desc">키는 이 브라우저에만 저장됩니다.</p>
         <div class="set-field">
           <label for="set-anthropic">Anthropic (Claude) API 키 — 오케스트레이터</label>
           <input id="set-anthropic" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
@@ -718,71 +719,48 @@
   <div id="newepic">
     <div class="ne-box">
       <button class="ne-close" id="ne-close" aria-label="닫기">✕</button>
-      <div class="ne-step" id="ne-step1">
-        <div class="ne-h">새 Epic 만들기</div>
-        <div class="ne-sub">제작하려는 콘텐츠 유형을 선택하세요</div>
-        <div class="ne-grid">
-          <button class="ne-opt" data-type="movie" data-label="영화">
-            <span class="ne-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10.5h18M7.5 6 6 10.5M12.5 6 11 10.5M17.5 6 16 10.5"/></svg></span>
-            <span class="ne-ko">영화</span><span class="ne-en">Movie</span></button>
-          <button class="ne-opt" data-type="series" data-label="드라마">
-            <span class="ne-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
-            <span class="ne-ko">드라마</span><span class="ne-en">Series</span></button>
-          <button class="ne-opt" data-type="animation" data-label="애니메이션">
-            <span class="ne-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10" r="1.1" fill="currentColor" stroke="none"/><path d="M8.5 14.5s1.4 1.6 3.5 1.6 3.5-1.6 3.5-1.6"/></svg></span>
-            <span class="ne-ko">애니메이션</span><span class="ne-en">Animation</span></button>
-          <button class="ne-opt" data-type="webtoon" data-label="웹툰">
-            <span class="ne-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span>
-            <span class="ne-ko">웹툰</span><span class="ne-en">Webtoon</span></button>
-          <button class="ne-opt" data-type="ad" data-label="광고">
-            <span class="ne-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M14 8s2 1.5 2 4-2 4-2 4M17.5 5.5s3 2.5 3 6.5-3 6.5-3 6.5"/></svg></span>
-            <span class="ne-ko">광고</span><span class="ne-en">Advertisement</span></button>
-        </div>
-      </div>
-      <div class="ne-step" id="ne-step2" hidden>
-        <button class="ne-back" id="ne-back">← 유형 다시 선택</button>
-        <div class="ne-h">기획 정보 입력</div>
-        <span id="ne-typelabel" hidden></span>
+      <div class="ne-step" id="ne-step2">
+        <div class="ne-h">새 작품 만들기</div>
         <div class="ne-form">
-          <label class="ne-field">
-            <span class="ne-lab">작품명 <i>*</i></span>
-            <input class="ne-input" id="ne-name" type="text" autocomplete="off">
-          </label>
-          <label class="ne-field">
-            <span class="ne-lab">로그라인</span>
-            <textarea class="ne-ta" id="ne-logline" placeholder="한 문장으로 작품의 핵심을 설명해보세요"></textarea>
-          </label>
+          <div class="ne-field">
+            <span class="ne-lab">어떤 작품인가요?</span>
+            <div class="ne-types" id="ne-types">
+              <button type="button" class="ne-type" data-type="movie" data-label="영화">영화</button>
+              <button type="button" class="ne-type" data-type="series" data-label="드라마">드라마</button>
+              <button type="button" class="ne-type" data-type="animation" data-label="애니메이션">애니메이션</button>
+              <button type="button" class="ne-type" data-type="webtoon" data-label="웹툰">웹툰</button>
+              <button type="button" class="ne-type" data-type="ad" data-label="광고">광고</button>
+            </div>
+          </div>
           <div class="ne-field" id="ne-format-wrap">
-            <span class="ne-lab">길이 · 형식</span>
+            <span class="ne-lab">길이</span>
             <div class="ne-formats" id="ne-formats"></div>
           </div>
           <label class="ne-field">
-            <span class="ne-lab">제작 규격</span>
+            <span class="ne-lab">제목 <i>*</i></span>
+            <input class="ne-input" id="ne-name" type="text" autocomplete="off">
+          </label>
+          <label class="ne-field">
+            <span class="ne-lab">한 줄 이야기 <small class="ne-opt-note">(선택)</small></span>
+            <textarea class="ne-ta" id="ne-logline" placeholder="예: 정년퇴직 날 밤, 혼자 남아 책상을 정리하는 남자의 마지막 퇴근길"></textarea>
+            <span class="ne-note">적어 두면 이 한 줄로 이야기 초안을 쓰고 장면까지 나누는 일이 할 일 목록에 담겨요.</span>
+          </label>
+          <label class="ne-field">
+            <span class="ne-lab">화면비</span>
             <select class="ne-sel" id="ne-spec">
-              <option value="16:9 · 4K">16:9 · 4K</option>
-              <option value="2.39:1 · 4K">2.39:1 (시네마스코프) · 4K</option>
-              <option value="16:9 · FHD">16:9 · FHD</option>
-              <option value="9:16 · FHD">9:16 (세로) · FHD</option>
-              <option value="1:1 · FHD">1:1 (정방형) · FHD</option>
+              <option value="16:9 · 4K">가로 16:9</option>
+              <option value="2.39:1 · 4K">영화 와이드 2.39:1</option>
+              <option value="9:16 · FHD">세로 9:16 (쇼츠·릴스)</option>
+              <option value="1:1 · FHD">정사각 1:1</option>
             </select>
           </label>
-          <div class="ne-row">
-            <label class="ne-field">
-              <span class="ne-lab">제작 시작일</span>
-              <input class="ne-input" id="ne-start-date" type="date">
-            </label>
-            <label class="ne-field">
-              <span class="ne-lab">제작 종료일</span>
-              <input class="ne-input" id="ne-end-date" type="date">
-            </label>
-          </div>
-          <label class="ne-check"><input type="checkbox" id="ne-autosplit" checked><span>시작과 동시에 스토리 초안을 장면으로 자동 분할</span></label>
-          <label class="ne-check"><input type="checkbox" id="ne-draftapi"><span>초안을 API로 바로 쓰기 (크레딧 사용, 끄면 할 일 목록에 담겨요)</span></label>
+          <label class="ne-check adv"><input type="checkbox" id="ne-draftapi"><span>초안을 API로 바로 쓰기 (크레딧 사용)</span></label>
         </div>
         <button class="ne-start" id="ne-start">시작하기</button>
       </div>
     </div>
   </div>
+
   <div id="toast"></div>
   <div id="docmenu" class="ctxmenu">
     <button data-act="rename">제목 바꾸기</button>

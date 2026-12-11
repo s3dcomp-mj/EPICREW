@@ -82,12 +82,12 @@
      저장 형식은 하나(작품 > 문서들 > 장면 > 컷)이고, 유형에 따라 '문서' 단계의 이름·숨김, 컷/칸 이름, 영상 단계, 기본 화면비만 달라진다.
      그래서 유형을 바꿔도 데이터는 그대로다. projectMeta.format 이 비어 있으면(예전 작품) 드라마 롱폼처럼 '화'로 보인다. */
   const FORMATS={
-    film_short:  {label:"영화 · 단편",       unit:"",     cut:"컷", aspect:"2.39:1 (시네마스코프)", tree:"작품 > 장면 > 컷"},
-    film_feature:{label:"영화 · 장편",       unit:"시퀀스", cut:"컷", aspect:"2.39:1 (시네마스코프)", tree:"작품 > 시퀀스 > 장면 > 컷"},
-    drama_short: {label:"드라마 · 숏폼",     unit:"화",    cut:"컷", aspect:"9:16 (세로)", tree:"시리즈 > 화 > 장면 > 컷"},
-    drama_long:  {label:"드라마 · 롱폼",     unit:"화",    cut:"컷", aspect:"16:9", tree:"시리즈 > 화 > 장면 > 컷"},
-    anim_short:  {label:"애니메이션 · 숏",   unit:"",     cut:"컷", aspect:"16:9", tree:"작품 > 장면 > 컷"},
-    anim_long:   {label:"애니메이션 · 롱",   unit:"화",    cut:"컷", aspect:"16:9", tree:"시리즈 > 화 > 장면 > 컷"},
+    film_short:  {desc:"한 편으로 끝나는 짧은 영화",label:"영화 · 단편",       unit:"",     cut:"컷", aspect:"2.39:1 (시네마스코프)", tree:"작품 > 장면 > 컷"},
+    film_feature:{desc:"긴 영화 · 장면을 시퀀스로 묶어요",label:"영화 · 장편",       unit:"시퀀스", cut:"컷", aspect:"2.39:1 (시네마스코프)", tree:"작품 > 시퀀스 > 장면 > 컷"},
+    drama_short: {desc:"1~3분짜리 짧은 화 여러 개",label:"드라마 · 숏폼",     unit:"화",    cut:"컷", aspect:"9:16 (세로)", tree:"시리즈 > 화 > 장면 > 컷"},
+    drama_long:  {desc:"30분 이상 긴 화 여러 개",label:"드라마 · 롱폼",     unit:"화",    cut:"컷", aspect:"16:9", tree:"시리즈 > 화 > 장면 > 컷"},
+    anim_short:  {desc:"한 편으로 끝나는 짧은 애니",label:"애니메이션 · 숏",   unit:"",     cut:"컷", aspect:"16:9", tree:"작품 > 장면 > 컷"},
+    anim_long:   {desc:"여러 화로 된 시리즈",label:"애니메이션 · 롱",   unit:"화",    cut:"컷", aspect:"16:9", tree:"시리즈 > 화 > 장면 > 컷"},
     ad:          {label:"광고",              unit:"버전",  cut:"컷", aspect:"16:9", tree:"작품 > 버전 > 장면 > 컷"},
     webtoon:     {label:"웹툰",              unit:"화",    cut:"칸", aspect:"세로 스크롤 (웹툰)", tree:"시리즈 > 화 > 장면 > 칸", noVideo:true}
   };
@@ -1125,14 +1125,24 @@
     const tree=$("#p-tree"); if(!tree){tp.style.left="0px";return;}
     tp.style.left=Math.max(0,Math.round(tree.getBoundingClientRect().right)+8)+"px";
   }
+  /* API 고급 기능: 끄면(기본) 'API로 바로 실행'·AI 채팅·오케스트레이터 선택 등 API 전용 화면을 숨긴다(.adv). */
+  const ADV_KEY="epicrew_adv_api";
+  function advOn(){ try{ return Store.getItem(ADV_KEY)==="1"; }catch(_){ return false; } }
+  function applyAdv(){
+    const on=advOn(); document.body.classList.toggle("adv-on",on);
+    const cb=$("#set-adv"); if(cb)cb.checked=on;
+    if(!on&&typeof aiTab==="function"){ const ch=$("#ai-pane-chat"); if(ch&&!ch.hidden)aiTab("todo"); }
+  }
+  { const cb=$("#set-adv"); if(cb)cb.addEventListener("change",()=>{ try{Store.setItem(ADV_KEY,cb.checked?"1":"0");}catch(_){} applyAdv(); toast(cb.checked?"API 기능을 켰어요.":"API 기능을 껐어요. 할 일 목록으로 모두 쓸 수 있어요."); }); }
+  applyAdv();
   const API_KEY_STORE="epicrew_apikeys";
   function loadApiKeys(){ try{return JSON.parse(Store.getItem(API_KEY_STORE))||{};}catch(_){return {};} }
   function openSettings(){
     const k=loadApiKeys();
     const an=$("#set-anthropic"), hg=$("#set-higgs"), gg=$("#set-google");
     if(an)an.value=k.anthropic||""; if(hg)hg.value=k.higgsfield||""; if(gg)gg.value=k.google||"";
+    applyAdv();
     $("#settings").classList.add("show");
-    if(an)setTimeout(()=>an.focus(),30);
   }
   function closeSettings(){$("#settings").classList.remove("show");}
   function saveSettings(){
@@ -1311,7 +1321,6 @@
     const el=$("#tree-actions"); if(!el)return;
     el.innerHTML=
       '<button class="tact" data-settings="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13a7.7 7.7 0 0 0 0-2l1.8-1.3-1.8-3.1-2.1.8a7.5 7.5 0 0 0-1.8-1L15 3H9l-.4 2.4a7.5 7.5 0 0 0-1.8 1l-2.1-.8-1.8 3.1L4.6 11a7.7 7.7 0 0 0 0 2l-1.8 1.3 1.8 3.1 2.1-.8a7.5 7.5 0 0 0 1.8 1L9 21h6l.4-2.4a7.5 7.5 0 0 0 1.8-1l2.1.8 1.8-3.1z"/></svg></span><span class="tl">설정</span></button>'+
-      '<button class="tact" data-guide="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.2-2.7 4"/><circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/></svg></span><span class="tl">제작 가이드</span></button>'+
       '<button class="tact" data-aichat="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.3 0-2.6-.3-3.7-.8L4 21l1.4-4.5A8.5 8.5 0 1 1 21 12z"/></svg></span><span class="tl">AI채팅</span></button>';
   }
   $("#tree-actions").addEventListener("click",e=>{
@@ -3049,7 +3058,8 @@
     ta.addEventListener("input",()=>{ta.style.height="48px";ta.style.height=Math.min(160,ta.scrollHeight)+"px";});
     if(startBtn) startBtn.addEventListener("click",startFromIdea);
     function openPop(){ if(pop)pop.classList.add("show"); render(); setTimeout(()=>{try{ta.focus();}catch(_){}} ,60); }
-    function fromHome(){ const t=(homeTa&&homeTa.value||"").trim(); if(!t)return; homeTa.value=""; homeTa.style.height=""; openPop(); ask(t); }
+    // 홈 입력창: 쓴 한 줄을 '한 줄 이야기'로 넣고 새 작품 창을 연다(API 없이 시작).
+    function fromHome(){ const t=(homeTa&&homeTa.value||"").trim(); if(!t)return; homeTa.value=""; homeTa.style.height=""; neIdeaPrefill={title:"",logline:t}; openNewEpic(); }
     if(homeSend) homeSend.addEventListener("click",fromHome);
     if(homeTa){
       homeTa.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();fromHome();}});
@@ -3065,7 +3075,7 @@
     const box=$("#ne-formats"), wrap=$("#ne-format-wrap"); if(!box)return;
     const list=NE_FORMATS[newEpicType]||[];
     if(wrap)wrap.hidden=list.length<2;
-    box.innerHTML=list.map(k=>'<button type="button" class="ne-fmt'+(k===newEpicFormat?" on":"")+'" data-fmt="'+k+'"><b>'+esc(FORMATS[k].label.split(" · ").pop())+'</b><small>'+esc(FORMATS[k].tree)+'</small></button>').join("");
+    box.innerHTML=list.map(k=>'<button type="button" class="ne-fmt'+(k===newEpicFormat?" on":"")+'" data-fmt="'+k+'"><b>'+esc(FORMATS[k].label.split(" · ").pop())+'</b><small>'+esc(FORMATS[k].desc||FORMATS[k].tree)+'</small></button>').join("");
   }
   function neSetFormat(k){
     newEpicFormat=k; neRenderFormats();
@@ -3073,10 +3083,23 @@
     const want=a.startsWith("2.39")?"2.39:1":(a.startsWith("9:16")||k==="webtoon")?"9:16":"16:9";
     const i=[...sel.options].findIndex(o=>o.value.startsWith(want)); if(i>=0)sel.selectedIndex=i;
   }
-  function neShowStep(n){
-    $("#ne-step1").hidden=(n!==1); $("#ne-step2").hidden=(n!==2);
+  // 새 작품 창(한 화면): 유형 → 길이 → 제목 → 한 줄 이야기 → 화면비
+  function neSetType(type){
+    const b=document.querySelector('#ne-types .ne-type[data-type="'+type+'"]'); if(!b)return;
+    newEpicType=type; newEpicLabel=b.dataset.label||b.textContent.trim();
+    document.querySelectorAll("#ne-types .ne-type").forEach(x=>x.classList.toggle("on",x===b));
+    neSetFormat((NE_FORMATS[newEpicType]||[])[0]||"");
   }
-  function openNewEpic(){ const p=$("#ideapop"); if(p)p.classList.remove("show"); newEpicType=null; newEpicLabel=""; neShowStep(1); $("#newepic").classList.add("show"); }
+  function openNewEpic(){
+    const p=$("#ideapop"); if(p)p.classList.remove("show");
+    const pf=neIdeaPrefill;
+    $("#ne-name").value=(pf&&pf.title)?pf.title:"";
+    $("#ne-logline").value=(pf&&pf.logline)?pf.logline:"";
+    const dr=$("#ne-draftapi"); if(dr)dr.checked=false;
+    neSetType("movie");
+    $("#newepic").classList.add("show");
+    setTimeout(()=>$("#ne-name").focus(),30);
+  }
   function closeNewEpic(){ $("#newepic").classList.remove("show"); }
   async function neStart(){
     const name=($("#ne-name").value||"").trim();
@@ -3084,11 +3107,10 @@
     newEpicPlan={
       type:newEpicType, typeLabel:newEpicLabel, title:name,
       logline:($("#ne-logline").value||"").trim(),
-      spec:$("#ne-spec").value,
-      startDate:$("#ne-start-date").value, endDate:$("#ne-end-date").value
+      spec:$("#ne-spec").value
     };
     const transcript=neIdeaPrefill&&neIdeaPrefill.transcript;
-    const autoSplit=$("#ne-autosplit").checked, draftApi=$("#ne-draftapi").checked;
+    const autoSplit=true, draftApi=advOn()&&$("#ne-draftapi").checked;
     neIdeaPrefill=null;
     closeNewEpic(); newProject();
     { const sp=String(newEpicPlan.spec||"").split(" · ");
@@ -3130,20 +3152,7 @@
     $("#ne-close").addEventListener("click",closeNewEpic);
     ne.addEventListener("click",e=>{ if(e.target===ne)closeNewEpic(); });
     document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&ne.classList.contains("show"))closeNewEpic(); });
-    ne.querySelectorAll(".ne-opt").forEach(b=>b.addEventListener("click",()=>{
-      newEpicType=b.dataset.type; newEpicLabel=b.dataset.label||b.querySelector(".ne-ko").textContent.trim();
-      $("#ne-typelabel").textContent=newEpicLabel;
-      const pf=neIdeaPrefill;
-      $("#ne-name").value=(pf&&pf.title)?pf.title:"";
-      $("#ne-logline").value=(pf&&pf.logline)?pf.logline:"";
-      $("#ne-spec").selectedIndex=0;
-      neSetFormat((NE_FORMATS[newEpicType]||[])[0]||"");
-      $("#ne-start-date").value=""; $("#ne-end-date").value="";
-      $("#ne-autosplit").checked=true;
-      neShowStep(2);
-      setTimeout(()=>$("#ne-name").focus(),30);
-    }));
-    $("#ne-back").addEventListener("click",()=>neShowStep(1));
+    { const tb=$("#ne-types"); if(tb)tb.addEventListener("click",e=>{ const b=e.target.closest("[data-type]"); if(b)neSetType(b.dataset.type); }); }
     { const fb=$("#ne-formats"); if(fb)fb.addEventListener("click",e=>{ const b=e.target.closest("[data-fmt]"); if(b)neSetFormat(b.dataset.fmt); }); }
     $("#ne-start").addEventListener("click",neStart);
     $("#ne-name").addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();neStart();} });

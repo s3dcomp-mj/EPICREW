@@ -25,9 +25,9 @@
     if (name === "cloud") renderCloud();
   }
   document.querySelectorAll(".set-tab").forEach(function (b) { b.addEventListener("click", function () { showTab(b.dataset.settab); }); });
-  // 설정을 열 때마다 첫 탭(API)에서 시작
+  // 설정을 열 때마다 첫 탭(클라우드 저장)에서 시작
   var settingsEl = $("#settings");
-  if (settingsEl) new MutationObserver(function () { if (settingsEl.classList.contains("show") && !settingsEl.dataset.keepTab) showTab("api"); delete settingsEl.dataset.keepTab; })
+  if (settingsEl) new MutationObserver(function () { if (settingsEl.classList.contains("show") && !settingsEl.dataset.keepTab) showTab("cloud"); delete settingsEl.dataset.keepTab; })
     .observe(settingsEl, { attributes: true, attributeFilter: ["class"] });
   function openTab(name) { if (settingsEl) settingsEl.dataset.keepTab = "1"; if (E.openSettings) E.openSettings(); showTab(name); }
 
