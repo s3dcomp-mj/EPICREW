@@ -2154,3 +2154,7 @@
   .ne-note{font-size:14px;color:var(--muted-2);}
   .ne-opt-note{font-size:14px;color:var(--muted-2);}
   .sb-grid:not(.list){grid-auto-rows:max-content;align-content:start;}
+  /* '장면으로 나누기' 버튼: 아이콘만 있던 동그라미 → 글자가 보이는 알약 버튼 */
+  .fab{width:auto;height:46px;border-radius:23px;padding:0 18px 0 14px;gap:8px;}
+  .fab .fab-ic svg{width:20px;height:20px;}
+  .fab-lbl{font-size:14px;white-space:nowrap;}

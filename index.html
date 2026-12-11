@@ -59,7 +59,7 @@
       <div class="sj-steps" id="sj-steps"></div>
       <div class="sj-preview" id="sj-preview" hidden></div>
       <div class="sj-foot" id="sj-foot" hidden>
-        <span class="sj-saved">✓ 산출물에 저장되었습니다</span>
+        <span class="sj-saved">✓ 내보낸 파일에 저장했어요</span>
         <span class="grow"></span>
         <button class="sj-btn" id="sj-close">닫기</button>
       </div>
@@ -206,11 +206,11 @@
           <textarea id="editor" spellcheck="false" placeholder="여기에 스토리를 작성하세요.
 
 · 드래그한 부분을 장면·대사·본문·주석으로 지정할 수 있습니다.
-· 가운데 ‘장면 분석’으로 자동 분할됩니다."></textarea>
+· 다 쓰면 아래 ‘장면으로 나누기’를 누르세요."></textarea>
         </div>
       </div>
       <input type="file" id="file-load" accept="application/json,.json,.txt" style="display:none">
-      <button class="fab" id="btn-analyze"><span class="fab-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h9"/><path d="M17.5 16.5l1.6 1.6 3-3.2"/></svg></span><span class="fab-tip">AI가 스토리를 분석하여 장면을 생성합니다</span></button>
+      <button class="fab" id="btn-analyze"><span class="fab-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h9"/><path d="M17.5 16.5l1.6 1.6 3-3.2"/></svg></span><span class="fab-lbl">장면으로 나누기</span></button>
     </section>
 
     <div class="gutter" data-g="2" role="separator" aria-orientation="vertical" tabindex="0" aria-label="스토리/장면 너비 조절"></div>
@@ -227,7 +227,7 @@
       <div class="pbody" id="scenes-body">
         <div class="empty">
           <div class="big">아직 분석된 장면이 없습니다</div>
-          <div class="sub">왼쪽에 스토리를 작성하고 ‘장면 분석’을 누르면 장면 단위로 자동 분할됩니다.</div>
+          <div class="sub">왼쪽에 이야기를 쓰고 ‘장면으로 나누기’를 누르면 장면이 나뉘어요.</div>
         </div>
       </div>
     </section>
@@ -297,7 +297,7 @@
         <input type="file" id="pp-char-file" accept="image/*" hidden>
       </div>
       <div class="pp-section">
-        <div class="pp-sec-title">산출물 <span class="pp-sec-sub">스킬로 만든 스토리보드·시트가 여기에 쌓입니다</span></div>
+        <div class="pp-sec-title">내보낸 파일 <span class="pp-sec-sub">스토리보드에서 ‘덱 내보내기’로 만든 파일이 여기에 모여요</span></div>
         <div class="pp-deliv-grid" id="pp-deliv"></div>
       </div>
     </div>
@@ -359,7 +359,7 @@
 
   <div id="sbshotedit">
     <div class="sse-modal">
-      <div class="sse-head"><span class="sse-title">샷 편집</span><button class="sse-x" id="sse-x" aria-label="닫기">×</button></div>
+      <div class="sse-head"><span class="sse-title">컷 편집</span><button class="sse-x" id="sse-x" aria-label="닫기">×</button></div>
       <div class="sse-body">
         <div class="sse-preview">
           <div class="sse-stage">
@@ -438,7 +438,7 @@
         <label class="set-check"><input type="checkbox" id="set-adv"> API 기능 쓰기 <small>(켜면 ‘API로 바로 실행’ 버튼과 AI 채팅 탭이 보여요)</small></label>
         <p class="set-desc">키는 이 브라우저에만 저장됩니다.</p>
         <div class="set-field">
-          <label for="set-anthropic">Anthropic (Claude) API 키 — 오케스트레이터</label>
+          <label for="set-anthropic">Anthropic (Claude) API 키</label>
           <input id="set-anthropic" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
         </div>
         <div class="set-field">
@@ -544,8 +544,8 @@
     </div>
     <div class="ai-full">
       <div class="ai-head">
-        <select id="ai-model" class="ai-model" title="오케스트레이터 선택">
-          <option value="" disabled>오케스트레이터 선택</option>
+        <select id="ai-model" class="ai-model adv" title="AI 채팅에 쓸 모델">
+          <option value="" disabled>모델 선택</option>
           <option value="claude-opus-5-5">Claude Opus 5.5</option>
           <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
           <option value="claude-fable-5-1">Claude Fable 5.1</option>
@@ -637,7 +637,7 @@
   </div>
   <!-- AI 버튼 공통 선택창: 기본은 할 일 목록에 담기, API로 바로 실행은 보조 -->
   <div id="routepop">
-    <div class="co-h" id="rp-h">장면 분석</div>
+    <div class="co-h" id="rp-h">장면으로 나누기</div>
     <button class="btn primary" id="rp-todo">할 일 목록에 담기</button>
     <div class="co-note">API 비용 없이 Claude 구독으로 처리해요</div>
     <button class="co-api" id="rp-api" title="API 키로 지금 바로 실행해요 (크레딧 사용)">API로 바로 실행</button>

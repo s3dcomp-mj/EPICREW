@@ -699,12 +699,12 @@
     status:"준비",startText:s.startText||""})); }
   btnAnalyze.addEventListener("click",()=>{
     if(!editor.value.trim()){toast("먼저 스토리를 작성하세요.",true);return;}
-    openRoute(btnAnalyze,"장면 분석",{todo:delegateScenes,api:analyzeScenes});
+    openRoute(btnAnalyze,"장면으로 나누기",{todo:delegateScenes,api:analyzeScenes});
   });
   async function analyzeScenes(){
     const text=editor.value.trim();
     if(!text){toast("먼저 스토리를 작성하세요.",true);return;}
-    if(scenes.length>0 && !(await confirmDialog("장면 분석을 다시 실행하면 지금 장면과 컷은 휴지통으로 옮겨집니다(휴지통에서 되살릴 수 있어요). 계속하시겠습니까?")))return;
+    if(scenes.length>0 && !(await confirmDialog("장면을 다시 나누면 지금 장면과 컷은 휴지통으로 옮겨집니다(휴지통에서 되살릴 수 있어요). 계속하시겠습니까?")))return;
     btnAnalyze.classList.add("loading"); btnAnalyze.disabled=true;
     blurActiveEditable();
     scenesBody.innerHTML=loadingHTML("장면을 분할하는 중…");
@@ -719,9 +719,9 @@
       renderScenes();renderCuts();updateHighlight();
       toast(scenes.length+"개 장면으로 분할했습니다.");
     }catch(e){
-      if(e&&e.message===AI_CANCELLED){ renderScenes(); toast("장면 분석을 취소했습니다."); return; }
+      if(e&&e.message===AI_CANCELLED){ renderScenes(); toast("장면 나누기를 취소했습니다."); return; }
       scenesBody.innerHTML='<div class="empty"><div class="big">분석에 실패했습니다</div><div class="sub">'+esc(e.message)+' — 잠시 후 다시 시도하세요.</div></div>';
-      toast("장면 분석 실패: "+e.message,true);
+      toast("장면 나누기 실패: "+e.message,true);
     }finally{btnAnalyze.classList.remove("loading"); btnAnalyze.disabled=false; hideBusy();}
   }
 
@@ -753,7 +753,7 @@
     blurActiveEditable();
     renderTree();
     sceneCount.textContent=scenes.length; $("#cl-scenes").textContent=scenes.length;
-    if(!scenes.length){scenesBody.innerHTML='<div class="empty"><div class="big">아직 분석된 장면이 없습니다</div><div class="sub">왼쪽에 스토리를 작성하고 ‘장면 분석’을 누르세요.</div></div>';return;}
+    if(!scenes.length){scenesBody.innerHTML='<div class="empty"><div class="big">아직 장면이 없어요</div><div class="sub">왼쪽에 이야기를 쓰고 ‘장면으로 나누기’를 누르세요.</div></div>';return;}
     const wrap=document.createElement("div");wrap.className="list";
     scenes.forEach(s=>{
       const c=document.createElement("div");
@@ -1223,7 +1223,7 @@
       const n=scs.reduce((m,x)=>m+((cbs[x.id]||[]).length),0);
       return { pic:"",
         main: tpPath([proj,fromEp])+
-          '<div class="tp-desc">장면 분석을 다시 하기 전 장면 '+scs.length+'개 ('+cutWord()+' '+n+'개) — 복원하면 지금 장면과 서로 바뀌어요</div>'+
+          '<div class="tp-desc">장면을 다시 나누기 전 장면 '+scs.length+'개 ('+cutWord()+' '+n+'개) — 복원하면 지금 장면과 서로 바뀌어요</div>'+
           '<div class="tp-scenes">'+scs.slice(0,8).map(x=>'<span>S#'+x.number+' '+esc(stripSlug(x.title||""))+'</span>').join('')+(scs.length>8?'<span>외 '+(scs.length-8)+'개</span>':'')+'</div>' };
     }
     const d=t.data||{};
@@ -1546,7 +1546,7 @@
                  title,memo(사용자 추가 요청),guide(지침),prompt(입력),output(결과 형식),result,error,doneAt,appliedAt}
      새 작업 종류: TASK_KINDS에 {label, apply(task)→설명}을 추가하고 할 일을 담는 버튼만 만들면 된다. */
   const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
-  const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 분석", apply:applyScenesTask},
+  const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 나누기", apply:applyScenesTask},
     split:{label:"컷 나누기", apply:applySplitTask}, frames:{label:"그림 생성", apply:applyFramesTask},
     sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"그림 프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask} };
   const NOTE_GUIDE="사용자가 EPICREW 앱에서 남긴 자유 요청이다. 아래 [앱 위치]의 작품·장면을 대상으로 요청을 처리하라. "+
@@ -1722,12 +1722,12 @@
     if(!(await ctNeedCloud()))return;
     const doc=active(); if(!doc)return;
     if(ctasks.some(t=>(t.status==="pending"||t.status==="draft")&&t.kind==="scenes"&&t.docId===doc.id&&t.projectId===curProjectId)){
-      openTodo(); toast("이 스토리 장면 분석은 이미 할 일 목록에 있어요."); return; }
+      openTodo(); toast("이 이야기 장면 나누기는 이미 할 일 목록에 있어요."); return; }
     if(scenes.length&&!(await confirmDialog("Claude가 장면을 나눠 오면 지금 장면과 컷은 휴지통으로 옮겨지고 새 장면으로 바뀝니다(휴지통에서 되살릴 수 있어요). 할 일 목록에 담을까요?","담기")))return;
     saveActiveFromUI(); persistLocal();
     const ep=epLabel(doc);
     await ctAdd({kind:"scenes",projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:doc.id,docLabel:ep,
-      title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+"장면 분석",
+      title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+"장면 나누기",
       guide:SCENE_SYS.replace("반드시 JSON 배열만 출력. 마크다운·코드펜스·여분 텍스트 금지.","결과는 아래 결과 형식의 JSON 배열 하나로 낸다."),
       prompt:"다음 스토리를 장면(Scene) 단위로 분할해줘.\n\n"+text,
       output:"JSON 배열 [ {number, title, summary, description, characters, location, startText}, … ]"});
@@ -2011,7 +2011,7 @@
     if(drafts.length)h+='<div class="td-sec">보낼 일 '+drafts.length+'</div>'+drafts.map((t,i)=>ctItemHTML(t,i,drafts.length)).join("");
     if(pend.length)h+='<div class="td-sec">Claude가 하는 중 '+pend.length+'</div>'+pend.map(t=>ctItemHTML(t)).join("");
     if(rest.length)h+='<div class="td-sec">끝난 일</div>'+rest.slice(0,15).map(t=>ctItemHTML(t)).join("");
-    box.innerHTML=h||'<div class="td-empty">아직 담긴 일이 없어요.<br>장면 분석·컷 생성·컷 나누기 버튼이나<br>아래 입력창으로 담아 두세요.</div>';
+    box.innerHTML=h||'<div class="td-empty">아직 담긴 일이 없어요.<br>화면의 AI 버튼이나<br>아래 입력창으로 담아 두세요.</div>';
   }
   $("#td-sent").addEventListener("click",async e=>{ const b=e.target.closest("#td-copy"); if(b&&ctLastSent){ ctLastSent.copied=await copyText(ctLastSent.phrase); b.textContent=ctLastSent.copied?"복사됨 ✓":"복사 실패"; } });
   $("#td-list").addEventListener("change",async e=>{
@@ -3315,7 +3315,7 @@
   function renderDeliverables(){
     const box=$("#pp-deliv"); if(!box)return;
     const list=ensureDeliverables();
-    if(!list.length){box.innerHTML='<div class="pp-deliv-empty">아직 산출물이 없습니다. 스토리보드 워크스페이스에서 ‘스토리보드 덱 내보내기’로 만들어 보세요.</div>';return;}
+    if(!list.length){box.innerHTML='<div class="pp-deliv-empty">아직 내보낸 파일이 없어요. 스토리보드 워크스페이스에서 ‘스토리보드 덱 내보내기’로 만들어 보세요.</div>';return;}
     let h="";
     list.forEach(d=>{ const dt=new Date(d.ts); const ds=(dt.getMonth()+1)+"/"+dt.getDate();
       h+='<div class="pp-deliv-card" data-did="'+d.id+'">'+
@@ -3331,7 +3331,7 @@
       card.addEventListener("click",()=>{const d=(projectMeta.deliverables||[]).find(x=>x.id===id); if(d)openLightbox(d.svg);});
       const del=card.querySelector("[data-ddel]");
       if(del)del.addEventListener("click",async e=>{e.stopPropagation();
-        if(!(await confirmDialog("이 산출물을 삭제할까요?")))return;
+        if(!(await confirmDialog("이 파일을 삭제할까요?")))return;
         projectMeta.deliverables=(projectMeta.deliverables||[]).filter(x=>x.id!==id); persistLocal(); renderDeliverables();
       });
     });
@@ -3653,7 +3653,7 @@
            (cur&&cur.by==="upload"?'<span class="sb-src" title="밖에서 만들어 올린 그림">'+esc(upSrcLabel(cur))+'</span>':'')+
            (total>1?'<div class="sb-pager"><button data-pg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-pg="1">→</button></div>':'')+
          '</div>'+
-         '<div class="sb-meta"><div class="sb-label">'+(cutWord()==="칸"?"칸 ":"Shot. ")+String(c.number).padStart(2,"0")+'</div>'+
+         '<div class="sb-meta"><div class="sb-label">'+(cutWord()+" ")+String(c.number).padStart(2,"0")+'</div>'+
            '<div class="sb-desc" data-desc>'+esc(c.description||c.prompt||"—")+'</div>'+
            '</div>'+
          '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic" data-act="up" title="밖에서 만든 그림 올리기 (그림 파일을 이 카드에 끌어놓아도 돼요)">'+UP_ICON+'</button><button class="sb-fbtn ic del" data-act="trash" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
@@ -4263,7 +4263,7 @@
     const c=swCutArr()[i]; if(!c)return;
     sseIdx=i;
     const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId);
-    $("#sse-scenehead").textContent = sc ? ("S#"+sc.number+" · "+stripSlug(sc.title)+"    ·    Shot. "+String(c.number).padStart(2,"0")) : ("Shot. "+String(c.number).padStart(2,"0"));
+    $("#sse-scenehead").textContent = sc ? ("S#"+sc.number+" · "+stripSlug(sc.title)+"  ·  "+cutWord()+" "+String(c.number).padStart(2,"0")) : (cutWord()+" "+String(c.number).padStart(2,"0"));
     $("#sse-desc").value=c.description||"";
     $("#sse-shot").value=c.shot||"";
     $("#sse-camera").value=c.camera||"";
@@ -4824,7 +4824,7 @@
     const row=(k,val,id)=>'<div class="lbi-row"><span class="k">'+k+'</span><span class="v"'+(id?' id="'+id+'"':'')+'>'+(val?esc(val):'—')+'</span></div>';
     const bytes=lbBytes(v);
     side.innerHTML=
-      '<div class="lbi-title">'+(cutWord()==="칸"?"칸 ":"Shot. ")+String(c.number||"").padStart(2,"0")+' · '+esc(stageLabel(info.stage))+'</div>'+
+      '<div class="lbi-title">'+(cutWord()+" ")+String(c.number||"").padStart(2,"0")+' · '+esc(stageLabel(info.stage))+'</div>'+
       '<div class="lbi-sec">'+
         row("버전",(info.total?(info.idx+1)+" / "+info.total:"")+(info.idx===info.total-1?" (대표)":""))+
         row("만든 곳",where)+
