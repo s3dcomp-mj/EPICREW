@@ -502,7 +502,7 @@
   .sw-canvasbtn{height:24px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted);
     font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;}
   .sw-canvasbtn:hover{color:var(--text);border-color:#3a3a3a;}
-  /* 샷 카드 파이프 인디케이터 */
+  /* 컷 카드 파이프 인디케이터 */
   .sw-pipe{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:2px;}
   .sw-pipe i.pd{width:7px;height:7px;border-radius:50%;background:#333;display:block;transition:background .12s;}
   .sw-pipe i.pd.part{background:var(--muted);}
@@ -629,7 +629,7 @@
     color:var(--text-2);font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;}
   .sw-genprompt:hover{background:#2a2a2a;color:var(--text);}
   .sw-genprompt:disabled{opacity:.6;cursor:default;}
-  /* 좌측 샷 리스트 흑백 */
+  /* 좌측 컷 리스트 흑백 */
   #sw-cuts .sw-cut .n{color:var(--text-2);}
   #sw-cuts .sw-cut.sel{border-color:#5a5a5a;background:var(--panel-2);}
   #sw-cuts .sw-scenecard{display:flex;gap:11px;border:1px solid var(--accent-line);border-radius:11px;padding:11px;margin-bottom:11px;
@@ -670,7 +670,7 @@
   #sw-cuts .sw-setup-f input[readonly]{background:transparent;border-color:transparent;padding-left:2px;color:var(--text);cursor:default;}
   #sw-cuts .sw-setup-f input[readonly]::placeholder{color:var(--muted-2);}
   #sw-cuts .sw-setup-f.wide{grid-column:1/-1;}
-  /* ===== 샷 리스트 (하위 계층) ===== */
+  /* ===== 컷 리스트 (하위 계층) ===== */
   #sw-cuts{padding-top:0;}
   .sw-col.left .sw-colhead{height:26px;}
   #sw-cuts .sw-cutlist{position:relative;padding-left:15px;margin-top:10px;}
@@ -2083,7 +2083,7 @@
   #cloudwelcome .cw-foot{justify-content:flex-end;}
 
 
-  /* ===== 샷별 그림 프롬프트 (스토리보드 그림용, 영어) ===== */
+  /* ===== 컷별 그림 프롬프트 (스토리보드 그림용, 영어) ===== */
   .ct-c.c-con .ctv-ip{width:100%;color:var(--muted);font-size:14px;line-height:1.45;outline:0;margin-top:4px;}
   .ct-c .ctv-ip:empty::before{content:attr(data-ph);color:var(--muted-2);}
   .ct-c .ctv-ip:focus{background:rgba(160,160,160,.07);color:var(--text);}
@@ -2102,7 +2102,7 @@
   .sse-img img.up-img{object-fit:contain;background:#0a0a0a;}
   .sb-src{position:absolute;left:8px;bottom:8px;z-index:2;max-width:60%;padding:3px 8px;border-radius:6px;background:#0d0d0d;border:1px solid var(--line);color:var(--text-2);font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;}
   .sb-card.updrop,.sb-ctrow.updrop{outline:2px dashed var(--accent-2);outline-offset:-3px;}
-  .sb-card.updrop .sb-thumb::after{content:"여기에 놓으면 이 샷에 올려요";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0d0d0de6;color:var(--text);font-size:14px;z-index:3;}
+  .sb-card.updrop .sb-thumb::after{content:"여기에 놓으면 이 컷에 올려요";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0d0d0de6;color:var(--text);font-size:14px;z-index:3;}
   .sb-grid.updrop{outline:2px dashed var(--line);outline-offset:-6px;border-radius:12px;}
   .sb-lbtn.ic svg{display:block;margin:0 auto;}
   .sb-fbtn.ic svg{display:block;margin:0 auto;}
