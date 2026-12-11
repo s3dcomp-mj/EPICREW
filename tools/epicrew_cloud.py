@@ -29,7 +29,8 @@
   split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}]),
   imgprompts(컷별 스토리보드 그림 프롬프트, 영어, 결과=[{"cut": 번호, "prompt": "English prompt"}]),
   sceneinfo(새 장면 정리, 결과={title,summary,description,characters,location}),
-  draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도), note(결과={"reply": 글} — 컷을 만들거나 고치는 요청이면 "cuts": [{"cut": 번호, imgPrompt/prompt/description… 바꿀 칸}] 도 함께, 앱이 그 장면 컷에 바로 넣음).
+  draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도),
+  asset(자산 화면의 인물·장소 시트 묘사, 결과={"prompt": "한국어 2~4문장 묘사"} — 앱이 그 인물/장소의 묘사 칸에 넣음), note(결과={"reply": 글} — 컷을 만들거나 고치는 요청이면 "cuts": [{"cut": 번호, imgPrompt/prompt/description… 바꿀 칸}] 도 함께, 앱이 그 장면 컷에 바로 넣음).
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -207,6 +208,10 @@ def check_result(t, res):
             sys.exit('초안 결과는 {"text": "본문"} 객체여야 합니다.')
         if t.get("withScenes") and not isinstance(res.get("scenes"), list):
             print("참고: 장면 분할도 요청된 할 일인데 scenes 배열이 없습니다.")
+        return None
+    if t.get("kind") == "asset":
+        if not isinstance(res, dict) or not str(res.get("prompt") or "").strip():
+            sys.exit('자산 묘사 결과는 {"prompt": "묘사"} 객체여야 합니다.')
         return None
     if t.get("kind") == "note":
         if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
