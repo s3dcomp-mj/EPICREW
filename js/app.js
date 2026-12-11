@@ -71,9 +71,9 @@
     a.chars.forEach(c=>chips.push('<span class="as-chip"><i class="as-th">'+(c.img?'<img src="'+c.img+'" alt="">':(c.svg||''))+'</i>'+esc(c.name)+'</span>'));
     if(a.loc)chips.push('<span class="as-chip loc"><i class="as-th">'+(a.loc.img?'<img src="'+a.loc.img+'" alt="">':(a.loc.svg||''))+'</i>'+esc(a.loc.name)+'</span>');
     if(a.style)chips.push('<span class="as-chip sty">🎨 시리즈 스타일</span>');
-    const miss=a.missing.length?'<span class="as-miss" title="인물 메뉴에 같은 이름으로 등록하면 자동으로 붙어요">미등록: '+esc(a.missing.join(", "))+'</span>':'';
+    const miss=a.missing.length?'<span class="as-miss" data-goassets="1" title="눌러서 자산에 추가하면 이 장면 컷에 자동으로 붙어요">자산에 없음: '+esc(a.missing.join(", "))+'</span>':'';
     if(!chips.length&&!miss)return "";
-    return '<div class="as-row"><span class="as-lbl">자동 첨부</span>'+(chips.join("")||'<span class="as-none">없음</span>')+miss+'</div>';
+    return '<div class="as-row"><span class="as-lbl">자동으로 붙는 것</span>'+(chips.join("")||'<span class="as-none">없음</span>')+miss+'</div>';
   }
   /* ===== 에피소드(=스토리 문서) 표시 이름 =====
      작품 = 시리즈, 작품 안의 스토리 문서 = 에피소드. 순서대로 1화, 2화… 로 부른다.
@@ -977,25 +977,10 @@
     h+='<div class="tnode home-row" data-home="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.2 12 4l9 7.2"/><path d="M5 9.8V20h14V9.8"/><path d="M9.5 20v-5h5v5"/></svg><span class="tlbl">홈으로</span></div>';
     h+='<div class="tdiv"></div>';
     const {chars,locs}=charLocSets();
-    h+='<div class="tnode group'+(onPlan?" active":"")+'" data-index="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9h17M9 9v11.5"/></svg></span><span class="tlbl">기획</span></div>';
-    h+='<div class="tdiv"></div>';
-    const gC=treeOpen.has("grp-char")||filtering;
-    h+=group("grp-char","인물",projectCast.chars.length,gC,"char");
-    if(gC){
-      h+='<div class="tnode leaf" data-castnav="casting" style="padding-left:12px"><span class="tw"><svg class="leafico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></svg></span><span class="tlbl">캐릭터 생성</span></div>';
-      h+='<div class="tnode leaf" data-castnav="board" style="padding-left:12px"><span class="tw"><svg class="leafico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="16" rx="1.5"/><rect x="13" y="4" width="7" height="9" rx="1.5"/></svg></span><span class="tlbl">캐릭터 보드</span></div>';
-      h+='<div class="tnode leaf" data-castnav="rel" style="padding-left:12px"><span class="tw"><svg class="leafico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.7 8.8 10.6 16M16.3 8.8 13.4 16M8 7h8"/></svg></span><span class="tlbl">관계도</span></div>';
-    }
-    h+='<div class="tdiv"></div>';
-    const gL=treeOpen.has("grp-loc")||filtering;
-    h+=group("grp-loc","장소",projectLocs.locs.length,gL,"loc");
-    if(gL){
-      h+='<div class="tnode leaf" data-locnav="gen" style="padding-left:12px"><span class="tw"><svg class="leafico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/></svg></span><span class="tlbl">장소 생성</span></div>';
-      h+='<div class="tnode leaf" data-locnav="board" style="padding-left:12px"><span class="tw"><svg class="leafico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="16" rx="1.5"/><rect x="13" y="4" width="7" height="9" rx="1.5"/></svg></span><span class="tlbl">장소 보드</span></div>';
-    }
+    h+='<div class="tnode group'+(onPlan?" active":"")+'" data-index="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9h17M9 9v11.5"/></svg></span><span class="tlbl">작품 홈</span></div>';
     h+='<div class="tdiv"></div>';
     const gS=treeOpen.has("grp-scn")||filtering;
-    h+=group("grp-scn",unitGroupLabel(),scenarios.length,gS,"scn");
+    h+=group("grp-scn",fmt().unit?unitGroupLabel():"이야기",scenarios.length,gS,"scn");
     if(gS){
       const onSW=$("#sw")&&$("#sw").classList.contains("show");
       scenarios.forEach(sc=>{
@@ -1013,6 +998,9 @@
         });
       });
     }
+    h+='<div class="tdiv"></div>';
+    { const onAs=$("#castpage")&&$("#castpage").classList.contains("show")&&castView==="assets";
+      h+='<div class="tnode group'+(onAs?" active":"")+'" data-assets="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M17 21s4-3.6 4-6.3a4 4 0 1 0-8 0c0 2.7 4 6.3 4 6.3z"/></svg></span><span class="tlbl">자산 · 인물과 장소</span><span class="gcount">'+(projectCast.chars.length+projectLocs.locs.length)+'</span></div>'; }
     h+='<div class="tdiv"></div>';
     h+='<div class="tnode group trashbtn" data-trash="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg></span><span class="tlbl">휴지통</span><span class="gcount">'+trash.length+'</span></div>';
     h+='</div>'; treeBody.innerHTML=h;
@@ -1345,7 +1333,7 @@
       return;}
     if(e.target.closest("[data-home]")){goIndex();return;}
     if(e.target.closest("[data-index]")){openPlanPage();return;}
-    if(e.target.closest("[data-guide]")){toast("제작 가이드는 준비 중입니다.");return;}
+    if(e.target.closest("[data-assets]")){openCastPage("assets");renderTree();return;}
     if(e.target.closest("[data-trash]")){openTrashPage();return;}
     const cnav=e.target.closest("[data-castnav]"); if(cnav){openCastPage(cnav.dataset.castnav);return;}
     const lnav=e.target.closest("[data-locnav]"); if(lnav){openLocPage(lnav.dataset.locnav);return;}
@@ -1549,7 +1537,7 @@
   const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
   const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 나누기", apply:applyScenesTask},
     split:{label:"컷 나누기", apply:applySplitTask}, frames:{label:"그림 생성", apply:applyFramesTask},
-    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"그림 프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask} };
+    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"그림 프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask}, asset:{label:"자산 묘사", apply:applyAssetTask} };
   const NOTE_GUIDE="사용자가 EPICREW 앱에서 남긴 자유 요청이다. 아래 [앱 위치]의 작품·장면을 대상으로 요청을 처리하라. "+
     "필요하면 `python3 tools/epicrew_cloud.py project <작품 id>`로 작품 내용을 읽어 참고한다. 작품 데이터는 직접 고치지 말고, "+
     "사용자가 바로 읽을 결과(다듬은 글·아이디어·목록 등)를 한국어로 reply에 적는다. "+
@@ -1716,6 +1704,36 @@
     return r;
   }
   function ctFindDoc(docs,t){ const d=(docs||[]).find(x=>x.id===t.docId); if(!d)throw new Error("에피소드(문서)를 찾을 수 없어요(지워졌을 수 있어요)."); return d; }
+  // 자산 묘사 담기: 대본에서 그 인물·장소가 나오는 장면을 모아 시트용 묘사를 써 달라고 한다. 결과 {"prompt": "묘사"}
+  async function delegateAssetDesc(kind,x){
+    if(!(await ctNeedCloud()))return;
+    if(ctasks.some(t=>(t.status==="pending"||t.status==="draft")&&t.kind==="asset"&&t.assetId===x.id&&t.projectId===curProjectId)){ openTodo(); toast("이미 할 일 목록에 있어요."); return; }
+    saveActiveFromUI(); persistLocal();
+    const word=kind==="char"?"인물":"장소", lines=[];
+    scenarios.forEach(d=>(d.scenes||[]).forEach(sc=>{
+      const hit=kind==="char"?assetNames(sc.characters).some(n=>assetMatch([x],n)):assetMatch([x],sc.location);
+      if(hit)lines.push((epLabel(d)?epLabel(d)+" ":"")+"S#"+sc.number+" "+stripSlug(sc.title||"")+" — "+(sc.summary||"")+(sc.description?" "+sc.description:""));
+    }));
+    const prompt="[작품] "+((projectTitle||"").trim()||"(제목 없음)")+(projectMeta.logline?"\n로그라인: "+projectMeta.logline:"")+
+      (String(projectMeta.seriesStyle||"").trim()?"\n작품 스타일: "+projectMeta.seriesStyle:"")+
+      "\n\n["+word+"] "+x.name+(String(x.prompt||"").trim()?"\n지금 묘사: "+x.prompt:"")+
+      "\n\n[이 "+word+"이 나오는 장면]\n"+(lines.join("\n")||"(장면 정보 없음 — 작품 내용을 읽어 참고)");
+    const guide=kind==="char"
+      ?"이 인물의 캐릭터 시트용 외형 묘사를 쓴다. 나이대·체형·얼굴 특징·헤어·의상·소품을 구체적으로, 모든 컷에서 똑같이 유지할 수 있게 쓴다. 한국어 2~4문장. 필요하면 `python3 tools/epicrew_cloud.py project <작품 id>`로 대본을 읽는다."
+      :"이 장소의 로케이션 시트용 묘사를 쓴다. 공간 구조·크기·주요 소품·재질·빛(시간대별)·색감·분위기를 구체적으로, 모든 컷에서 같은 공간으로 보이게 쓴다. 한국어 2~4문장. 필요하면 `python3 tools/epicrew_cloud.py project <작품 id>`로 대본을 읽는다.";
+    await ctAdd({kind:"asset",assetKind:kind,assetId:x.id,assetName:x.name,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",
+      title:((projectTitle||"").trim()||"작품")+" · "+word+" ‘"+x.name+"’ 묘사",guide,prompt,output:"JSON 객체 {\"prompt\": \"묘사\"}"});
+  }
+  function applyAssetTask(t){
+    const p=String((t.result&&t.result.prompt)||"").trim(); if(!p)throw new Error("Claude가 보낸 묘사가 비어 있어요.");
+    const pick=(cast,locs)=>{ const list=t.assetKind==="char"?(cast&&cast.chars):(locs&&locs.locs); const x=(list||[]).find(y=>y.id===t.assetId);
+      if(!x)throw new Error("그 "+(t.assetKind==="char"?"인물":"장소")+"을 찾을 수 없어요(지워졌을 수 있어요)."); x.prompt=p; };
+    if(t.projectId===curProjectId){ pick(projectCast,projectLocs); persistLocal();
+      if($("#castpage").classList.contains("show")&&castView==="assets")renderAssets($("#cst-view")); }
+    else { const d=readProjectData(t.projectId); if(!d)throw new Error("작품을 찾을 수 없어요.");
+      pick(d.projectCast,d.projectLocs); Store.setItem(PDATA_PREFIX+t.projectId, JSON.stringify(d)); }
+    return (t.assetName||"")+" 묘사";
+  }
   // 장면 분석 담기: 앱의 '장면 분석'과 같은 지침·입력(지금 스토리 전체)을 담는다.
   async function delegateScenes(){
     const text=editor.value.trim();
@@ -2789,11 +2807,11 @@
     if(r==="index"){openPlanPage();return;}
     if(r==="trash"){openTrashPage();return;}
     if(r==="settings"){openSettings();return;}
-    if(r==="guide"){toast("제작 가이드는 준비 중입니다.");return;}
+    if(r==="assets"){openCastPage("assets");renderTree();return;}
     if($("#charpage").classList.contains("show"))closeCharPage();
     collapsed.tree=false; normalize(); applyLayout();
     if($("#sw").classList.contains("show"))swReposition();
-    treeOpen.add(r==="scn"?"grp-scn":(r==="char"?"grp-char":"grp-loc")); renderTree();
+    treeOpen.add("grp-scn"); renderTree();
   }));
 
   /* 한 패널을 조절하면 양쪽 그룹이 비율대로 함께 조절(유기적) */
@@ -3414,7 +3432,7 @@
     const pa=$("#pp-assets");
     if(pa)pa.addEventListener("click",e=>{
       const b=e.target.closest("[data-ppasset]"); if(!b)return;
-      closePlanPage(); if(b.dataset.ppasset==="char")openCastPage("board"); else openLocPage("board");
+      closePlanPage(); openCastPage("assets"); renderTree();
     });
   }
   // 기획 화면: 시리즈 공용 자산(인물·장소) 한눈에 보기 + 각 인물이 등장하는 에피소드
@@ -3804,6 +3822,8 @@
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
     document.querySelectorAll("#castpage .cst-tab").forEach(b=>b.classList.toggle("on",b.dataset.castview===castView));
+    $("#castpage").classList.toggle("assets",castView==="assets");
+    { const k=$("#castpage .cst-kind"); if(k)k.textContent=castView==="assets"?"자산":"인물"; }
     $("#castpage").classList.add("show");
     cstReposition();
     renderCastView();
@@ -3818,10 +3838,83 @@
   function charThumb(c){ return c.img?'<img src="'+c.img+'" alt="">':(c.svg||''); }
   function renderCastView(){
     const v=$("#cst-view"); if(!v)return;
-    if(castView==="casting")renderCasting(v);
+    if(castView==="assets")renderAssets(v);
+    else if(castView==="casting")renderCasting(v);
     else if(castView==="board")renderBoard(v);
     else renderRelMap(v);
   }
+  /* ===== 자산: 인물 · 장소 한 화면 (2026-12-11 심플화) =====
+     projectCast.chars / projectLocs.locs 를 카드로 보여 준다. 여기 적은 '묘사'(prompt)와 사진(img)이
+     장면의 등장인물·장소 이름으로 찾아져 컷·그림 요청에 자동으로 붙는다(assetSheetBlock).
+     대본(장면)에 나오지만 아직 없는 이름은 위에 '추가' 칩으로 보여 준다. */
+  function assetMissingNames(kind){
+    const list=kind==="char"?projectCast.chars:projectLocs.locs, out=[];
+    scenarios.forEach(d=>(d.scenes||[]).forEach(sc=>{
+      const names=kind==="char"?assetNames(sc.characters):((sc.location||"").trim()?[(sc.location||"").trim()]:[]);
+      names.forEach(n=>{ if(!assetMatch(list,n)&&!out.includes(n))out.push(n); });
+    }));
+    return out;
+  }
+  function assetAdd(kind,name){
+    const nm=String(name||"").trim()||(kind==="char"?"새 인물":"새 장소");
+    if(kind==="char")projectCast.chars.push({id:nid("char"),name:nm,role:"none",prompt:""});
+    else projectLocs.locs.push({id:nid("locx"),name:nm,role:"none",prompt:""});
+  }
+  function assetCardHTML(x,kind){
+    const th=x.img?'<img src="'+x.img+'" alt="">':(x.svg?x.svg:'<span class="as2-ph">사진 올리기</span>');
+    return '<div class="as2-card" data-akind="'+kind+'" data-aid="'+x.id+'">'+
+      '<button class="as2-th" data-aup="1" title="그림 파일 올리기 (캐릭터 시트·장소 사진)">'+th+'</button>'+
+      '<div class="as2-body">'+
+        '<input class="as2-name" data-af="name" value="'+esc(x.name||"")+'" placeholder="이름" autocomplete="off">'+
+        '<textarea class="as2-desc" data-af="prompt" rows="4" placeholder="'+(kind==="char"?"외형·나이·의상·헤어. 이 인물이 나오는 컷 그림에 그대로 붙어요":"공간 구조·소품·빛·분위기. 이 장소가 나오는 컷 그림에 그대로 붙어요")+'">'+esc(x.prompt||"")+'</textarea>'+
+        '<div class="as2-foot"><button class="as2-btn" data-aai="1">AI에게 묘사 맡기기</button><span class="grow"></span><button class="as2-del" data-adel="1" title="삭제">삭제</button></div>'+
+      '</div></div>';
+  }
+  function renderAssets(v){
+    const sec=(kind,label,list)=>{
+      const miss=assetMissingNames(kind);
+      return '<section class="as2-sec"><div class="as2-h"><span class="as2-t">'+label+' '+list.length+'</span>'+
+        '<button class="as2-addbtn" data-anew="'+kind+'">＋ 직접 추가</button></div>'+
+        (miss.length?'<div class="as2-miss"><span class="as2-miss-l">대본에 나오는 '+label+'</span>'+miss.map(n=>'<button class="as2-chip" data-aaddname="'+esc(n)+'" data-akind="'+kind+'">＋ '+esc(n)+'</button>').join("")+
+          (miss.length>1?'<button class="as2-chip all" data-aaddall="'+kind+'">모두 추가</button>':'')+'</div>':'')+
+        (list.length?'<div class="as2-grid">'+list.map(x=>assetCardHTML(x,kind)).join("")+'</div>'
+          :'<div class="as2-empty">아직 없어요. 위의 이름을 누르거나 ‘직접 추가’로 만들어 주세요.</div>')+
+      '</section>';
+    };
+    v.innerHTML='<div class="as2-wrap"><p class="as2-intro">인물·장소를 한 번 정해 두면, 그 이름이 나오는 장면의 컷·그림 요청에 사진과 묘사가 자동으로 붙어요.</p>'+
+      sec("char","인물",projectCast.chars)+sec("loc","장소",projectLocs.locs)+'</div>';
+  }
+  document.addEventListener("click",e=>{ if(e.target.closest("[data-goassets]")){ openCastPage("assets"); renderTree(); } });
+  function assetFind(kind,id){ return (kind==="char"?projectCast.chars:projectLocs.locs).find(x=>x.id===id); }
+  let assetUpTarget=null;
+  (function(){
+    const v=$("#cst-view"); if(!v)return;
+    const fi=document.createElement("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; document.body.appendChild(fi);
+    fi.addEventListener("change",()=>{ const f=fi.files&&fi.files[0]; const t=assetUpTarget; fi.value=""; if(!f||!t)return;
+      ppResizeImage(f,1024,0.86,url=>{ const x=assetFind(t.kind,t.id); if(!x)return; x.img=url; persistLocal(); if(castView==="assets")renderAssets(v); toast("그림을 올렸어요."); }); });
+    v.addEventListener("click",async e=>{
+      if(castView!=="assets")return;
+      const nw=e.target.closest("[data-anew]"); if(nw){ assetAdd(nw.dataset.anew,""); persistLocal(); renderAssets(v); renderTree();
+        const cards=v.querySelectorAll('.as2-card[data-akind="'+nw.dataset.anew+'"] .as2-name'); const last=cards[cards.length-1]; if(last){last.focus();last.select();} return; }
+      const an=e.target.closest("[data-aaddname]"); if(an){ assetAdd(an.dataset.akind,an.dataset.aaddname); persistLocal(); renderAssets(v); renderTree(); return; }
+      const aa=e.target.closest("[data-aaddall]"); if(aa){ assetMissingNames(aa.dataset.aaddall).forEach(n=>assetAdd(aa.dataset.aaddall,n)); persistLocal(); renderAssets(v); renderTree(); return; }
+      const card=e.target.closest(".as2-card"); if(!card)return;
+      const kind=card.dataset.akind, id=card.dataset.aid, x=assetFind(kind,id); if(!x)return;
+      if(e.target.closest("[data-aup]")){ assetUpTarget={kind,id}; fi.click(); return; }
+      if(e.target.closest("[data-adel]")){
+        if(!(await confirmDialog("‘"+(x.name||"")+"’을(를) 지울까요? 이 이름이 나오는 컷에 더 이상 자동으로 붙지 않아요.","지우기")))return;
+        if(kind==="char"){ projectCast.chars=projectCast.chars.filter(c=>c.id!==id); castCleanRels(); } else projectLocs.locs=projectLocs.locs.filter(l=>l.id!==id);
+        persistLocal(); renderAssets(v); renderTree(); return; }
+      if(e.target.closest("[data-aai]")){ delegateAssetDesc(kind,x); return; }
+    });
+    v.addEventListener("input",e=>{
+      if(castView!=="assets")return;
+      const f=e.target.closest("[data-af]"); const card=e.target.closest(".as2-card"); if(!f||!card)return;
+      const x=assetFind(card.dataset.akind,card.dataset.aid); if(!x)return;
+      x[f.dataset.af]=f.value; persistLocal();
+    });
+    v.addEventListener("change",e=>{ if(castView==="assets"&&e.target.closest('[data-af="name"]')){ renderTree(); } });
+  })();
   /* --- 캐스팅 --- */
   function renderCasting(v){
     const cs=projectCast.chars;

@@ -2168,3 +2168,36 @@
   .sbaimenu small{font-size:14px;color:var(--muted-2);}
   /* API 기능이 꺼져 있으면 오른쪽 패널 탭 줄은 제목처럼 보인다 */
   body:not(.adv-on) #ai-tabs .ai-tab.on{background:transparent;cursor:default;}
+  /* ===== 자산: 인물 · 장소 한 화면 ===== */
+  #castpage.assets .cst-tabs{display:none;}
+  .as2-wrap{max-width:1100px;margin:0 auto;padding:18px 24px 60px;overflow-y:auto;height:100%;box-sizing:border-box;}
+  .as2-intro{color:var(--muted);font-size:14px;margin:0 0 18px;}
+  .as2-sec{margin-bottom:34px;}
+  .as2-h{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px;}
+  .as2-t{font-size:14px;color:var(--text);}
+  .as2-addbtn{margin-left:auto;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text-2);font-family:inherit;font-size:14px;cursor:pointer;}
+  .as2-addbtn:hover{color:var(--text);}
+  .as2-miss{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px;}
+  .as2-miss-l{font-size:14px;color:var(--muted);margin-right:4px;}
+  .as2-chip{height:30px;padding:0 12px;border-radius:15px;border:1px dashed var(--line);background:transparent;color:var(--text-2);font-family:inherit;font-size:14px;cursor:pointer;}
+  .as2-chip:hover{border-style:solid;color:var(--text);}
+  .as2-chip.all{border-style:solid;background:var(--panel-2);}
+  .as2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}
+  .as2-card{display:flex;flex-direction:column;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+  .as2-th{display:flex;align-items:center;justify-content:center;aspect-ratio:16/10;border:0;padding:0;background:#0e0e0e;cursor:pointer;overflow:hidden;color:var(--muted);font-family:inherit;}
+  .as2-th img,.as2-th svg{width:100%;height:100%;object-fit:cover;display:block;}
+  .as2-ph{font-size:14px;color:var(--muted);}
+  .as2-th:hover .as2-ph{color:var(--text);}
+  .as2-body{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;}
+  .as2-name{height:34px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text);font-family:inherit;font-size:14px;padding:0 6px;margin:0 -6px;outline:none;}
+  .as2-name:hover,.as2-name:focus{border-color:var(--line);background:var(--panel);}
+  .as2-desc{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text-2);font-family:inherit;font-size:14px;line-height:1.5;padding:8px 10px;resize:vertical;outline:none;}
+  .as2-desc:focus{border-color:var(--accent-line);}
+  .as2-desc::placeholder{color:var(--muted-2);}
+  .as2-foot{display:flex;align-items:center;gap:8px;}
+  .as2-btn{height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text-2);font-family:inherit;font-size:14px;cursor:pointer;}
+  .as2-btn:hover{color:var(--text);background:var(--panel);}
+  .as2-del{height:30px;padding:0 8px;border:0;background:transparent;color:var(--muted-2);font-family:inherit;font-size:14px;cursor:pointer;}
+  .as2-del:hover{color:#e5484d;}
+  .as2-empty{color:var(--muted);font-size:14px;padding:10px 0;}
+  .as-miss[data-goassets]{cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
