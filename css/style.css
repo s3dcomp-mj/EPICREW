@@ -2159,7 +2159,6 @@
   .fab .fab-ic svg{width:20px;height:20px;}
   .fab-lbl{font-size:14px;white-space:nowrap;}
   .gone{display:none!important;}
-  #editor-toolbar .edivider{display:none;}
   /* 스토리보드 'AI에게 맡기기 ▾' 메뉴 */
   .sbaimenu{position:fixed;z-index:600;width:260px;display:none;flex-direction:column;gap:2px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.5);}
   .sbaimenu.show{display:flex;}
