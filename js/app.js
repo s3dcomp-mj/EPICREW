@@ -1594,12 +1594,12 @@
   }
   document.querySelectorAll("#ai-tabs .ai-tab").forEach(b=>b.addEventListener("click",()=>aiTab(b.dataset.aitab)));
   aiTab("todo"); // 처음 열 때는 할 일 목록이 먼저 보이게 (API 키 없이 Claude 구독으로 쓰는 게 기본)
-  async function ctAdd(t){
+  async function ctAdd(t,msg){
     t.v=1; t.id=ctNewId(); t.status="draft"; t.order=ctNextOrder(); t.createdAt=Date.now(); t.memo=t.memo||"";
     showBusy("할 일 목록에 담는 중…");
     try{ await ctSave(t); }catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return null; }
     hideBusy(); ctasks.push(t); openTodo(); ctPaint();
-    toast("할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
+    toast(msg||"할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
     return t;
   }
   // 컷 생성 담기: 앱의 '컷 생성'과 똑같은 지침·입력을 담는다.
@@ -1644,7 +1644,10 @@
   }
   function notePrompt(t){
     return "[요청]\n"+(t.memo||"").trim()+"\n\n[앱 위치]\n작품: "+t.projectTitle+" (id "+t.projectId+")"+
-      (t.docLabel?"\n문서: "+t.docLabel+" (id "+t.docId+")":"")+(t.sceneId?"\n장면: S#"+t.sceneNumber+" "+t.sceneTitle+" (id "+t.sceneId+")":"")+"\n보던 화면: "+t.where;
+      (t.docLabel?"\n문서: "+t.docLabel+" (id "+t.docId+")":"")+(t.sceneId?"\n장면: S#"+t.sceneNumber+" "+t.sceneTitle+" (id "+t.sceneId+")":"")+"\n보던 화면: "+t.where+
+      (t.target==="scene"?"\n\n[대상]\n사용자가 이 장면 카드를 끌어다 놓고 요청했다. 이 장면 전체가 대상이다.":"")+
+      (t.target==="cut"?"\n\n[대상]\n사용자가 이 컷 카드를 끌어다 놓고 요청했다. 대상은 위 장면의 컷 "+t.cutNumber+"번이다 (컷 설명: "+((t.cutKey||{}).description||"없음")+
+        ((t.cutKey||{}).dialogue?" / 대사: "+t.cutKey.dialogue:"")+"). 컷 내용을 바꾸면 cuts에 이 컷 번호로 낸다.":"");
   }
   async function addNote(){
     const inp=$("#td-input"), txt=(inp.value||"").trim();
@@ -1660,6 +1663,8 @@
   // 전달하기: 담아 둔 일을 모두 'Claude 대기'로 바꾸고 문구를 한 번에 복사한다.
   async function sendTodos(){
     const list=ctDrafts(); if(!list.length)return;
+    const empty=list.find(t=>t.kind==="note"&&!(t.memo||"").trim());
+    if(empty){ toast("‘"+(empty.targetLabel||empty.title)+"’에 시킬 일을 적어 주세요.",true); ctFocusMemo(empty.id); return; }
     if(!(await ctNeedCloud()))return;
     const now=Date.now();
     showBusy("Claude에게 전달하는 중…");
@@ -1995,6 +2000,7 @@
   const CT_MEMO_PH={note:"요청 내용",cuts:"추가 요청 (선택) 예: 손 클로즈업을 많이, 8컷 안으로",
     scenes:"추가 요청 (선택) 예: 장면 10개 안으로, 회상은 따로",split:"추가 요청 (선택) 예: 대사마다 한 컷씩",
     frames:"추가 요청 (선택) 예: 인물을 더 크게, 역광으로",sceneinfo:"추가 요청 (선택)",draft:"추가 요청 (선택) 예: 더 어둡게, 첫 장면은 회상으로"};
+  const CT_DROP_PH="무엇을 할까요? 예: 대사 다듬어줘, 그림 프롬프트 만들어줘";
   const CT_ST={draft:"담김",pending:"Claude 대기",done:"받는 중",applied:"완료",failed:"실패"};
   function ctTime(ms){ if(!ms)return ""; const d=new Date(ms); return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
   function ctItemHTML(t,i,n){
@@ -2002,10 +2008,10 @@
     const reply=t.kind==="note"&&t.result&&typeof t.result.reply==="string"?t.result.reply:"";
     return '<div class="td-item '+esc(t.status)+'" data-id="'+esc(t.id)+'">'+
       '<div class="td-row">'+(draft?'<span class="td-no">'+(i+1)+'</span>':'')+
-        '<div class="td-t"><span class="td-kind">'+esc(kind)+'</span>'+(draft&&t.kind==="note"?'<span style="color:var(--muted);font-weight:600">직접 쓴 요청</span>':esc(t.title||""))+'</div>'+
+        '<div class="td-t"><span class="td-kind">'+esc(kind)+'</span>'+(draft&&t.kind==="note"?(t.targetLabel?esc(t.targetLabel):'<span style="color:var(--muted);font-weight:600">직접 쓴 요청</span>'):esc(t.title||""))+'</div>'+
         (draft?'<div class="td-btns"><button data-a="up" title="위로"'+(i===0?" disabled":"")+'>↑</button><button data-a="down" title="아래로"'+(i===n-1?" disabled":"")+'>↓</button><button data-a="del" title="빼기">✕</button></div>':'')+
       '</div>'+
-      (draft?'<textarea class="td-memo" data-a="memo" rows="'+(t.kind==="note"?2:1)+'" placeholder="'+esc(CT_MEMO_PH[t.kind]||CT_MEMO_PH.cuts)+'">'+esc(t.memo||"")+'</textarea>'
+      (draft?'<textarea class="td-memo" data-a="memo" rows="'+(t.kind==="note"?2:1)+'" placeholder="'+esc(t.target?CT_DROP_PH:(CT_MEMO_PH[t.kind]||CT_MEMO_PH.cuts))+'">'+esc(t.memo||"")+'</textarea>'
         :(t.memo&&t.kind!=="note"?'<div class="td-meta">추가 요청: '+esc(t.memo)+'</div>':''))+
       (reply?'<div class="td-reply">'+esc(reply)+'</div>':'')+
       (t.error&&t.status==="failed"?'<div class="td-err">'+esc(t.error)+'</div>':'')+
@@ -2031,7 +2037,7 @@
     if(drafts.length)h+='<div class="td-sec">보낼 일 '+drafts.length+'</div>'+drafts.map((t,i)=>ctItemHTML(t,i,drafts.length)).join("");
     if(pend.length)h+='<div class="td-sec">Claude가 하는 중 '+pend.length+'</div>'+pend.map(t=>ctItemHTML(t)).join("");
     if(rest.length)h+='<div class="td-sec">끝난 일</div>'+rest.slice(0,15).map(t=>ctItemHTML(t)).join("");
-    box.innerHTML=h||'<div class="td-empty">아직 담긴 일이 없어요.<br>화면의 AI 버튼이나<br>아래 입력창으로 담아 두세요.</div>';
+    box.innerHTML=h||'<div class="td-empty">아직 담긴 일이 없어요.<br>장면·컷 카드를 여기로 끌어 놓거나<br>AI 버튼, 아래 입력창으로 담아 두세요.</div>';
   }
   /* ===== 맡긴 부분 표시 =====
      할 일 목록에 담긴(점선) 일과 Claude에게 전달한(실선) 일이 고칠 곳(장면·컷·자산·이야기)에 색 테두리를 두른다.
@@ -2041,7 +2047,7 @@
     let key=null, want=null, i=it?it.index:-1;
     if(t.kind==="frames"){ key=c=>cutGenText(c,t.stage); want=it.key; }
     else if(t.kind==="imgprompts"){ key=c=>String((c&&c.description)||"").trim(); want=it.key; }
-    else if(t.kind==="split"){ const k=t.cutKey||{}; const same=c=>c&&(c.description||"")===k.description&&(c.dialogue||"")===k.dialogue;
+    else if(t.kind==="split"||(t.kind==="note"&&t.cutKey)){ const k=t.cutKey||{}; const same=c=>c&&(c.description||"")===k.description&&(c.dialogue||"")===k.dialogue;
       return same(arr[t.cutIndex])?t.cutIndex:arr.findIndex(same); }
     if(!key)return (i>=0&&i<arr.length)?i:-1;
     return key(arr[i])===want?i:arr.findIndex(c=>key(c)===want);
@@ -2057,7 +2063,8 @@
       case "scenes": g.allScenes=true; break;
       case "draft": g.editor=true; if(t.withScenes)g.allScenes=true; break;
       case "cuts": g.scenes.push(t.sceneId); g.sceneCuts.push(t.sceneId); break;
-      case "sceneinfo": case "note": if(t.sceneId)g.scenes.push(t.sceneId); break;
+      case "sceneinfo": case "note": if(t.sceneId)g.scenes.push(t.sceneId);
+        if(t.kind==="note"&&t.cutKey){ const i=ctCutIdx(t,arr); if(i>=0)g.cuts.push({sid:t.sceneId,i}); } break;
       case "split": { g.scenes.push(t.sceneId); const i=ctCutIdx(t,arr); if(i>=0)g.cuts.push({sid:t.sceneId,i}); break; }
       case "frames": case "imgprompts": g.scenes.push(t.sceneId); (t.items||[]).forEach(it=>{ const i=ctCutIdx(t,arr,it); if(i>=0)g.cuts.push({sid:t.sceneId,i}); }); break;
     }
@@ -2109,7 +2116,7 @@
       if(t.docId&&t.docId!==activeId){ if(!scenarios.some(d=>d.id===t.docId)){ toast("그 에피소드를 찾을 수 없어요(지워졌을 수 있어요).",true); return; } switchScenario(t.docId); }
       const sc=t.sceneId&&scenes.find(s=>s.id===t.sceneId);
       if(t.sceneId&&!sc){ toast("그 장면을 찾을 수 없어요(지워졌거나 다시 나뉘었을 수 있어요).",true); return; }
-      const toBoard=sc&&["cuts","split","frames","imgprompts","note"].includes(t.kind);
+      const toBoard=sc&&["cuts","split","frames","imgprompts","note"].includes(t.kind)&&t.target!=="scene";
       if(toBoard){ if(selectedSceneId!==sc.id)selectScene(sc.id); openSceneWorkspace(sc.id); }
       else { ctCloseOverlays(); if($("#sw").classList.contains("show"))closeSceneWorkspace(); if(sc&&selectedSceneId!==sc.id)selectScene(sc.id); }
     }
@@ -2121,6 +2128,68 @@
       els.forEach(el=>{ el.classList.remove("ct-flash"); void el.offsetWidth; el.classList.add("ct-flash"); setTimeout(()=>el.classList.remove("ct-flash"),2400); });
     },120);
   }
+  /* ===== 카드 끌어다 할 일 목록에 놓기 =====
+     장면 카드·컷 카드를 오른쪽 할 일 목록에 끌어 놓으면 그 카드를 가리키는 '요청' 할 일이 담긴다(무엇을 할지는 메모 칸에 적음).
+     컷 카드는 원래 끌어서 순서를 바꾸던 것과 같은 끌기라, 다른 컷 위에 놓으면 순서 변경, 할 일 목록에 놓으면 할 일 담기. */
+  let ctDrag=null;
+  const CT_NODRAG='[contenteditable="true"],button,input,textarea,select,a,label,.sb-pager';
+  function ctDragSrc(el){
+    if(!el||!el.closest)return null;
+    const sc=el.closest(".scene.card[data-id]");
+    if(sc&&scenesBody.contains(sc))return sc.classList.contains("editing")?null:{el:sc,type:"scene",sid:sc.dataset.id};
+    const c=el.closest(".cut.card, .ct-row, .sb-card, .sb-ctrow"); if(!c)return null;
+    const x=ctCutEls().find(x=>x.el===c); return x?{el:c,type:"cut",sid:x.sid,i:x.i}:null;
+  }
+  document.addEventListener("mousedown",e=>{
+    if(e.button!==0||e.target.closest(CT_NODRAG))return;
+    const s=ctDragSrc(e.target); if(s)s.el.setAttribute("draggable","true");
+  },true);
+  document.addEventListener("mouseup",e=>{ const s=ctDragSrc(e.target); if(s&&!ctDrag)s.el.setAttribute("draggable","false"); },true);
+  document.addEventListener("dragstart",e=>{
+    const s=ctDragSrc(e.target); if(!s||s.el!==e.target)return;
+    ctDrag=s;
+    const dt=e.dataTransfer;
+    if(!dt.types||!dt.types.length){ dt.effectAllowed="copyMove"; try{ dt.setData("text/plain",s.type); }catch(_){} }
+    document.body.classList.add("ct-dragging");
+  });
+  document.addEventListener("dragend",()=>{
+    if(!ctDrag)return;
+    ctDrag.el.setAttribute("draggable","false");
+    ctDrag=null; document.body.classList.remove("ct-dragging"); $("#aipanel").classList.remove("td-drop");
+  });
+  { const ap=$("#aipanel");
+    ap.addEventListener("dragenter",e=>{ if(!ctDrag)return; e.preventDefault(); if($("#ai-pane-todo").hidden)aiTab("todo"); });
+    ap.addEventListener("dragover",e=>{ if(!ctDrag)return; e.preventDefault();
+      e.dataTransfer.dropEffect=e.dataTransfer.effectAllowed==="move"?"move":"copy"; ap.classList.add("td-drop"); });
+    ap.addEventListener("dragleave",e=>{ if(!ap.contains(e.relatedTarget))ap.classList.remove("td-drop"); });
+    ap.addEventListener("drop",e=>{ if(!ctDrag)return; e.preventDefault(); e.stopPropagation();
+      const s=ctDrag; ap.classList.remove("td-drop"); ctDropAdd(s); });
+  }
+  function ctFocusMemo(id){
+    openTodo(); ctPaint();
+    requestAnimationFrame(()=>{ const m=document.querySelector('#td-list .td-item[data-id="'+id+'"] .td-memo');
+      if(m){ m.scrollIntoView({block:"nearest"}); m.focus(); } });
+  }
+  async function ctDropAdd(s){
+    const doc=active(), sc=doc&&scenes.find(x=>x.id===s.sid);
+    if(!sc){ toast("장면을 찾을 수 없어요.",true); return; }
+    const cw=cutWord(), c=s.type==="cut"?(cutsByScene[sc.id]||[])[s.i]:null;
+    if(s.type==="cut"&&!c){ toast(cw+"을 찾을 수 없어요.",true); return; }
+    const label="S#"+sc.number+(c?" · "+(cw==="칸"?"칸 ":"C")+String(c.number).padStart(2,"0"):" "+stripSlug(sc.title));
+    const cutKey=c?{description:c.description||"",dialogue:c.dialogue||""}:null;
+    const same=ctasks.find(t=>t.status==="draft"&&t.kind==="note"&&t.target===s.type&&t.projectId===curProjectId&&t.sceneId===sc.id&&
+      (!c||(t.cutKey&&t.cutKey.description===cutKey.description&&t.cutKey.dialogue===cutKey.dialogue)));
+    if(same){ toast("이미 담겨 있어요. 시킬 일을 적어 주세요."); ctFocusMemo(same.id); return; }
+    if(!(await ctNeedCloud()))return;
+    saveActiveFromUI(); persistLocal();
+    const t={kind:"note",projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:doc.id,docLabel:epLabel(doc),
+      sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),where:aiCtxLabel(),
+      target:s.type,targetLabel:label,memo:"",guide:NOTE_GUIDE,
+      output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\", \"cuts\": [ {\"cut\": 번호, \"imgPrompt\": …} ](컷을 바꿀 때만)}"};
+    if(c){ t.cutIndex=s.i; t.cutNumber=c.number; t.cutKey=cutKey; }
+    t.title=label; t.prompt=notePrompt(t);
+    if(await ctAdd(t,"할 일 목록에 담았어요. 무엇을 할지 적어 주세요."))ctFocusMemo(t.id);
+  }
   $("#td-list").addEventListener("click",e=>{
     if(e.target.closest("button,textarea,input,a"))return;
     const it=e.target.closest(".td-item"); if(!it)return;
@@ -2131,7 +2200,8 @@
     const m=e.target.closest(".td-memo"); if(!m)return;
     const t=ctasks.find(x=>x.id===m.closest(".td-item").dataset.id); if(!t||t.status!=="draft")return;
     t.memo=m.value.trim();
-    if(t.kind==="note"){ t.title=t.memo.replace(/\s+/g," ").slice(0,40)+(t.memo.length>40?"…":""); t.prompt=notePrompt(t); }
+    if(t.kind==="note"){ const m=t.memo.replace(/\s+/g," "), s=m.slice(0,40)+(m.length>40?"…":"");
+      t.title=t.targetLabel?t.targetLabel+(s?" · "+s:""):s; t.prompt=notePrompt(t); }
     try{ await ctSave(t); }catch(err){ toast(err.message,true); }
     ctPaint();
   });
