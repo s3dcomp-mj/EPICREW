@@ -180,7 +180,9 @@
   let projectTitle="", treeQuery="";
   let projectMeta={genre:"",logline:"",cast:"",aspect:"",resolution:"",runtime:""};
   const brandLogoSrc=(document.querySelector(".brand-logo")||{}).src||"";
-  const nid=p=>p+(++uid);
+  // 새 id: 시간+순번+임의 글자. 예전엔 순번만 써서(새로고침하면 다시 100001부터) 다른 시나리오와 id가 겹쳤고,
+  // 그러면 새 시나리오를 열어도 예전 시나리오의 장면이 보였다.
+  const nid=p=>p+Date.now().toString(36)+(++uid).toString(36)+Math.random().toString(36).slice(2,5);
   const collapsed={tree:false,scenario:false,scenes:false};
   const widths={tree:0,scenario:0,scenes:0};
   const ORDER=["tree","scenario","scenes"];
@@ -667,6 +669,7 @@
           scenarios=d.scenarios.map(s=>({id:s.id||nid("doc"),name:s.name||"스토리",text:s.text||"",
             scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:s.cutsByScene&&typeof s.cutsByScene==="object"?s.cutsByScene:{},
             style:s.style||{size:14,align:"left"}}));
+          fixDupIds();
           activeId=d.activeId&&scenarios.some(s=>s.id===d.activeId)?d.activeId:scenarios[0].id;
         } else {
           // v1 단일 스토리 호환
@@ -811,6 +814,18 @@
 
   /* ===== Scenario documents ===== */
   function active(){return scenarios.find(s=>s.id===activeId)||null;}
+  // id가 겹친 시나리오(예전 버그: 새로고침하면 id 순번이 다시 시작돼 새 시나리오가 옛 시나리오와 같은 id를 받음)는
+  // 뒤의 것에 새 id를 준다. 내용은 그대로 두고, 시나리오마다 자기 장면·컷을 따로 갖게 한다. 한 시나리오 안에서 겹친 장면 id도 같은 방식.
+  function fixDupIds(){
+    const seen=new Set();
+    scenarios.forEach(s=>{
+      if(seen.has(s.id))s.id=nid("doc"); seen.add(s.id);
+      const ss=new Set();
+      (s.scenes||[]).forEach(x=>{ if(!x||x.id==null)return;
+        if(ss.has(x.id)){ const o=x.id; x.id=nid("s"); if(Array.isArray(s.cutsByScene[o]))s.cutsByScene[x.id]=JSON.parse(JSON.stringify(s.cutsByScene[o])); }
+        ss.add(x.id); });
+    });
+  }
   function newScenarioObj(name){return {id:nid("doc"),name:name||"",
     text:"",scenes:[],cutsByScene:{},style:{size:14,align:"left"}};}
   function loadActiveIntoUI(){
@@ -867,6 +882,7 @@
     scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
       style:s.style||{size:14,align:"left"}}));
+    fixDupIds();
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
     trash=Array.isArray(d.trash)?d.trash:[];
