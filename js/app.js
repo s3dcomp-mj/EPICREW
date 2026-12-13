@@ -530,6 +530,7 @@
     if(!r){editorHL.innerHTML=fmtBlock(full);}
     else editorHL.innerHTML='<span class="dim">'+fmtBlock(full.slice(0,r.start))+'</span><span id="hl-active">'+fmtBlock(full.slice(r.start,r.end))+'</span><span class="dim">'+fmtBlock(full.slice(r.end))+'</span>';
     editorHL.scrollTop=editor.scrollTop;
+    queueSync();
   }
   function scrollEditorToScene(){
     requestAnimationFrame(()=>{
@@ -702,11 +703,13 @@
     status:"준비",startText:s.startText||""})); }
   btnAnalyze.addEventListener("click",()=>{
     if(!editor.value.trim()){toast("먼저 스토리를 작성하세요.",true);return;}
+    if(textBlocks(editor.value).length){ splitByHeads(); return; }   // 제목 줄(S#)이 있으면 AI 없이 바로
     openRoute(btnAnalyze,"장면으로 나누기",{todo:delegateScenes,api:analyzeScenes});
   });
   async function analyzeScenes(){
     const text=editor.value.trim();
     if(!text){toast("먼저 스토리를 작성하세요.",true);return;}
+    if(textBlocks(editor.value).length){ await splitByHeads(); return; }
     if(scenes.length>0 && !(await confirmDialog("장면을 다시 나누면 지금 장면과 컷은 휴지통으로 옮겨집니다(휴지통에서 되살릴 수 있어요). 계속하시겠습니까?")))return;
     btnAnalyze.classList.add("loading"); btnAnalyze.disabled=true;
     blurActiveEditable();
@@ -718,14 +721,233 @@
       scenes=normScenes(arr);
       if(active()&&(active().scenes||[]).length)trashSceneSet(trash,active());
       cutsByScene={};selectedSceneId=null;highlightedCut=null;
-      if(active()){active().scenes=scenes;active().cutsByScene=cutsByScene;}
-      renderScenes();renderCuts();updateHighlight();
+      if(active()){active().scenes=scenes;active().cutsByScene=cutsByScene; adoptAISplit(active(),scenes);}
+      renderScenes();renderCuts();updateHighlight();updateAnalyzeBtn();
       toast(scenes.length+"개 장면으로 분할했습니다.");
     }catch(e){
       if(e&&e.message===AI_CANCELLED){ renderScenes(); toast("장면 나누기를 취소했습니다."); return; }
       scenesBody.innerHTML='<div class="empty"><div class="big">분석에 실패했습니다</div><div class="sub">'+esc(e.message)+' — 잠시 후 다시 시도하세요.</div></div>';
       toast("장면 나누기 실패: "+e.message,true);
     }finally{btnAnalyze.classList.remove("loading"); btnAnalyze.disabled=false; hideBusy();}
+  }
+
+  /* ===== S# 제목 줄 = 장면 (2026-12-13) =====
+     시나리오 글은 그대로 하나. 글 속 'S#1 …' 같은 제목 줄이 곧 장면의 시작이다.
+     글을 고칠 때마다 앱이 제목 줄로 장면을 다시 찾고, 예전 장면과 짝지어(같은 글 → 같은 제목 → 비슷한 글 순서)
+     장면 id를 그대로 이어 준다. 컷·그림은 장면 id를 따라가므로 사라지지 않는다.
+     - scene.src  : 마지막으로 맞춘 그 장면 글(제목 줄 포함). 짝짓기에 쓴다.
+     - scene.base : 컷을 만들 때(또는 '이대로 쓰기'를 누를 때)의 글. src와 다르면 '글 바뀜'.
+     - doc.sync   : 이 방식으로 맞추는 중인 문서(true). 제목 줄이 없는 예전 문서는 예전 방식 그대로.
+     - doc.gone   : 글에서 제목 줄이 사라졌지만 컷이 있는 장면 [{scene, after}]. 사용자가 고를 때까지 컷과 함께 남겨 둔다. */
+  const HEAD_NUM_RE=/^[ \t]*(?:s\s*#?\s*\d+|#\s*\d+|장면\s*\d+|씬\s*\d+)\s*[.)\-·:]?\s*/i;
+  function cmpKey(t){ return String(t||"").replace(HEAD_NUM_RE,"").replace(/\s+/g," ").trim(); }
+  function headKey(t){ return cmpKey(String(t||"").split("\n")[0]).replace(/[\s.\/\-·,]+/g,""); }
+  function textBlocks(full){
+    const heads=sceneHeaderPositions(full);
+    return heads.map((st,i)=>{ const en=i+1<heads.length?heads[i+1]:full.length; const text=full.slice(st,en).replace(/\s+$/,"");
+      const nl=text.indexOf("\n"); return {start:st,end:en,text,head:(nl<0?text:text.slice(0,nl)).trim(),body:(nl<0?"":text.slice(nl+1)).trim()}; });
+  }
+  function bigrams(t){ const s=cmpKey(t).replace(/\s/g,"").slice(0,3000), m=new Map(); for(let i=0;i<s.length-1;i++){const g=s.substr(i,2);m.set(g,(m.get(g)||0)+1);} return {m,n:Math.max(0,s.length-1)}; }
+  function dice(A,B){ if(!A.n||!B.n)return 0; let hit=0; A.m.forEach((c,g)=>{const d=B.m.get(g); if(d)hit+=Math.min(c,d);}); return 2*hit/(A.n+B.n); }
+  function locFromHead(h){ return cmpKey(h).replace(/\s*[-–—\/]\s*(낮|밤|아침|저녁|새벽|오후|오전|해질녘|황혼|DAY|NIGHT)[^-–—\/]*$/i,"").replace(/^\((?:현재|과거|회상)\)\s*/,"").trim(); }
+  function charsFromBody(body){
+    const out=[], add=n=>{ n=n.replace(/\(.*?\)/g,"").trim(); if(n&&n.length<=10&&!out.includes(n))out.push(n); };
+    body.split("\n").forEach(l=>{ const m=l.match(/^\s*([^\s:：(（][^:：]{0,11}?)\s*(?:\([^)]*\))?\s*[:：]/); if(m&&!/^(쪽지|자막|TV|라디오|N|E|NA|V\.?O)$/i.test(m[1].trim()))add(m[1]); });
+    const cl=(projectCast&&projectCast.chars)||[];
+    cl.forEach(c=>{ const nm=(c.name||"").trim(); if(nm.length>=2&&body.includes(nm))add(nm); });
+    return out.join(", ");
+  }
+  function cutsOf(doc,s){ return ((doc.cutsByScene||{})[s.id]||[]).length; }
+  let softGone={};   // 컷 없는 채로 글에서 사라진 장면(이번 사용 중에만 기억: 제목 줄을 다시 쓰면 요약 등이 돌아온다)
+  // old: 예전 장면 목록(+사라진 장면), blocks: 지금 글의 장면 덩어리 → 각 덩어리에 짝지은 예전 장면(없으면 null)
+  function matchScenes(old,blocks){
+    const res=blocks.map(()=>null), used=new Set();
+    const take=(i,s)=>{res[i]=s;used.add(s);};
+    // 1) 글이 그대로인 장면
+    blocks.forEach((b,i)=>{ const k=cmpKey(b.text); const s=old.find(o=>!used.has(o)&&o.src&&cmpKey(o.src)===k); if(s)take(i,s); });
+    // 2) 제목 줄(번호 빼고)이 같은 장면, 순서대로
+    blocks.forEach((b,i)=>{ if(res[i])return; const k=headKey(b.head); if(!k)return;
+      const s=old.find(o=>!used.has(o)&&headKey(o.src||o.title)===k); if(s)take(i,s); });
+    // 3) 글이 비슷한 장면(제목을 고치거나 글을 많이 고친 경우)
+    const bb=blocks.map(b=>bigrams(b.text)), ob=new Map(old.map(o=>[o,o.src?bigrams(o.src):null]));
+    const pairs=[];
+    blocks.forEach((b,i)=>{ if(res[i])return; old.forEach(o=>{ if(used.has(o)||!ob.get(o))return; const d=dice(bb[i],ob.get(o)); if(d>=0.45)pairs.push([d,i,o]); }); });
+    pairs.sort((x,y)=>y[0]-x[0]).forEach(([d,i,o])=>{ if(!res[i]&&!used.has(o))take(i,o); });
+    // 4) 짝 없는 덩어리 하나가 짝 없는 예전 장면 하나와 같은 자리(앞뒤 짝이 같음)에 있으면 같은 장면으로 본다(제목과 글을 한꺼번에 고친 경우)
+    const live=old.filter(o=>!o.__gone);
+    blocks.forEach((b,i)=>{ if(res[i])return;
+      const prev=i>0?res[i-1]:"START", next=i+1<blocks.length?res[i+1]:"END"; if(prev===null||next===null)return;
+      const pi=prev==="START"?-1:live.indexOf(prev), ni=next==="END"?live.length:live.indexOf(next);
+      if((prev!=="START"&&pi<0)||ni<0||ni<=pi)return;
+      const between=live.slice(pi+1,ni).filter(o=>!used.has(o));
+      if(between.length===1&&ni-pi-1===1)take(i,between[0]); });
+    return res;
+  }
+  // 문서 하나를 글에 맞춘다. 결과: {same,changed,added,gone:[컷 있는 사라진 장면]} / 맞출 수 없으면 null
+  function syncDoc(doc,full,opt){
+    opt=opt||{};
+    const blocks=textBlocks(full);
+    if(!blocks.length&&!doc.sync)return null;
+    doc.gone=Array.isArray(doc.gone)?doc.gone:[];
+    const prevScenes=doc.scenes||[];
+    if(!doc.sync){
+      // 예전 문서를 처음 맞출 때: 장면 수가 같으면 순서대로, 아니면 장면 위치로 그 장면 글을 찾아 둔다.
+      if(prevScenes.length===blocks.length) prevScenes.forEach((s,i)=>{ s.src=blocks[i].text; });
+      else prevScenes.forEach(s=>{ if(s.src)return; const p=scenePos(full,s); if(p<0)return;
+        let k=-1; blocks.forEach((b,j)=>{ if(b.start<=p+2)k=j; }); if(k>=0)s.src=blocks[k].text; });
+    }
+    const soft=softGone[doc.id]||[];
+    const old=[...prevScenes, ...doc.gone.map(g=>Object.assign(g.scene,{__gone:1})), ...soft.map(s=>Object.assign(s,{__gone:1}))];
+    const m=(!doc.sync&&prevScenes.length===blocks.length)?prevScenes.slice():matchScenes(old,blocks);
+    const st={same:0,changed:0,added:0,gone:[]};
+    const list=blocks.map((b,i)=>{
+      let s=m[i];
+      if(!s){ s={id:nid("s"),title:"",summary:"",description:"",characters:"",location:"",status:"준비",fresh:1,auto:1}; st.added++; }
+      else if(s.src&&cmpKey(s.src)!==cmpKey(b.text))st.changed++; else st.same++;
+      delete s.__gone; delete s.spanText;
+      s.number=i+1; s.title=b.head; s.startText=b.head.slice(0,16); s.src=b.text;
+      if(s.auto){ s.location=locFromHead(b.head); s.characters=charsFromBody(b.body); }
+      if(cutsOf(doc,s)){ delete s.fresh; if(s.base==null)s.base=b.text; } else s.base=b.text;
+      return s;
+    });
+    const keep=new Set(list);
+    // 짝이 없는 예전 장면: 컷이 있으면 '글에서 사라짐'으로 남기고, 없으면 잠시만 기억한다.
+    const gone=[], softNext=[];
+    let after=null;
+    const order=[...prevScenes];
+    old.forEach(o=>{ if(keep.has(o))return; delete o.__gone; });
+    order.forEach(o=>{ if(keep.has(o)){after=o.id;return;} if(cutsOf(doc,o))gone.push({scene:o,after}); else softNext.push(o); });
+    doc.gone.forEach(g=>{ if(!keep.has(g.scene)&&!gone.some(x=>x.scene===g.scene))gone.push({scene:g.scene,after:list.some(s=>s.id===g.after)?g.after:null}); });
+    soft.forEach(s=>{ if(!keep.has(s)&&!softNext.includes(s))softNext.push(s); });
+    if(!opt.dry){
+      doc.scenes=list; doc.gone=gone; doc.sync=true; softGone[doc.id]=softNext.slice(-30);
+    }
+    st.gone=gone.map(g=>g.scene);
+    st.list=list;
+    return st;
+  }
+  function sceneChanged(s){ return !!(s.base!=null&&s.src!=null&&cmpKey(s.base)!==cmpKey(s.src)); }
+  let syncTimer=null, lastSyncKey="", lastSyncSig="";
+  function syncSig(a){ return (a.scenes||[]).map(s=>s.id+"|"+s.title+"|"+(sceneChanged(s)?1:0)+"|"+(s.fresh?1:0)+"|"+s.characters+"|"+s.location).join("¦")+"#"+(a.gone||[]).map(g=>g.scene.id).join(","); }
+  // 지금 문서를 글에 맞춘다. force: 예전 문서라도 지금 맞춘다(장면으로 나누기 버튼).
+  function syncActive(force){
+    clearTimeout(syncTimer); syncTimer=null;
+    const a=active(); if(!a||uiStale)return null;
+    const full=editor.value, key=a.id+"\u0000"+full;
+    if(!force&&key===lastSyncKey)return null;
+    lastSyncKey=key;
+    if(!a.sync){
+      if(!force){
+        // 예전 문서는 컷 있는 장면이 하나도 빠지지 않을 때만 조용히 새 방식으로 옮긴다.
+        const blocks=textBlocks(full); if(!blocks.length)return null;
+        const snap=JSON.stringify(a.scenes||[]);
+        const t=syncDoc(a,full,{dry:true});
+        a.scenes=JSON.parse(snap); scenes=a.scenes; cutsByScene=a.cutsByScene;
+        if(!t||t.gone.length)return null;
+      }
+    }
+    const st=syncDoc(a,full); if(!st)return null;
+    scenes=a.scenes; cutsByScene=a.cutsByScene;
+    if(selectedSceneId&&!scenes.some(s=>s.id===selectedSceneId)){selectedSceneId=null;highlightOn=false;highlightedCut=null;}
+    const sig=syncSig(a);
+    if(sig!==lastSyncSig&&!editingSceneId){ lastSyncSig=sig; renderScenes(); renderCuts(); }
+    updateAnalyzeBtn();
+    return st;
+  }
+  function queueSync(){ try{ clearTimeout(syncTimer); syncTimer=setTimeout(()=>{ if(syncActive())updateHighlight(); },600); }catch(_){} }
+  function updateAnalyzeBtn(){ const a=active&&active(); btnAnalyze.style.display=(a&&a.sync&&textBlocks(editor.value).length)?"none":""; }
+  function setEditorText(full,caret){
+    const st=editor.scrollTop; editor.value=full; const a=active(); if(a)a.text=full;
+    if(caret!=null){ editor.selectionStart=editor.selectionEnd=Math.min(caret,full.length); }
+    editor.scrollTop=st; refreshCount(); updateHighlight();
+  }
+  // S# 번호를 순서대로 다시 매긴다(글을 다 쓰고 편집기에서 나올 때 — 쓰는 도중에는 커서가 흔들리지 않게 건드리지 않는다).
+  function renumberHeadsNow(){
+    const a=active(); if(!a||!a.sync)return;
+    const v=editor.value, nv=renumberScenesInText(v); if(nv===v)return;
+    setEditorText(nv); syncActive(); persistLocal();
+  }
+  editor.addEventListener("blur",()=>setTimeout(()=>{ if(document.activeElement!==editor)renumberHeadsNow(); },0));
+  // 새 초안을 통째로 붙여 넣었을 때: 바로 맞춰 보고, 한 번 확인받는다(취소하면 붙여넣기 전으로).
+  editor.addEventListener("paste",e=>{
+    const a=active(); if(!a)return;
+    const pasted=(e.clipboardData&&e.clipboardData.getData("text"))||"";
+    if(pasted.length<300||!sceneHeaderPositions(pasted).length)return;
+    const before={text:editor.value,scenes:JSON.stringify(a.scenes||[]),gone:a.gone||[],sync:a.sync,cuts:a.cutsByScene};
+    if(!(a.scenes||[]).length)return;
+    setTimeout(async()=>{
+      const st=syncActive(true); if(!st)return;
+      const goneCuts=(a.gone||[]).length;
+      const msg="붙여 넣은 글을 지금 장면과 맞춰 봤어요.\n\n그대로 "+st.same+" · 글 바뀜 "+st.changed+" · 새 장면 "+st.added+" · 사라짐 "+goneCuts+
+        "\n\n만든 "+cutWord()+"과 그림은 장면을 따라 그대로 남아요."+(goneCuts?" 사라진 장면은 장면 칸에 남겨 두니, 되살릴지 휴지통으로 보낼지 나중에 고르면 돼요.":"");
+      if(await confirmDialog(msg,"이대로 반영하기")){ persistLocal(); return; }
+      a.scenes=JSON.parse(before.scenes); a.gone=before.gone; a.sync=before.sync;
+      scenes=a.scenes; cutsByScene=a.cutsByScene; lastSyncKey=""; lastSyncSig="";
+      setEditorText(before.text); lastSyncKey=a.id+"\u0000"+editor.value; renderScenes(); renderCuts(); updateAnalyzeBtn();
+      toast("붙여넣기를 취소했어요.");
+    },0);
+  });
+  // 장면으로 나누기: 글에 제목 줄이 있으면 AI 없이 바로 제목 줄로 나눈다(지금 장면·컷은 짝지어 그대로 둔다).
+  async function splitByHeads(){
+    const a=active(); if(!a)return false;
+    const blocks=textBlocks(editor.value); if(!blocks.length)return false;
+    if((a.scenes||[]).length&&!a.sync){
+      const snap=JSON.stringify(a.scenes), gsnap=a.gone;
+      const t=syncDoc(a,editor.value,{dry:true}); a.scenes=JSON.parse(snap); a.gone=gsnap; scenes=a.scenes;
+      const msg="글의 제목 줄(S#) "+blocks.length+"개로 장면을 나눌게요.\n\n그대로 "+t.same+" · 글 바뀜 "+t.changed+" · 새 장면 "+t.added+" · 사라짐 "+t.gone.length+
+        "\n\n지금 "+cutWord()+"과 그림은 짝이 맞는 장면에 그대로 남아요."+(t.gone.length?" 짝이 없는 장면은 장면 칸에 남겨 둬요.":"");
+      if(!(await confirmDialog(msg,"나누기")))return true;
+    }
+    const st=syncActive(true); persistLocal(); updateHighlight();
+    if(st)toast("제목 줄로 장면 "+st.list.length+"개를 나눴어요. 이제 글을 고치면 장면이 저절로 따라와요.");
+    return true;
+  }
+  // 제목 줄이 없는 글을 AI가 나눴을 때: 장면 제목 줄을 글에 넣어 준다(그다음부터는 제목 줄로 맞춘다).
+  function insertHeadsIntoText(full,list){
+    if(sceneHeaderPositions(full).length||!list.length)return null;
+    const pos=list.map(s=>{ const k=(s.startText||"").trim(); if(!k)return -1; const i=full.indexOf(k); return i<0?-1:full.lastIndexOf("\n",i-1)+1; });
+    if(pos.some(p=>p<0))return null;
+    for(let i=1;i<pos.length;i++)if(pos[i]<=pos[i-1])return null;
+    let out="",last=0;
+    list.forEach((s,i)=>{ const t=String(s.title||"").trim(); const h=HEAD_NUM_RE.test(t)?t:("S#"+(i+1)+". "+t); out+=full.slice(last,pos[i])+(pos[i]>0&&full[pos[i]-1]!=="\n"?"\n":"")+h+"\n"; last=pos[i]; });
+    return renumberScenesInText(out+full.slice(last));
+  }
+  function adoptAISplit(doc,list){
+    const full=(doc.id===activeId&&!uiStale)?editor.value:(doc.text||"");
+    const nt=insertHeadsIntoText(full,list); if(!nt)return false;
+    doc.text=nt; const bl=textBlocks(nt); if(bl.length!==list.length)return false;
+    list.forEach((s,i)=>{ s.src=bl[i].text; s.base=bl[i].text; s.title=bl[i].head; delete s.spanText; });
+    doc.sync=true; doc.gone=[];
+    if(doc.id===activeId&&!uiStale){ setEditorText(nt); lastSyncKey=doc.id+"\u0000"+nt; }
+    return true;
+  }
+  function setSceneHead(sc,v){
+    const a=active(); if(!a||!a.sync||a.id!==activeId)return false;
+    if(!v||v===sc.title)return true;
+    const i=scenes.indexOf(sc), bl=textBlocks(editor.value)[i]; if(!bl)return false;
+    const head=HEAD_NUM_RE.test(v)?v:("S#"+sc.number+" "+v);
+    const full=editor.value, nl=full.indexOf("\n",bl.start), he=(nl<0||nl>bl.end)?bl.end:nl;
+    sc.title=head; setEditorText(full.slice(0,bl.start)+head+full.slice(he));
+    return true;
+  }
+  function restoreGone(id){
+    const a=active(); if(!a)return; const g=(a.gone||[]).find(x=>x.scene.id===id); if(!g)return;
+    const full=editor.value, bl=textBlocks(full);
+    let at=bl.length?bl[0].start:full.length;
+    if(g.after){ const i=a.scenes.findIndex(s=>s.id===g.after); if(i>=0&&bl[i])at=bl[i].end; }
+    const piece=String(g.scene.src||g.scene.title||"").replace(/\s+$/,"");
+    const pre=full.slice(0,at), post=full.slice(at);
+    const nt=pre+(pre&&!pre.endsWith("\n")?"\n":"")+(pre&&!/\n\s*\n$/.test(pre)?"\n":"")+piece+"\n\n"+post.replace(/^\n+/,"");
+    setEditorText(renumberScenesInText(nt)); syncActive(true); persistLocal();
+    toast("장면 글을 되살렸어요. "+cutWord()+"도 그대로예요.");
+  }
+  function trashGone(id){
+    const a=active(); if(!a)return; const gi=(a.gone||[]).findIndex(x=>x.scene.id===id); if(gi<0)return;
+    const sc=a.gone[gi].scene, cuts=a.cutsByScene[id]||[];
+    trash.unshift({tid:nid("t"),kind:"scene",label:stripSlug(sc.title)||sc.title,ts:Date.now(),docId:a.id,pos:a.scenes.length,from:epLabel(a),data:{scene:sc,cuts}});
+    a.gone.splice(gi,1); delete a.cutsByScene[id];
+    lastSyncSig=""; persistLocal(); renderScenes(); renderCuts(); renderTree();
+    toast("휴지통으로 옮겼어요. 휴지통에서 되살릴 수 있어요.");
   }
 
   const STATUSES=["준비","진행중","완료"];
@@ -756,8 +978,21 @@
     blurActiveEditable();
     renderTree();
     sceneCount.textContent=scenes.length; $("#cl-scenes").textContent=scenes.length;
-    if(!scenes.length){scenesBody.innerHTML='<div class="empty"><div class="big">아직 장면이 없어요</div><div class="sub">왼쪽에 이야기를 쓰고 ‘장면으로 나누기’를 누르세요.</div></div>';return;}
+    const ad=active(), synced=!!(ad&&ad.sync), goneList=synced?(ad.gone||[]):[];
+    if(!scenes.length&&!goneList.length){scenesBody.innerHTML='<div class="empty"><div class="big">아직 장면이 없어요</div><div class="sub">왼쪽에 이야기를 쓰고 ‘장면으로 나누기’를 누르세요.<br>글에 ‘S#1 장소 - 밤’ 같은 제목 줄이 있으면 그 줄로 바로 나눠요.</div></div>';return;}
     const wrap=document.createElement("div");wrap.className="list";
+    if(synced){ const h=document.createElement("div"); h.className="sync-hint"; h.textContent="장면은 글의 S# 제목 줄로 저절로 나뉘어요. 글을 고친 장면에만 표시가 붙어요."; wrap.appendChild(h); }
+    const goneCard=g=>{
+      const s=g.scene, n=(ad.cutsByScene[s.id]||[]).length, c=document.createElement("div");
+      c.className="scene card lost"; c.dataset.goneId=s.id;
+      c.innerHTML='<div class="row"><span class="no">S#–</span><span class="title">'+esc(stripSlug(s.title))+'</span><span class="rowsp"></span><span class="sbadge lost">글에서 사라짐</span></div>'+
+        (s.summary?'<div class="summary">'+esc(s.summary)+'</div>':'')+
+        '<div class="sask">이 장면 글이 없어졌어요. '+cutWord()+' '+n+'개는 아직 그대로예요.<div class="sask-btns"><button class="btn xs g-restore">글 되살리기</button><button class="btn xs g-trash">휴지통으로</button></div></div>';
+      c.querySelector(".g-restore").addEventListener("click",ev=>{ev.stopPropagation();restoreGone(s.id);});
+      c.querySelector(".g-trash").addEventListener("click",ev=>{ev.stopPropagation();trashGone(s.id);});
+      return c;
+    };
+    goneList.filter(g=>!g.after||!scenes.some(s=>s.id===g.after)).forEach(g=>wrap.appendChild(goneCard(g)));
     scenes.forEach(s=>{
       const c=document.createElement("div");
       const editing=s.id===editingSceneId;
@@ -775,20 +1010,37 @@
             '<div class="mrow"><span class="mk">등장인물</span><span class="ed" style="flex:1" contenteditable="true" data-ph="등장인물" data-field="characters" data-id="'+s.id+'">'+esc(s.characters)+'</span></div>'+
 
           '</div></div>';
-        const save=()=>c.querySelectorAll("[contenteditable]").forEach(ed=>{const sc=scenes.find(x=>x.id===ed.dataset.id);if(sc)sc[ed.dataset.field]=ed.innerText.trim();});
+        const save=()=>c.querySelectorAll("[contenteditable]").forEach(ed=>{const sc=scenes.find(x=>x.id===ed.dataset.id);if(!sc)return;
+          const f=ed.dataset.field, v=ed.innerText.trim();
+          if(f==="title"&&setSceneHead(sc,v))return;
+          if((f==="location"||f==="characters")&&sc[f]!==v)delete sc.auto;
+          sc[f]=v;});
         c.querySelectorAll("[contenteditable]").forEach(ed=>ed.addEventListener("blur",save));
         bindStatus(c);
         c.querySelector(".done").addEventListener("click",ev=>{ev.stopPropagation();save();
           editingSceneId=null;renderScenes();updateHighlight();toast("장면을 수정했습니다.");});
         c.querySelector(".del-scene").addEventListener("click",ev=>{ev.stopPropagation();deleteScene(s.id);});
       } else {
+        const nCuts=(cutsByScene[s.id]||[]).length, chg=synced&&nCuts&&sceneChanged(s), isNew=synced&&s.fresh&&!nCuts;
+        if(chg)c.classList.add("chg"); if(isNew)c.classList.add("new");
+        const firstLine=(!s.summary&&!s.description&&s.src)?(s.src.split("\n").slice(1).map(x=>x.trim()).find(Boolean)||""):"";
         c.innerHTML=
           '<div class="row"><span class="no">S#'+s.number+'</span>'+
             '<span class="title" data-field="title" data-id="'+s.id+'">'+esc(stripSlug(s.title))+'</span>'+
-            '<span class="rowsp"></span><button class="iconbtn edit" title="장면 수정">✎</button></div>'+
+            '<span class="rowsp"></span>'+(chg?'<span class="sbadge chg">글 바뀜</span>':'')+(isNew?'<span class="sbadge new">새 장면</span>':'')+
+            '<button class="iconbtn edit" title="장면 수정">✎</button></div>'+
           (s.summary?'<div class="summary" data-field="summary" data-id="'+s.id+'">'+esc(s.summary)+'</div>':'')+
+          (firstLine?'<div class="summary auto">'+esc(firstLine.length>90?firstLine.slice(0,90)+"…":firstLine)+'</div>':'')+
           (s.description?'<div class="desc" data-field="description" data-id="'+s.id+'">'+esc(s.description)+'</div>':'')+
-          metaRow(s);
+          metaRow(s)+
+          (chg?'<div class="sask">글이 바뀌었어요. 만든 '+cutWord()+' '+nCuts+'개와 그림은 그대로 있어요.<div class="sask-btns"><button class="btn xs s-keep">이대로 쓰기</button><button class="btn xs claude s-regen">✦ 이 장면 '+cutWord()+' 다시 맡기기</button></div></div>':'')+
+          (isNew?'<div class="sask-btns"><button class="btn xs claude s-regen">✦ 이 장면 '+cutWord()+' 맡기기</button></div>':'');
+        const kp=c.querySelector(".s-keep");
+        if(kp)kp.addEventListener("click",ev=>{ev.stopPropagation(); s.base=s.src; lastSyncSig=""; persistLocal(); renderScenes(); toast("지금 "+cutWord()+"을 그대로 쓸게요.");});
+        const rg=c.querySelector(".s-regen");
+        if(rg)rg.addEventListener("click",ev=>{ev.stopPropagation(); selectedSceneId=s.id; highlightOn=true; if(btnAddcut)btnAddcut.disabled=false;
+          c.classList.add("sel"); updateHighlight(); renderCuts();
+          openRoute(rg,"이 장면 "+cutWord()+" 만들기",{todo:()=>delegateCuts({}),api:()=>{splitTarget=null;openCutOpts("gen",rg);}});});
         bindStatus(c);
         const genb=c.querySelector(".sc-act.gen");
         if(genb)genb.addEventListener("click",ev=>{ev.stopPropagation();
@@ -800,6 +1052,7 @@
         c.addEventListener("click",e=>{if(e.target.closest(".sstatus")||e.target.closest(".sc-act"))return;if((window.getSelection()+"").trim().length)return;selectScene(s.id);});
       }
       wrap.appendChild(c);
+      goneList.filter(g=>g.after===s.id).forEach(g=>wrap.appendChild(goneCard(g)));
     });
     scenesBody.innerHTML="";scenesBody.appendChild(wrap);
   }
@@ -831,6 +1084,7 @@
   function loadActiveIntoUI(){
     const a=active(); if(!a)return;
     editor.value=a.text||""; scenes=a.scenes; cutsByScene=a.cutsByScene; uiStale=false;
+    lastSyncKey=""; lastSyncSig=""; syncActive(); updateAnalyzeBtn();
     // 글자 크기를 14px로 통일하기 전에 저장된 작품은 한 번만 14로 맞춘다(이후 A−/A+ 로 바꾼 값은 유지).
     const st=a.style?{...a.style}:{size:14,align:"left"}; if(!st.v14){ if(!(st.size>=14)||st.size===15||st.size===16)st.size=14; st.v14=1; }
     applyEdStyle(st);
@@ -881,7 +1135,7 @@
     const list=Array.isArray(d.scenarios)?d.scenarios:[];
     scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
-      style:s.style||{size:14,align:"left"}}));
+      style:s.style||{size:14,align:"left"},sync:!!s.sync,gone:Array.isArray(s.gone)?s.gone:[]}));
     fixDupIds();
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
@@ -1072,9 +1326,12 @@
     const a=active(); if(!a)return;
     const i=a.scenes.findIndex(s=>s.id===id); if(i<0)return;
     const sc=a.scenes[i], cuts=a.cutsByScene[id]||[];
+    let cutText=null;
+    if(a.sync&&a.id===activeId){ const bl=textBlocks(editor.value)[i]; if(bl){ const v=editor.value; cutText=renumberScenesInText(v.slice(0,bl.start)+v.slice(bl.end)); } }
     trash.unshift({tid:nid("t"),kind:"scene",label:stripSlug(sc.title)||sc.title,ts:Date.now(),docId:a.id,pos:i,from:epLabel(a),data:{scene:sc,cuts}});
     a.scenes.splice(i,1); delete a.cutsByScene[id];
     a.scenes.forEach((s,k)=>s.number=k+1);
+    if(cutText!=null){ setEditorText(cutText); syncActive(true); }
     if(selectedSceneId===id){selectedSceneId=null;highlightOn=false;}
     if(editingSceneId===id)editingSceneId=null;
     persistLocal(); renderScenes(); renderCuts(); renderTree(); updateHighlight();
@@ -1093,6 +1350,7 @@
   }
   // 다시 만들기로 바뀌는 옛 컷 전체를 묶음 하나로 휴지통에 (tr=그 작품의 휴지통 배열)
   function trashCutSet(tr,doc,scn){
+    scn.base=null;   // 컷을 새로 만들면 '글 바뀜'은 지금 글 기준으로 다시 시작
     const old=(doc.cutsByScene[scn.id]||[]); if(!old.length)return;
     tr.unshift({tid:nid("t"),kind:"cuts",label:"S#"+scn.number+" 바꾸기 전 "+cutWord()+" "+old.length+"개",ts:Date.now(),
       docId:doc.id,sceneId:scn.id,from:epLabel(doc)+" · S#"+scn.number,sceneTitle:stripSlug(scn.title||""),data:old});
@@ -1759,6 +2017,7 @@
   async function delegateScenes(){
     const text=editor.value.trim();
     if(!text){toast("먼저 스토리를 작성하세요.",true);return;}
+    if(textBlocks(editor.value).length){ await splitByHeads(); return; }
     if(!(await ctNeedCloud()))return;
     const doc=active(); if(!doc)return;
     if(ctasks.some(t=>(t.status==="pending"||t.status==="draft")&&t.kind==="scenes"&&t.docId===doc.id&&t.projectId===curProjectId)){
@@ -1775,13 +2034,25 @@
   function applyScenesTask(t){
     const r=t.result, list=normScenes(Array.isArray(r)?r:(r&&r.scenes));
     if(!list.length)throw new Error("Claude가 보낸 장면이 비어 있어요.");
+    let merged=-1;
     ctEditProject(t,(docs,tr)=>{ const d=ctFindDoc(docs,t);
+      const isAct=t.projectId===curProjectId&&d.id===activeId&&!uiStale;
+      const full=isAct?editor.value:(d.text||"");
+      if(sceneHeaderPositions(full).length&&(d.scenes||[]).length){
+        // 글에 이미 제목 줄이 있으면 장면·컷은 그대로 두고, Claude가 정리한 요약·인물·장소만 채운다.
+        merged=0;
+        list.forEach((x,i)=>{ const s=(d.scenes||[]).find(o=>headKey(o.title)===headKey(x.title))||((d.scenes||[]).length===list.length?d.scenes[i]:null); if(!s)return;
+          ["summary","description","characters","location"].forEach(k=>{ if(x[k])s[k]=x[k]; }); delete s.auto; merged++; });
+        if(isAct){ scenes=d.scenes; lastSyncSig=""; }
+        return;
+      }
       if((d.scenes||[]).length)trashSceneSet(tr,d);
-      d.scenes=list; d.cutsByScene={};
-      if(t.projectId===curProjectId&&d.id===activeId){ scenes=d.scenes; cutsByScene=d.cutsByScene; selectedSceneId=null; highlightedCut=null; }
+      d.scenes=list; d.cutsByScene={}; d.sync=false; d.gone=[];
+      adoptAISplit(d,list);
+      if(isAct){ scenes=d.scenes; cutsByScene=d.cutsByScene; selectedSceneId=null; highlightedCut=null; }
     });
-    if(t.projectId===curProjectId){ renderScenes(); renderCuts(); updateHighlight(); if($("#sw")&&$("#sw").classList.contains("show"))renderSBBoard(); }
-    return "장면 "+list.length+"개";
+    if(t.projectId===curProjectId){ renderScenes(); renderCuts(); updateHighlight(); updateAnalyzeBtn(); if($("#sw")&&$("#sw").classList.contains("show"))renderSBBoard(); }
+    return merged>=0?"장면 정보 "+merged+"개":"장면 "+list.length+"개";
   }
   // 컷 나누기 담기: 컷 하나를 여러 컷으로. 결과가 올 때 그 컷이 그대로 있는지 내용으로 확인한다.
   async function delegateSplit(sid,index,opts){
@@ -2838,6 +3109,16 @@
     if(!sel||!sel.target||sel.target.kind!=="textarea")return;
     const span=editor.value.slice(sel.target.start,sel.target.end);
     if(!span.trim())return;
+    if(active()&&active().sync){
+      // 제목 줄 방식: 고른 글 앞에 새 제목 줄을 넣는다. 그 줄이 곧 새 장면.
+      const v=editor.value, ls=v.lastIndexOf("\n",sel.target.start-1)+1;
+      const nt=renumberScenesInText(v.slice(0,ls)+"S#0 새 장면\n"+v.slice(ls));
+      setEditorText(nt,ls); syncActive(true); persistLocal();
+      const bl=textBlocks(editor.value), k=bl.findIndex(b=>b.start===ls), ns=scenes[k];
+      if(ns){ selectedSceneId=null; selectScene(ns.id,false); }
+      toast("새 장면 제목 줄을 넣었어요. ‘새 장면’ 글자를 장소·시간으로 고쳐 쓰세요.");
+      return;
+    }
     const id=nid("s");
     const sceneObj={id,number:0,title:"S#0. (새 장면)",summary:"",description:span.trim().slice(0,140),
       characters:"",location:"",status:"준비",startText:span.slice(0,14),spanText:span};
