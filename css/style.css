@@ -2202,19 +2202,19 @@
   .as2-empty{color:var(--muted);font-size:14px;padding:10px 0;}
   .as-miss[data-goassets]{cursor:pointer;text-decoration:underline;text-underline-offset:3px;}
 
-  /* 맡긴 부분 표시: Claude에게 맡긴 곳에 색 테두리. 점선 = 할 일 목록에 담김(전달 전), 실선 = 전달함(Claude가 하는 중) */
-  :root{--claude-mark:#e2b45c;}
+  /* 맡긴 부분 표시: Claude에게 맡긴 곳에 Claude 주황 테두리. 점선 = 할 일 목록에 담김(전달 전), 실선 = 전달함(Claude가 하는 중) */
+  :root{--claude-mark:#f2692e;}
   .ct-mark{outline:2px dashed var(--claude-mark);outline-offset:-1px;}
   .ct-mark.work{outline-style:solid;animation:ctMarkPulse 2.4s ease-in-out infinite;}
-  @keyframes ctMarkPulse{0%,100%{box-shadow:0 0 0 0 rgba(226,180,92,0);}50%{box-shadow:0 0 0 4px rgba(226,180,92,.18);}}
+  @keyframes ctMarkPulse{0%,100%{box-shadow:0 0 0 0 rgba(242,105,46,0);}50%{box-shadow:0 0 0 4px rgba(242,105,46,.18);}}
   .editor-wrap.ct-mark{outline-offset:-2px;border-radius:8px;}
   /* 할 일 목록 항목도 같은 모양: 누르면 그 화면으로 이동 */
   .td-item{cursor:pointer;}
-  .td-item.draft{border:1px dashed rgba(226,180,92,.6);}
-  .td-item.pending,.td-item.done{border:1px solid rgba(226,180,92,.6);}
+  .td-item.draft{border:1px dashed rgba(242,105,46,.6);}
+  .td-item.pending,.td-item.done{border:1px solid rgba(242,105,46,.6);}
   .td-item:hover{background:#262626;}
   /* 할 일을 눌렀을 때 그 부분을 잠깐 반짝: 얇고 선명한 Claude 주황 테두리 */
-  .ct-flash{outline:1.5px solid #f2692e !important;outline-offset:-1px !important;animation:ctFlash .8s ease-in-out 3 !important;}
+  .ct-flash{outline:3.5px solid var(--claude-mark) !important;outline-offset:-2px !important;animation:ctFlash .8s ease-in-out 3 !important;}
   @keyframes ctFlash{0%,100%{outline-color:#f2692e;}50%{outline-color:rgba(242,105,46,.25);}}
 
   /* 할 일 목록: 모든 글자 13px (앱 나머지는 14px) */
