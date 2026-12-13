@@ -2314,19 +2314,22 @@
   function ctItemBody(t,i,n){
     const kind=(TASK_KINDS[t.kind]||{}).label||t.kind, draft=t.status==="draft";
     const reply=t.kind==="note"&&t.result&&typeof t.result.reply==="string"?t.result.reply:"";
+    // 겉모습은 Claude 대화창처럼: 상자·딱지 없이 제목 한 줄 + 작은 회색 정보 줄. 자주 안 쓰는 버튼은 마우스를 올렸을 때만 보인다.
     return '<div class="td-item '+esc(t.status)+'" data-id="'+esc(t.id)+'">'+
-      '<div class="td-row">'+(draft?'<span class="td-no">'+(i+1)+'</span>':'')+
-        '<div class="td-t"><span class="td-kind">'+esc(kind)+'</span>'+(draft&&t.kind==="note"?(t.targetLabel?esc(t.targetLabel):'<span style="color:var(--muted);font-weight:600">직접 쓴 요청</span>'):esc(t.title||""))+'</div>'+
-        (draft?'<div class="td-btns"><button data-a="up" title="위로"'+(i===0?" disabled":"")+'>↑</button><button data-a="down" title="아래로"'+(i===n-1?" disabled":"")+'>↓</button><button data-a="del" title="빼기">✕</button></div>':'')+
+      '<div class="td-row">'+
+        '<div class="td-t">'+(draft&&t.kind==="note"?(t.targetLabel?esc(t.targetLabel):'<span class="td-dim">직접 쓴 요청</span>'):esc(t.title||""))+'</div>'+
+        (draft?'<div class="td-btns td-hov"><button data-a="up" title="위로"'+(i===0?" disabled":"")+'>↑</button><button data-a="down" title="아래로"'+(i===n-1?" disabled":"")+'>↓</button><button data-a="del" title="빼기">✕</button></div>':'')+
       '</div>'+
+      '<div class="td-meta"><span>'+esc(kind)+'</span>'+
+        (draft?'':'<span class="td-st '+esc(t.status)+'">'+esc(CT_ST[t.status]||t.status)+'</span>')+
+        '<span>'+esc(ctTime(t.sentAt||t.createdAt))+'</span><span class="grow"></span>'+
+        (t.status==="pending"?'<button data-a="back" class="td-hov">목록으로 되돌리기</button>':'')+
+        (reply?'<button data-a="copyreply" class="td-hov">복사</button>':'')+
+        (!draft&&t.status!=="pending"?'<button data-a="del" class="td-hov">지우기</button>':'')+'</div>'+
       (draft?'<textarea class="td-memo" data-a="memo" rows="'+(t.kind==="note"?2:1)+'" placeholder="'+esc(t.target==="shot"?CT_SHOT_PH:t.target?CT_DROP_PH:(CT_MEMO_PH[t.kind]||CT_MEMO_PH.cuts))+'">'+esc(t.memo||"")+'</textarea>'
-        :(t.memo&&t.kind!=="note"?'<div class="td-meta">추가 요청: '+esc(t.memo)+'</div>':''))+
+        :(t.memo&&t.kind!=="note"?'<div class="td-note">추가 요청: '+esc(t.memo)+'</div>':''))+
       (reply?'<div class="td-reply">'+esc(reply)+'</div>':'')+
       (t.error&&t.status==="failed"?'<div class="td-err">'+esc(t.error)+'</div>':'')+
-      '<div class="td-meta"><span class="ctk-st '+esc(t.status)+'">'+esc(CT_ST[t.status]||t.status)+'</span><span>'+esc(ctTime(t.sentAt||t.createdAt))+'</span><span class="grow"></span>'+
-        (t.status==="pending"?'<button data-a="back">목록으로 되돌리기</button>':'')+
-        (reply?'<button data-a="copyreply">복사</button>':'')+
-        (!draft&&t.status!=="pending"?'<button data-a="del">지우기</button>':'')+'</div>'+
     '</div>';
   }
   function ctPaint(){
@@ -2342,10 +2345,10 @@
     const box=$("#td-list"); if(!box)return;
     if(box.contains(document.activeElement)&&document.activeElement.classList.contains("td-memo"))return;   // 입력 중엔 다시 그리지 않음
     let h="";
-    if(drafts.length)h+='<div class="td-sec">보낼 일 '+drafts.length+'</div>'+drafts.map((t,i)=>ctItemHTML(t,i,drafts.length)).join("");
-    if(pend.length)h+='<div class="td-sec">Claude가 하는 중 '+pend.length+'</div>'+pend.map(t=>ctItemHTML(t)).join("");
+    if(drafts.length)h+='<div class="td-sec">보낼 일 <span>'+drafts.length+'</span></div>'+drafts.map((t,i)=>ctItemHTML(t,i,drafts.length)).join("");
+    if(pend.length)h+='<div class="td-sec">Claude가 하는 중 <span>'+pend.length+'</span></div>'+pend.map(t=>ctItemHTML(t)).join("");
     if(rest.length)h+='<div class="td-sec">끝난 일</div>'+rest.slice(0,15).map(t=>ctItemHTML(t)).join("");
-    box.innerHTML=h||'<div class="td-empty">아직 담긴 일이 없어요.<br>장면·컷 카드를 여기로 끌어 놓거나<br><b>Alt+C</b>로 화면 일부를 캡처하거나<br>아래 입력창으로 담아 두세요.</div>';
+    box.innerHTML=h||'<div class="td-empty"><div class="td-empty-t">Claude에게 맡길 일을 모아 두세요</div>장면·컷 카드를 여기로 끌어 놓거나, <b>Alt+C</b>로 화면 일부를 캡처하거나, 아래에 적어서 담아요.<br>다 모으면 <b>전달하기</b>로 한 번에 보내요. API 비용 없이 Claude 구독으로 처리돼요.</div>';
   }
   /* ===== 맡긴 부분 표시 =====
      할 일 목록에 담긴(점선) 일과 Claude에게 전달한(실선) 일이 고칠 곳(장면·컷·자산·이야기)에 색 테두리를 두른다.
