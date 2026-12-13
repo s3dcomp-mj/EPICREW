@@ -2231,3 +2231,18 @@
   .td-item.has-thumb .td-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
   .td-thumb{flex:none;width:92px;border-radius:6px;overflow:hidden;background:#111;border:1px solid #2e2e2e;margin-top:1px;}
   .td-thumb img{display:block;width:100%;height:auto;max-height:120px;object-fit:cover;}
+
+  /* S# 제목 줄 = 장면 (글 바뀜 / 새 장면 / 글에서 사라짐) */
+  .sync-hint{font-size:13px;color:var(--muted-2);padding:0 4px 8px;}
+  .sbadge{font-size:12px;border-radius:10px;padding:0 8px;line-height:20px;margin-right:6px;white-space:nowrap;}
+  .sbadge.chg{color:#d9b45b;background:rgba(217,180,91,.12);}
+  .sbadge.new{color:#7fbf8f;background:rgba(127,191,143,.12);}
+  .sbadge.lost{color:var(--muted);background:#222;}
+  .scene.card.chg{border-color:#8a7440;}
+  .scene.card.new{border-color:#4f7a5a;}
+  .scene.card.lost{border-style:dashed;cursor:default;}
+  .scene.card.lost .title,.scene.card.lost .summary{color:var(--muted-2);}
+  .scene.card .summary.auto{color:var(--muted);}
+  .sask{margin-top:10px;padding:10px 12px;border-radius:8px;background:#1b1b1b;color:var(--text-2);font-size:13px;}
+  .sask-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+  .sask-btns .btn.claude{border:1px solid var(--claude-mark,#c96236);color:#f0c2ad;}
