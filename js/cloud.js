@@ -119,6 +119,7 @@
       });
     }, Promise.resolve()).then(function () { return value.replace(IMG_RE, function (full) { return map[full] || full; }); });
   }
+  var kvImgSt = { uploaded: {} };   // 할 일(kv) 그림: 이번 실행 중 이미 올린 파일
   var REF_RE = /epicrew-img:([A-Za-z0-9_\-]+\/[A-Za-z0-9]+\.[a-z]+)/g;
   function internalize(c, value, st) {
     var paths = {}, m; REF_RE.lastIndex = 0;
@@ -132,6 +133,16 @@
         .then(function (d) { if (d) { map[p] = d; st.uploaded = st.uploaded || {}; st.uploaded[p] = 1; } })
         .catch(function (e) { console.warn("[Cloud] 이미지 받기 실패", p, e); });
     })).then(function () { return value.replace(REF_RE, function (full, p) { return map[p] || ""; }); });
+  }
+
+  // 할 일 목록은 자주 다시 읽으므로 받은 그림은 기억해 두고 다시 받지 않는다.
+  var kvImgCache = {};
+  function kvInternalize(c, value) {
+    var paths = {}, m; REF_RE.lastIndex = 0;
+    while ((m = REF_RE.exec(value))) if (!kvImgCache[m[1]]) paths[m[1]] = 1;
+    return Promise.all(Object.keys(paths).map(function (p) {
+      return internalize(c, IMG_PREFIX + p, kvImgSt).then(function (d) { if (d) kvImgCache[p] = d; });
+    })).then(function () { REF_RE.lastIndex = 0; return value.replace(REF_RE, function (full, p) { return kvImgCache[p] || full; }); });
   }
 
   /* ----- 표 읽기/쓰기 ----- */
@@ -267,11 +278,22 @@
     keepLocal: function (keys) { var now = Date.now(); keys.forEach(function (k) { if (Store.getItem(k) != null) Store.setModTime(k, now); }); Store.flush(); schedule(300); },
     markAppStarted: function () { appStarted = true; },
     // 클라우드 표를 직접 읽고 쓰기 (이 브라우저 저장소는 건드리지 않음) — Claude 할 일(epicrew_task.*)에 쓴다.
+    // 값 속 그림(data:image)은 Storage 파일로 올리고 참조(epicrew-img:…)로 바꿔 저장한다(화면 캡처 할 일). 읽을 때 다시 그림으로 바꾼다.
     kvList: function (prefix) {
-      return session().then(function (c) { return call("/rest/v1/" + TABLE + "?select=key,value,updated_at&key=like." + encodeURIComponent(prefix) + "*", { headers: hdr(c) }); });
+      return session().then(function (c) {
+        return call("/rest/v1/" + TABLE + "?select=key,value,updated_at&key=like." + encodeURIComponent(prefix) + "*", { headers: hdr(c) }).then(function (rows) {
+          return Promise.all((rows || []).map(function (r) {
+            REF_RE.lastIndex = 0;
+            if (!r.value || !REF_RE.test(r.value)) return r;
+            return kvInternalize(c, r.value).then(function (v) { r.value = v; return r; });
+          }));
+        });
+      });
     },
     kvPut: function (key, value) {
-      return session().then(function (c) { return upsert(c, [{ user_id: c.user_id, key: key, value: value, updated_at: new Date().toISOString() }]); });
+      return session().then(function (c) {
+        return externalize(c, value, kvImgSt).then(function (v) { return upsert(c, [{ user_id: c.user_id, key: key, value: v, updated_at: new Date().toISOString() }]); });
+      });
     },
     kvDelete: function (key) {
       return session().then(function (c) { return call("/rest/v1/" + TABLE + "?key=eq." + encodeURIComponent(key), { method: "DELETE", headers: hdr(c, { Prefer: "return=minimal" }) }); });
