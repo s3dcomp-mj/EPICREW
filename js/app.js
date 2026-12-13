@@ -1565,7 +1565,7 @@
     if(t.projectId===curProjectId){ renderCuts(); if($("#sw")&&$("#sw").classList.contains("show")){ renderSBBoard(); if(sseIdx>=0)sseFillImgPrompt(); } }
     return "컷 "+n+"개 수정";
   }
-  let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null;
+  let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
   function ctOn(){ return !!(window.Cloud&&Cloud.isOn()); }
   function ctSave(t){ return Cloud.kvPut(TASK_PREFIX+t.id, JSON.stringify(t)); }
   function ctNewId(){ return "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
@@ -2016,6 +2016,7 @@
     '</div>';
   }
   function ctPaint(){
+    ctMarkSoon();
     const drafts=ctDrafts(), pend=ctasks.filter(t=>t.status==="pending"), rest=ctasks.filter(t=>t.status!=="draft"&&t.status!=="pending").sort((a,b)=>(b.doneAt||b.createdAt||0)-(a.doneAt||a.createdAt||0));
     const n=$("#ai-todo-n"); if(n){ const c=drafts.length+pend.length; n.hidden=!c; n.textContent=c; }
     const pill=$("#ctask-pill"); if(pill){ pill.hidden=!pend.length; $("#ctask-pill-t").textContent="Claude 작업 대기 "+pend.length+"개"; }
@@ -2032,6 +2033,99 @@
     if(rest.length)h+='<div class="td-sec">끝난 일</div>'+rest.slice(0,15).map(t=>ctItemHTML(t)).join("");
     box.innerHTML=h||'<div class="td-empty">아직 담긴 일이 없어요.<br>화면의 AI 버튼이나<br>아래 입력창으로 담아 두세요.</div>';
   }
+  /* ===== 맡긴 부분 표시 =====
+     할 일 목록에 담긴(점선) 일과 Claude에게 전달한(실선) 일이 고칠 곳(장면·컷·자산·이야기)에 색 테두리를 두른다.
+     결과가 들어오면(applied) 테두리는 사라진다. 할 일을 누르면 그 화면으로 가서 해당 부분을 잠깐 반짝인다. */
+  function ctCutIdx(t,arr,it){   // 컷이 그사이 옮겨졌으면 내용으로 다시 찾는다(결과 넣을 때와 같은 방식)
+    if(!arr)return -1;
+    let key=null, want=null, i=it?it.index:-1;
+    if(t.kind==="frames"){ key=c=>cutGenText(c,t.stage); want=it.key; }
+    else if(t.kind==="imgprompts"){ key=c=>String((c&&c.description)||"").trim(); want=it.key; }
+    else if(t.kind==="split"){ const k=t.cutKey||{}; const same=c=>c&&(c.description||"")===k.description&&(c.dialogue||"")===k.dialogue;
+      return same(arr[t.cutIndex])?t.cutIndex:arr.findIndex(same); }
+    if(!key)return (i>=0&&i<arr.length)?i:-1;
+    return key(arr[i])===want?i:arr.findIndex(c=>key(c)===want);
+  }
+  // 할 일 하나가 가리키는 곳(컷 일은 그 장면 카드도 함께 — 이야기 화면에서 어느 장면인지 보이게): {editor, allScenes, scenes:[id], sceneCuts:[id], cuts:[{sid,i}], assets:[id]}
+  function ctTargets(t){
+    const g={editor:false,allScenes:false,scenes:[],sceneCuts:[],cuts:[],assets:[]};
+    if(t.projectId!==curProjectId)return g;
+    if(t.kind==="asset"){ g.assets.push(t.assetId); return g; }
+    if(t.docId&&t.docId!==activeId)return g;
+    const d=active(), arr=t.sceneId&&d&&d.cutsByScene?d.cutsByScene[t.sceneId]:null;
+    switch(t.kind){
+      case "scenes": g.allScenes=true; break;
+      case "draft": g.editor=true; if(t.withScenes)g.allScenes=true; break;
+      case "cuts": g.scenes.push(t.sceneId); g.sceneCuts.push(t.sceneId); break;
+      case "sceneinfo": case "note": if(t.sceneId)g.scenes.push(t.sceneId); break;
+      case "split": { g.scenes.push(t.sceneId); const i=ctCutIdx(t,arr); if(i>=0)g.cuts.push({sid:t.sceneId,i}); break; }
+      case "frames": case "imgprompts": g.scenes.push(t.sceneId); (t.items||[]).forEach(it=>{ const i=ctCutIdx(t,arr,it); if(i>=0)g.cuts.push({sid:t.sceneId,i}); }); break;
+    }
+    return g;
+  }
+  function ctCutEls(){
+    const out=[];
+    if(cutsBody)cutsBody.querySelectorAll(".cut.card, .ct-row").forEach(el=>{ const d=el.querySelector("[data-cut-index]"); if(d)out.push({el,sid:d.dataset.cutScene,i:+d.dataset.cutIndex}); });
+    const g=$("#sb-grid");
+    if(g&&swSceneId&&$("#sw")&&$("#sw").classList.contains("show")){
+      g.querySelectorAll(".sb-card[data-i], .sb-ctrow[data-i]").forEach(el=>out.push({el,sid:swSceneId,i:+el.dataset.i}));
+      g.querySelectorAll(".cutlist > .cut.card").forEach((el,i)=>out.push({el,sid:swSceneId,i}));
+    }
+    return out;
+  }
+  function ctEls(g,cutEls){
+    const els=[];
+    if(g.editor){ const w=document.querySelector(".editor-wrap"); if(w)els.push(w); }
+    if(g.allScenes||g.scenes.length)scenesBody.querySelectorAll(".scene.card[data-id]").forEach(el=>{ if(g.allScenes||g.scenes.includes(el.dataset.id))els.push(el); });
+    if(g.sceneCuts.length||g.cuts.length)(cutEls||ctCutEls()).forEach(x=>{
+      if(g.sceneCuts.includes(x.sid)||g.cuts.some(c=>c.sid===x.sid&&c.i===x.i))els.push(x.el); });
+    if(g.assets.length)document.querySelectorAll(".as2-card[data-aid]").forEach(el=>{ if(g.assets.includes(el.dataset.aid))els.push(el); });
+    return els;
+  }
+  function ctMarkPaint(){
+    ctMarkRaf=0;
+    const want=new Map();   // 요소 → "plan"(담김) | "work"(전달함·하는 중)
+    const live=ctasks.filter(t=>t.status==="draft"||t.status==="pending"||t.status==="done");
+    if(live.length){ const cutEls=ctCutEls();
+      live.forEach(t=>{ const v=t.status==="draft"?"plan":"work";
+        ctEls(ctTargets(t),cutEls).forEach(el=>{ if(want.get(el)!=="work")want.set(el,v); }); }); }
+    document.querySelectorAll(".ct-mark").forEach(el=>{ if(!want.has(el))el.classList.remove("ct-mark","plan","work"); });
+    want.forEach((v,el)=>{ el.classList.add("ct-mark"); el.classList.toggle("plan",v==="plan"); el.classList.toggle("work",v==="work"); });
+  }
+  function ctMarkSoon(){ if(!ctMarkRaf)ctMarkRaf=requestAnimationFrame(ctMarkPaint); }
+  new MutationObserver(ms=>{ if(ms.some(m=>m.type==="childList"))ctMarkSoon(); }).observe(document.body,{childList:true,subtree:true});
+  // 할 일을 누르면: 그 화면으로 가서 해당 부분을 보여 준다.
+  function ctCloseOverlays(){
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
+    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
+    if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
+    if($("#planpage").classList.contains("show"))closePlanPage();
+    if($("#charpage").classList.contains("show"))closeCharPage();
+  }
+  function ctGoto(t){
+    if(t.projectId!==curProjectId){ toast("다른 작품("+(t.projectTitle||"")+")의 할 일이에요. 그 작품을 열면 보여 드릴게요."); return; }
+    if(t.kind==="asset"){ openCastPage("assets"); renderTree(); }
+    else {
+      if(t.docId&&t.docId!==activeId){ if(!scenarios.some(d=>d.id===t.docId)){ toast("그 에피소드를 찾을 수 없어요(지워졌을 수 있어요).",true); return; } switchScenario(t.docId); }
+      const sc=t.sceneId&&scenes.find(s=>s.id===t.sceneId);
+      if(t.sceneId&&!sc){ toast("그 장면을 찾을 수 없어요(지워졌거나 다시 나뉘었을 수 있어요).",true); return; }
+      const toBoard=sc&&["cuts","split","frames","imgprompts","note"].includes(t.kind);
+      if(toBoard){ if(selectedSceneId!==sc.id)selectScene(sc.id); openSceneWorkspace(sc.id); }
+      else { ctCloseOverlays(); if($("#sw").classList.contains("show"))closeSceneWorkspace(); if(sc&&selectedSceneId!==sc.id)selectScene(sc.id); }
+    }
+    setTimeout(()=>{   // 화면이 다 그려진 뒤
+      ctMarkPaint();
+      const els=ctEls(ctTargets(t)).filter(el=>el.offsetParent!==null);
+      if(!els.length){ if(t.status==="applied")toast("이미 반영된 일이에요."); return; }
+      els[0].scrollIntoView({block:"center",behavior:"smooth"});
+      els.forEach(el=>{ el.classList.remove("ct-flash"); void el.offsetWidth; el.classList.add("ct-flash"); setTimeout(()=>el.classList.remove("ct-flash"),2400); });
+    },120);
+  }
+  $("#td-list").addEventListener("click",e=>{
+    if(e.target.closest("button,textarea,input,a"))return;
+    const it=e.target.closest(".td-item"); if(!it)return;
+    const t=ctasks.find(x=>x.id===it.dataset.id); if(t)ctGoto(t);
+  });
   $("#td-sent").addEventListener("click",async e=>{ const b=e.target.closest("#td-copy"); if(b&&ctLastSent){ ctLastSent.copied=await copyText(ctLastSent.phrase); b.textContent=ctLastSent.copied?"복사됨 ✓":"복사 실패"; } });
   $("#td-list").addEventListener("change",async e=>{
     const m=e.target.closest(".td-memo"); if(!m)return;
