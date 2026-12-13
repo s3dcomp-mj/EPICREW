@@ -1089,7 +1089,7 @@
     const st=a.style?{...a.style}:{size:14,align:"left"}; if(!st.v14){ if(!(st.size>=14)||st.size===15||st.size===16)st.size=14; st.v14=1; }
     applyEdStyle(st);
     selectedSceneId=null;editingSceneId=null;highlightedCut=null;
-    refreshCount();renderScenes();renderCuts();updateHighlight();
+    refreshCount();renderScenes();renderCuts();updateHighlight(); tlSoon();
   }
   // uiStale: 데이터를 새로 불러왔지만 아직 편집기에 띄우기 전. 이때 편집기의 빈 값을 저장하면 글이 지워지므로 건너뛴다.
   let uiStale=false;
@@ -1120,7 +1120,7 @@
     try{ saveActiveFromUI();
       const str=JSON.stringify(projectPayload());
       if(str===lastSavedStr)return;
-      Store.setItem(PDATA_PREFIX+curProjectId, str); lastSavedStr=str;
+      Store.setItem(PDATA_PREFIX+curProjectId, str); lastSavedStr=str; tlSoon();
       const idx=loadIdx()||{active:curProjectId,items:[]};
       let it=idx.items.find(x=>x.id===curProjectId);
       if(!it){ it={id:curProjectId,createdAt:Date.now()}; idx.items.push(it); }
@@ -1135,7 +1135,8 @@
     const list=Array.isArray(d.scenarios)?d.scenarios:[];
     scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
-      style:s.style||{size:14,align:"left"},sync:!!s.sync,gone:Array.isArray(s.gone)?s.gone:[]}));
+      style:s.style||{size:14,align:"left"},sync:!!s.sync,gone:Array.isArray(s.gone)?s.gone:[],
+      timeline:Array.isArray(s.timeline)?s.timeline:[]}));
     fixDupIds();
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
@@ -2441,6 +2442,9 @@
     if(!el||!el.closest)return null;
     const sc=el.closest(".scene.card[data-id]");
     if(sc&&scenesBody.contains(sc))return sc.classList.contains("editing")?null:{el:sc,type:"scene",sid:sc.dataset.id};
+    // 왼쪽 메뉴의 장면(S#)도 끌 수 있다(지금 연 이야기의 장면만). 스토리보드 화면에는 장면 카드가 없어서 타임라인에 올릴 때 쓴다.
+    const tn=el.closest(".tnode.scene[data-id]");
+    if(tn&&treeBody.contains(tn))return (tn.dataset.doc===activeId&&!tn.querySelector("input"))?{el:tn,type:"scene",sid:tn.dataset.id}:null;
     const c=el.closest(".cut.card, .ct-row, .sb-card, .sb-ctrow"); if(!c)return null;
     const x=ctCutEls().find(x=>x.el===c); return x?{el:c,type:"cut",sid:x.sid,i:x.i}:null;
   }
@@ -2459,7 +2463,7 @@
   document.addEventListener("dragend",()=>{
     if(!ctDrag)return;
     ctDrag.el.setAttribute("draggable","false");
-    ctDrag=null; document.body.classList.remove("ct-dragging"); $("#aipanel").classList.remove("td-drop");
+    ctDrag=null; document.body.classList.remove("ct-dragging"); $("#aipanel").classList.remove("td-drop"); tlDropEnd();
   });
   { const ap=$("#aipanel");
     ap.addEventListener("dragenter",e=>{ if(!ctDrag)return; e.preventDefault(); if($("#ai-pane-todo").hidden)aiTab("todo"); });
@@ -3252,6 +3256,7 @@
     if($("#castpage")&&$("#castpage").classList.contains("show"))cstReposition();
     if($("#locpage")&&$("#locpage").classList.contains("show"))locReposition();
     if($("#trashpage")&&$("#trashpage").classList.contains("show"))tpReposition();
+    tlReposition();
   }
   function applyLayout(){
     FULL.forEach(k=>{
@@ -6385,6 +6390,213 @@
       else if(r.pg==="sw"&&r.sc&&a&&a.scenes.some(x=>x.id===r.sc))openSceneWorkspace(r.sc);
       updateAiCtx();
     }catch(e){ console.warn("[route] 화면 복원 실패",e); try{goIndex();}catch(_){} }
+  })();
+  /* ===== 하단 타임라인 (스토리 릴 미리보기) =====
+     장면·컷 카드를 아래 타임라인에 끌어다 놓으면 순서대로 이어 붙고, ▶ 재생으로 컷 그림을 각 컷 길이만큼 차례로 보여 준다.
+     - 이야기(시나리오·에피소드)마다 따로: doc.timeline = [{id, sid, tid?}]
+       · sid만 있으면 '장면' 클립: 그 장면의 지금 컷을 전부 순서대로(컷을 다시 만들어도 따라감)
+       · tid가 있으면 '컷' 클립: 그 컷 하나(컷에 tid를 붙여 찾음. 컷이 지워지면 클립도 빠짐)
+     - 그림: 이미지 → 스토리보드 순으로 가장 최근 버전. 그림 없는 컷은 컷 설명 글. 대사는 자막으로.
+     - 길이: 컷의 듀레이션(초). 비어 있으면 3초. 컷 없는 장면은 장면 요약을 4초.
+     - 화면 상태(펼침·높이·확대)는 이 브라우저에만: epicrew_tl_ui */
+  var TL_UI_KEY="epicrew_tl_ui", TL_DEF_DUR=3, TL_SCENE_DUR=4;
+  var tlUI=null, tlT=0, tlPlaying=false, tlRaf=0, tlLast=0, tlSel=null, tlSegs=[], tlTotal=0, tlRenderRaf=0, tlDrag=null, tlCurSeg=-1;
+  function tlLoadUI(){ if(tlUI)return tlUI; let u=null; try{ u=JSON.parse(Store.getItem(TL_UI_KEY)||"null"); }catch(_){}
+    tlUI={open:!!(u&&u.open),h:(u&&u.h>=180)?u.h:290,pps:(u&&u.pps>=6)?u.pps:22}; return tlUI; }
+  function tlSaveUI(){ try{ Store.setItem(TL_UI_KEY,JSON.stringify(tlUI)); }catch(_){} }
+  function tlDoc(){ const a=(typeof active==="function")?active():null; if(a&&!Array.isArray(a.timeline))a.timeline=[]; return a; }
+  function tlFmt(t){ t=Math.max(0,Math.floor(t+1e-6)); return Math.floor(t/60)+":"+String(t%60).padStart(2,"0"); }
+  function tlPic(c){ const p=c&&c.pipe; if(!p)return ""; for(const k of ["image","storyboard"]){ const v=repVer(p[k]); if(v&&v.svg)return v.svg; } return ""; }
+  function tlCutNo(c){ return (cutWord()==="칸"?"칸 ":"C")+String(c.number||0).padStart(2,"0"); }
+  // 타임라인 항목 → 재생 조각(컷 하나씩)으로 펼친다
+  function tlBuild(){
+    const a=tlDoc(); tlSegs=[]; tlTotal=0; if(!a)return;
+    const keep=[];
+    a.timeline.forEach(it=>{
+      const sc=a.scenes.find(x=>x.id===it.sid); if(!sc)return;
+      const cuts=a.cutsByScene[sc.id]||[];
+      let list;
+      if(it.tid){ const i=cuts.findIndex(c=>c.tid===it.tid); if(i<0)return; list=[[cuts[i],i]]; }
+      else list=cuts.map((c,i)=>[c,i]);
+      keep.push(it);
+      if(!list.length){ tlSegs.push({it,sc,cut:null,ci:-1,start:tlTotal,dur:TL_SCENE_DUR}); tlTotal+=TL_SCENE_DUR; return; }
+      list.forEach(([c,i])=>{ const d=normSec(c.duration)||TL_DEF_DUR; tlSegs.push({it,sc,cut:c,ci:i,start:tlTotal,dur:d}); tlTotal+=d; });
+    });
+    if(keep.length!==a.timeline.length)a.timeline=keep;   // 지워진 장면·컷을 가리키던 클립은 뺀다
+  }
+  function tlSegAt(t){ for(let i=0;i<tlSegs.length;i++){ const s=tlSegs[i]; if(t<s.start+s.dur)return i; } return tlSegs.length-1; }
+  function tlReposition(){
+    const tl=$("#tl"); if(!tl)return; const u=tlLoadUI();
+    const tr=$("#p-tree"); const left=tr?Math.max(6,Math.round(tr.getBoundingClientRect().right)+8):6;
+    tl.style.left=left+"px";
+    const h=u.open?Math.min(u.h,Math.max(180,window.innerHeight-260)):36;
+    tl.style.height=h+"px";
+    document.documentElement.style.setProperty("--tlh",(h+6)+"px");
+  }
+  function tlSoon(){ if(!tlRenderRaf)tlRenderRaf=requestAnimationFrame(()=>{ tlRenderRaf=0; tlRender(); }); }
+  function tlRender(){
+    const tl=$("#tl"); if(!tl)return; const u=tlLoadUI();
+    tlBuild();
+    tl.classList.toggle("open",u.open);
+    const n=tlSegs.length;
+    $("#tl-sum").textContent=n?(n+"개 "+cutWord()+" · "+tlFmt(tlTotal)):"비어 있음";
+    if(tlT>tlTotal)tlT=tlTotal;
+    if(!u.open){ tlReposition(); return; }
+    const pps=u.pps, track=$("#tl-track");
+    let h='', band='';
+    const a=tlDoc(); let gi=0;
+    (a?a.timeline:[]).forEach((it,idx)=>{
+      const segs=tlSegs.filter(s=>s.it===it); if(!segs.length)return;
+      const x0=segs[0].start*pps, w=segs.reduce((t,s)=>t+s.dur,0)*pps, sc=segs[0].sc;
+      const sel=tlSel===it.id?" sel":"";
+      band+='<div class="tl-band'+(it.tid?" cut":"")+(gi++%2?" alt":"")+sel+'" data-tli="'+idx+'" style="left:'+x0+'px;width:'+w+'px" title="S#'+sc.number+' '+esc(stripSlug(sc.title))+'">'+
+        '<span>S#'+sc.number+(it.tid?"":" "+esc(stripSlug(sc.title)))+'</span>'+
+        '<button class="tl-x" data-tlx="'+idx+'" title="타임라인에서 빼기">×</button></div>';
+      segs.forEach(s=>{
+        const pic=s.cut?tlPic(s.cut):"";
+        h+='<div class="tl-clip'+sel+(pic?"":" nopic")+'" draggable="true" data-tli="'+idx+'" style="left:'+(s.start*pps)+'px;width:'+(s.dur*pps)+'px">'+
+          (pic?'<img alt="" draggable="false" src="'+frameDataURI(pic)+'">':'')+
+          '<span class="tl-cl">'+(s.cut?tlCutNo(s.cut):"장면")+'</span><span class="tl-cd">'+s.dur+'초</span></div>';
+      });
+    });
+    const W=Math.max(tlTotal*pps+160, (track.parentElement.clientWidth||600));
+    // 눈금: 1초마다 작은 눈금, 5초(확대가 작으면 10·30초)마다 숫자
+    const step=pps>=20?5:pps>=10?10:30; let r='';
+    for(let t=0;t*pps<=W;t+=1){ const big=t%step===0; if(!big&&pps<10)continue;
+      r+='<i class="'+(big?"b":"")+'" style="left:'+(t*pps)+'px">'+(big?'<em>'+tlFmt(t)+'</em>':'')+'</i>'; }
+    $("#tl-ruler").innerHTML=r; $("#tl-ruler").style.width=W+"px";
+    $("#tl-bands").innerHTML=band; $("#tl-bands").style.width=W+"px";
+    track.innerHTML=h; track.style.width=W+"px";
+    $("#tl-empty").hidden=!!n;
+    $("#tl-play").disabled=!n; $("#tl-clear").hidden=!n;
+    tlReposition(); tlDraw(true);
+  }
+  // 재생 위치(빨간 선)와 미리보기 화면만 다시 그린다
+  function tlDraw(force){
+    const u=tlLoadUI(); if(!u.open)return;
+    const ph=$("#tl-ph"); ph.style.left=(tlT*u.pps)+"px"; ph.hidden=!tlSegs.length;
+    $("#tl-time").textContent=tlFmt(tlT)+" / "+tlFmt(tlTotal);
+    $("#tl-play").innerHTML=tlPlaying?'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>':'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+    const si=tlSegs.length?tlSegAt(tlT):-1;
+    if(si===tlCurSeg&&!force)return; tlCurSeg=si;
+    const mon=$("#tl-scr"), s=tlSegs[si];
+    document.querySelectorAll("#tl-track .tl-clip.now").forEach(x=>x.classList.remove("now"));
+    if(!s){ mon.innerHTML='<div class="tl-mtxt muted">장면이나 '+cutWord()+'을 올리면 여기서 재생돼요.</div>'; return; }
+    const clips=document.querySelectorAll("#tl-track .tl-clip"); if(clips[si])clips[si].classList.add("now");
+    const pic=s.cut?tlPic(s.cut):"";
+    const lbl='S#'+s.sc.number+(s.cut?" · "+tlCutNo(s.cut):"");
+    let body;
+    if(pic) body='<img alt="" src="'+frameDataURI(pic)+'">';
+    else body='<div class="tl-mtxt">'+esc(s.cut?(s.cut.description||"(설명 없음)"):(s.sc.summary||stripSlug(s.sc.title)))+'</div>';
+    const dlg=s.cut&&s.cut.dialogue?'<div class="tl-sub">'+esc(s.cut.dialogue)+'</div>':'';
+    mon.innerHTML=body+'<span class="tl-mlbl">'+esc(lbl)+'</span>'+dlg;
+  }
+  function tlFollow(){ const sc=$("#tl-scroll"), x=tlT*tlLoadUI().pps; if(x<sc.scrollLeft+20||x>sc.scrollLeft+sc.clientWidth-40)sc.scrollLeft=Math.max(0,x-60); }
+  function tlTick(now){
+    if(!tlPlaying)return;
+    tlT+=(now-tlLast)/1000; tlLast=now;
+    if(tlT>=tlTotal){ tlT=tlTotal; tlStop(); tlDraw(); return; }
+    tlDraw(); tlFollow(); tlRaf=requestAnimationFrame(tlTick);
+  }
+  function tlPlay(){ if(!tlSegs.length)return; if(tlT>=tlTotal-0.01)tlT=0; tlPlaying=true; tlLast=performance.now(); tlRaf=requestAnimationFrame(tlTick); tlDraw(); }
+  function tlStop(){ tlPlaying=false; if(tlRaf)cancelAnimationFrame(tlRaf); tlRaf=0; tlDraw(); }
+  function tlToggle(open){ const u=tlLoadUI(); u.open=(open==null)?!u.open:!!open; if(!u.open)tlStop(); tlSaveUI(); tlRender(); }
+  function tlSeekX(clientX){ const sc=$("#tl-scroll"), r=sc.getBoundingClientRect(); tlT=Math.max(0,Math.min(tlTotal,(clientX-r.left+sc.scrollLeft)/tlLoadUI().pps)); tlDraw(); }
+  // 끌어 놓을 자리: 마우스 x보다 가운데가 오른쪽인 첫 항목 앞
+  function tlInsertIdx(clientX){
+    const a=tlDoc(); if(!a)return 0; const sc=$("#tl-scroll"), r=sc.getBoundingClientRect(), t=(clientX-r.left+sc.scrollLeft)/tlLoadUI().pps;
+    for(let i=0;i<a.timeline.length;i++){ const segs=tlSegs.filter(s=>s.it===a.timeline[i]); if(!segs.length)continue;
+      const st=segs[0].start, en=segs[segs.length-1].start+segs[segs.length-1].dur; if(t<(st+en)/2)return i; }
+    return a.timeline.length;
+  }
+  function tlMarkX(i){ const a=tlDoc(), m=$("#tl-ins"); if(!a){m.hidden=true;return;}
+    let x=tlTotal; if(i<a.timeline.length){ const s=tlSegs.find(z=>z.it===a.timeline[i]); if(s)x=s.start; }
+    m.style.left=(x*tlLoadUI().pps)+"px"; m.hidden=false; }
+  function tlDropEnd(){ const tl=$("#tl"); if(tl)tl.classList.remove("drop"); const m=$("#tl-ins"); if(m)m.hidden=true; }
+  function tlAdd(items,at){
+    const a=tlDoc(); if(!a||!items.length)return;
+    if(at==null||at>a.timeline.length)at=a.timeline.length;
+    a.timeline.splice(at,0,...items); tlSel=items[0].id; persistLocal(); tlRender();
+  }
+  function tlItemFromDrag(s){
+    const a=tlDoc(); if(!a)return null; const sc=a.scenes.find(x=>x.id===s.sid); if(!sc)return null;
+    if(s.type==="cut"){ const c=(a.cutsByScene[sc.id]||[])[s.i]; if(!c)return null; if(!c.tid)c.tid=nid("c"); return {id:nid("tl"),sid:sc.id,tid:c.tid}; }
+    return {id:nid("tl"),sid:sc.id};
+  }
+  (function(){
+    const tl=$("#tl"); if(!tl)return;
+    tlLoadUI();
+    $("#tl-toggle").addEventListener("click",()=>tlToggle());
+    $("#tl-bar").addEventListener("dblclick",e=>{ if(!e.target.closest("button"))tlToggle(); });
+    $("#tl-play").addEventListener("click",()=>{ tlPlaying?tlStop():tlPlay(); });
+    $("#tl-start").addEventListener("click",()=>{ tlT=0; tlDraw(); $("#tl-scroll").scrollLeft=0; });
+    $("#tl-all").addEventListener("click",()=>{
+      const a=tlDoc(); if(!a)return; if(!a.scenes.length){ toast("아직 장면이 없어요. 이야기에서 장면을 먼저 나눠 주세요."); return; }
+      tlAdd(a.scenes.map(sc=>({id:nid("tl"),sid:sc.id})),a.timeline.length); toast("장면 "+a.scenes.length+"개를 올렸어요.");
+    });
+    $("#tl-clear").addEventListener("click",async()=>{
+      const a=tlDoc(); if(!a||!a.timeline.length)return;
+      if(!(await confirmDialog("타임라인을 비울까요? (장면·"+cutWord()+"은 그대로 있어요)")))return;
+      tlStop(); a.timeline=[]; tlT=0; persistLocal(); tlRender();
+    });
+    // 클릭: 재생 위치 옮기기 / 클립 고르기 · × 빼기 · 두 번 클릭: 그 장면 스토리보드 열기
+    const sc=$("#tl-scroll");
+    sc.addEventListener("mousedown",e=>{
+      if(e.button!==0)return;
+      const x=e.target.closest("[data-tlx]");
+      if(x){ e.preventDefault(); const a=tlDoc(), i=+x.dataset.tlx; if(a&&a.timeline[i]){ a.timeline.splice(i,1); tlSel=null; persistLocal(); tlRender(); } return; }
+      const c=e.target.closest("[data-tli]"); const a=tlDoc();
+      tlSel=(c&&a&&a.timeline[+c.dataset.tli])?a.timeline[+c.dataset.tli].id:null;
+      document.querySelectorAll("#tl .sel").forEach(el=>el.classList.remove("sel"));
+      if(c)document.querySelectorAll('#tl [data-tli="'+c.dataset.tli+'"]').forEach(el=>el.classList.add("sel"));
+      if(c&&c.classList.contains("tl-clip"))return;   // 클립은 끌어서 옮길 수 있게 (클릭은 click에서)
+      tlSeekX(e.clientX);
+      const mv=ev=>tlSeekX(ev.clientX), up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); };
+      window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up);
+    });
+    sc.addEventListener("click",e=>{ const c=e.target.closest(".tl-clip"); if(c)tlSeekX(e.clientX); });
+    sc.addEventListener("dblclick",e=>{ const c=e.target.closest("[data-tli]"); const a=tlDoc(); if(!c||!a)return;
+      const it=a.timeline[+c.dataset.tli]; if(!it)return; tlStop();
+      if(selectedSceneId!==it.sid)selectScene(it.sid); openSceneWorkspace(it.sid); });
+    // Ctrl(⌘)+휠: 확대·축소
+    sc.addEventListener("wheel",e=>{ if(!(e.ctrlKey||e.metaKey))return; e.preventDefault();
+      const u=tlLoadUI(); u.pps=Math.max(6,Math.min(160,Math.round(u.pps*(e.deltaY<0?1.2:1/1.2)))); tlSaveUI(); tlRender(); },{passive:false});
+    // 타임라인 안에서 클립 끌어 순서 바꾸기
+    sc.addEventListener("dragstart",e=>{ const c=e.target.closest(".tl-clip"); if(!c){ return; }
+      tlDrag={from:+c.dataset.tli}; e.dataTransfer.effectAllowed="move"; try{ e.dataTransfer.setData("text/plain","tl"); }catch(_){} });
+    sc.addEventListener("dragend",()=>{ tlDrag=null; tlDropEnd(); });
+    // 장면·컷 카드를 끌어 오면: 접혀 있으면 펼치고, 놓을 자리를 세로선으로 보여 준다
+    tl.addEventListener("dragenter",e=>{ if(!ctDrag&&!tlDrag)return; e.preventDefault(); if(!tlLoadUI().open)tlToggle(true); });
+    tl.addEventListener("dragover",e=>{ if(!ctDrag&&!tlDrag)return; e.preventDefault();
+      e.dataTransfer.dropEffect=tlDrag?"move":(e.dataTransfer.effectAllowed==="move"?"move":"copy");
+      tl.classList.add("drop"); if(tlLoadUI().open)tlMarkX(tlInsertIdx(e.clientX)); });
+    tl.addEventListener("dragleave",e=>{ if(!tl.contains(e.relatedTarget))tlDropEnd(); });
+    tl.addEventListener("drop",e=>{
+      if(!ctDrag&&!tlDrag)return; e.preventDefault(); e.stopPropagation();
+      const at=tlLoadUI().open?tlInsertIdx(e.clientX):null; tlDropEnd();
+      if(tlDrag){ const a=tlDoc(); const f=tlDrag.from; tlDrag=null; if(!a||!a.timeline[f])return;
+        const [it]=a.timeline.splice(f,1); let to=at==null?a.timeline.length:at; if(to>f)to--; a.timeline.splice(to,0,it); tlSel=it.id; persistLocal(); tlRender(); return; }
+      const it=tlItemFromDrag(ctDrag); if(!it){ toast("올릴 수 없어요(지금 연 이야기의 장면·"+cutWord()+"만 올릴 수 있어요).",true); return; }
+      tlAdd([it],at);
+    });
+    // 높이 조절: 위쪽 가장자리를 끌기
+    $("#tl-rz").addEventListener("mousedown",e=>{
+      if(!tlLoadUI().open)return; e.preventDefault(); const y0=e.clientY, h0=tlUI.h; document.body.classList.add("tl-resizing");
+      const mv=ev=>{ tlUI.h=Math.max(180,Math.min(window.innerHeight-260,h0+(y0-ev.clientY))); tlReposition(); };
+      const up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); document.body.classList.remove("tl-resizing"); tlSaveUI(); tlRender(); };
+      window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up);
+    });
+    // 스페이스: 재생/멈춤, Delete: 고른 클립 빼기 (글 입력 중에는 동작하지 않음)
+    document.addEventListener("keydown",e=>{
+      if(!tlLoadUI().open||e.isComposing)return;
+      const t=e.target; if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+      if(!$("#index").classList.contains("hidden"))return;
+      if(e.code==="Space"&&tlSegs.length){ e.preventDefault(); tlPlaying?tlStop():tlPlay(); }
+      else if((e.key==="Delete"||e.key==="Backspace")&&tlSel){ const a=tlDoc(); const i=a?a.timeline.findIndex(x=>x.id===tlSel):-1;
+        if(i>=0){ e.preventDefault(); a.timeline.splice(i,1); tlSel=null; persistLocal(); tlRender(); } }
+    });
+    window.addEventListener("resize",tlSoon);
+    tlRender();
   })();
   /* 데이터 패널(js/datapanel.js)에서 쓰는 도구 */
   window.EPI={toast,confirmDialog,persistLocal,showBusy,hideBusy,openSettings};

@@ -582,6 +582,37 @@
     </div>
   </aside>
 
+  <!-- 하단 타임라인: 장면·컷을 끌어다 놓고 스토리를 대략 재생해 보는 곳 (기본은 접힘) -->
+  <div id="tl">
+    <div class="tl-rz" id="tl-rz"></div>
+    <div class="tl-bar" id="tl-bar">
+      <button class="tl-toggle" id="tl-toggle" title="타임라인 펼치기/접기"><svg class="tl-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>타임라인</button>
+      <span class="tl-sum" id="tl-sum"></span>
+      <span class="tl-grow"></span>
+      <span class="tl-ctl">
+        <button class="tl-btn" id="tl-start" title="처음으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="5" y="5" width="2.4" height="14" rx="1"/><path d="M19 5v14L8.5 12z"/></svg></button>
+        <button class="tl-btn tl-playbtn" id="tl-play" title="재생 / 멈춤 (스페이스)"></button>
+        <span class="tl-time" id="tl-time">0:00 / 0:00</span>
+      </span>
+      <span class="tl-grow"></span>
+      <span class="tl-ctl">
+        <button class="tl-btn txt" id="tl-all" title="이 이야기의 장면을 모두 순서대로 올리기">모든 장면 올리기</button>
+        <button class="tl-btn txt" id="tl-clear" title="타임라인 비우기">비우기</button>
+      </span>
+    </div>
+    <div class="tl-body">
+      <div class="tl-mon"><div class="tl-scr" id="tl-scr"></div></div>
+      <div class="tl-scroll" id="tl-scroll">
+        <div class="tl-ruler" id="tl-ruler"></div>
+        <div class="tl-bands" id="tl-bands"></div>
+        <div class="tl-track" id="tl-track"></div>
+        <div class="tl-ins" id="tl-ins" hidden></div>
+        <div class="tl-ph" id="tl-ph" hidden></div>
+        <div class="tl-empty" id="tl-empty">장면이나 컷 카드를 여기로 끌어다 놓으세요. 왼쪽 메뉴의 S#도 끌 수 있어요.</div>
+      </div>
+    </div>
+  </div>
+
   <div id="navload">
     <div class="nl-spin"></div>
     <div class="nl-text">워크스페이스로 이동중입니다</div>
