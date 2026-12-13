@@ -2003,7 +2003,24 @@
   const CT_DROP_PH="무엇을 할까요? 예: 대사 다듬어줘, 그림 프롬프트 만들어줘";
   const CT_ST={draft:"담김",pending:"Claude 대기",done:"받는 중",applied:"완료",failed:"실패"};
   function ctTime(ms){ if(!ms)return ""; const d=new Date(ms); return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+  // 카드를 끌어 놓은 할 일: 그 컷(장면이면 그림 있는 첫 컷)의 그림을 작게 보여 준다. 그림이 없으면 보여 주지 않는다.
+  function ctThumb(t){
+    if(!t.target||t.projectId!==curProjectId)return "";
+    const d=scenarios.find(x=>x.id===t.docId); if(!d)return "";
+    const arr=(t.docId===activeId?cutsByScene:d.cutsByScene||{})[t.sceneId]; if(!arr||!arr.length)return "";
+    const pic=c=>{ const p=c&&c.pipe; return p?(repVer(p.storyboard)||repVer(p.image)):null; };
+    let v=null;
+    if(t.target==="cut"){ const i=ctCutIdx(t,arr); v=i>=0?pic(arr[i]):null; }
+    else { for(const c of arr){ v=pic(c); if(v)break; } }
+    if(!v||!v.svg)return "";
+    return '<div class="td-thumb"><img alt="" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(v.svg)+'"></div>';
+  }
   function ctItemHTML(t,i,n){
+    const thumb=ctThumb(t), body=ctItemBody(t,i,n);
+    if(!thumb)return body;
+    return body.replace(/^(<div class="td-item )([^"]*)(" data-id="[^"]*">)/,'$1has-thumb $2$3'+thumb+'<div class="td-main">').replace(/<\/div>$/,'</div></div>');
+  }
+  function ctItemBody(t,i,n){
     const kind=(TASK_KINDS[t.kind]||{}).label||t.kind, draft=t.status==="draft";
     const reply=t.kind==="note"&&t.result&&typeof t.result.reply==="string"?t.result.reply:"";
     return '<div class="td-item '+esc(t.status)+'" data-id="'+esc(t.id)+'">'+

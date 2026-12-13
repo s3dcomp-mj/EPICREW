@@ -2226,3 +2226,8 @@
   body.ct-dragging #ai-pane-todo::after{content:"여기에 놓으면 할 일로 담겨요";position:absolute;inset:6px;border:2px dashed rgba(201,98,54,.55);border-radius:10px;
     background:rgba(201,98,54,.06);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--text-2);pointer-events:none;}
   #aipanel.td-drop #ai-pane-todo::after{border-color:var(--claude-mark);background:rgba(201,98,54,.16);color:var(--text);}
+  /* 끌어 놓은 컷·장면의 그림 썸네일 */
+  .td-item.has-thumb{flex-direction:row;align-items:flex-start;gap:9px;}
+  .td-item.has-thumb .td-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
+  .td-thumb{flex:none;width:92px;border-radius:6px;overflow:hidden;background:#111;border:1px solid #2e2e2e;margin-top:1px;}
+  .td-thumb img{display:block;width:100%;height:auto;max-height:120px;object-fit:cover;}
