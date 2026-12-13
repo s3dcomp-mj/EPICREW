@@ -2312,3 +2312,17 @@
   .tl-ins{position:absolute;top:28px;bottom:6px;width:3px;margin-left:-1px;background:#f0f0f0;border-radius:2px;pointer-events:none;z-index:5;}
   .tl-empty{position:absolute;left:0;right:0;top:52px;bottom:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px;margin:0 10px;pointer-events:none;text-align:center;padding:0 12px;}
   .tl-empty[hidden]{display:none;}
+
+/* ===== 화면 일부 캡처 → 할 일 목록 (Alt+C) ===== */
+#shot-region{position:fixed;inset:0;z-index:400;display:none;cursor:crosshair;}
+#shot-region .shot-dim{position:absolute;inset:0;background:rgba(0,0,0,.5);pointer-events:none;}
+#shot-region.show{display:block;}
+#shot-region .shot-box{position:absolute;display:none;border:2px solid #e2b45c;pointer-events:none;border-radius:2px;}
+#shot-region .shot-hint{position:fixed;top:18px;left:50%;transform:translateX(-50%);background:rgba(20,20,20,.92);border:1px solid #3a3a3a;color:#e7e7e7;
+  font-size:14px;font-weight:400;padding:8px 14px;border-radius:9px;pointer-events:none;white-space:nowrap;}
+#shot-region.drag .shot-hint{opacity:0;}
+.td-shotbtn{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid #3a3a3a;background:#262626;color:var(--text);cursor:pointer;padding:0;}
+.td-shotbtn:hover{background:#2e2e2e;border-color:#e2b45c;color:#e2b45c;}
+.td-thumb.shot{cursor:zoom-in;}
+.td-thumb.shot.empty{height:56px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;}
+.td-thumb.shot img{object-fit:contain;max-height:140px;}

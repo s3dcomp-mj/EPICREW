@@ -1920,6 +1920,7 @@
   function notePrompt(t){
     return "[요청]\n"+(t.memo||"").trim()+"\n\n[앱 위치]\n작품: "+t.projectTitle+" (id "+t.projectId+")"+
       (t.docLabel?"\n문서: "+t.docLabel+" (id "+t.docId+")":"")+(t.sceneId?"\n장면: S#"+t.sceneNumber+" "+t.sceneTitle+" (id "+t.sceneId+")":"")+"\n보던 화면: "+t.where+
+      (t.target==="shot"?"\n\n[대상]\n사용자가 앱 화면의 일부를 캡처해 함께 보냈다(캡처 그림). 그림을 먼저 보고 요청이 화면의 무엇을 가리키는지 파악하라. 그림 속 장면·컷 번호(S#, C01 등)로 대상을 찾는다.":"")+
       (t.target==="scene"?"\n\n[대상]\n사용자가 이 장면 카드를 끌어다 놓고 요청했다. 이 장면 전체가 대상이다.":"")+
       (t.target==="cut"?"\n\n[대상]\n사용자가 이 컷 카드를 끌어다 놓고 요청했다. 대상은 위 장면의 컷 "+t.cutNumber+"번이다 (컷 설명: "+((t.cutKey||{}).description||"없음")+
         ((t.cutKey||{}).dialogue?" / 대사: "+t.cutKey.dialogue:"")+"). 컷 내용을 바꾸면 cuts에 이 컷 번호로 낸다.":"");
@@ -2288,11 +2289,13 @@
   const CT_MEMO_PH={note:"요청 내용",cuts:"추가 요청 (선택) 예: 손 클로즈업을 많이, 8컷 안으로",
     scenes:"추가 요청 (선택) 예: 장면 10개 안으로, 회상은 따로",split:"추가 요청 (선택) 예: 대사마다 한 컷씩",
     frames:"추가 요청 (선택) 예: 인물을 더 크게, 역광으로",sceneinfo:"추가 요청 (선택)",draft:"추가 요청 (선택) 예: 더 어둡게, 첫 장면은 회상으로"};
+  const CT_SHOT_PH="캡처한 부분에 무엇을 할까요? 예: 이 컷 인물을 더 크게, 여기 대사 다듬어줘";
   const CT_DROP_PH="무엇을 할까요? 예: 대사 다듬어줘, 그림 프롬프트 만들어줘";
   const CT_ST={draft:"담김",pending:"Claude 대기",done:"받는 중",applied:"완료",failed:"실패"};
   function ctTime(ms){ if(!ms)return ""; const d=new Date(ms); return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
   // 카드를 끌어 놓은 할 일: 그 컷(장면이면 그림 있는 첫 컷)의 그림을 작게 보여 준다. 그림이 없으면 보여 주지 않는다.
   function ctThumb(t){
+    if(t.target==="shot")return /^data:image\//.test(t.shot||"")?'<div class="td-thumb shot" title="크게 보기"><img alt="" src="'+t.shot+'"></div>':'<div class="td-thumb shot empty"><span>캡처</span></div>';
     if(!t.target||t.projectId!==curProjectId)return "";
     const d=scenarios.find(x=>x.id===t.docId); if(!d)return "";
     const arr=(t.docId===activeId?cutsByScene:d.cutsByScene||{})[t.sceneId]; if(!arr||!arr.length)return "";
@@ -2316,7 +2319,7 @@
         '<div class="td-t"><span class="td-kind">'+esc(kind)+'</span>'+(draft&&t.kind==="note"?(t.targetLabel?esc(t.targetLabel):'<span style="color:var(--muted);font-weight:600">직접 쓴 요청</span>'):esc(t.title||""))+'</div>'+
         (draft?'<div class="td-btns"><button data-a="up" title="위로"'+(i===0?" disabled":"")+'>↑</button><button data-a="down" title="아래로"'+(i===n-1?" disabled":"")+'>↓</button><button data-a="del" title="빼기">✕</button></div>':'')+
       '</div>'+
-      (draft?'<textarea class="td-memo" data-a="memo" rows="'+(t.kind==="note"?2:1)+'" placeholder="'+esc(t.target?CT_DROP_PH:(CT_MEMO_PH[t.kind]||CT_MEMO_PH.cuts))+'">'+esc(t.memo||"")+'</textarea>'
+      (draft?'<textarea class="td-memo" data-a="memo" rows="'+(t.kind==="note"?2:1)+'" placeholder="'+esc(t.target==="shot"?CT_SHOT_PH:t.target?CT_DROP_PH:(CT_MEMO_PH[t.kind]||CT_MEMO_PH.cuts))+'">'+esc(t.memo||"")+'</textarea>'
         :(t.memo&&t.kind!=="note"?'<div class="td-meta">추가 요청: '+esc(t.memo)+'</div>':''))+
       (reply?'<div class="td-reply">'+esc(reply)+'</div>':'')+
       (t.error&&t.status==="failed"?'<div class="td-err">'+esc(t.error)+'</div>':'')+
@@ -2342,7 +2345,7 @@
     if(drafts.length)h+='<div class="td-sec">보낼 일 '+drafts.length+'</div>'+drafts.map((t,i)=>ctItemHTML(t,i,drafts.length)).join("");
     if(pend.length)h+='<div class="td-sec">Claude가 하는 중 '+pend.length+'</div>'+pend.map(t=>ctItemHTML(t)).join("");
     if(rest.length)h+='<div class="td-sec">끝난 일</div>'+rest.slice(0,15).map(t=>ctItemHTML(t)).join("");
-    box.innerHTML=h||'<div class="td-empty">아직 담긴 일이 없어요.<br>장면·컷 카드를 여기로 끌어 놓거나<br>AI 버튼, 아래 입력창으로 담아 두세요.</div>';
+    box.innerHTML=h||'<div class="td-empty">아직 담긴 일이 없어요.<br>장면·컷 카드를 여기로 끌어 놓거나<br><b>Alt+C</b>로 화면 일부를 캡처하거나<br>아래 입력창으로 담아 두세요.</div>';
   }
   /* ===== 맡긴 부분 표시 =====
      할 일 목록에 담긴(점선) 일과 Claude에게 전달한(실선) 일이 고칠 곳(장면·컷·자산·이야기)에 색 테두리를 두른다.
@@ -2360,7 +2363,7 @@
   // 할 일 하나가 가리키는 곳(컷 일은 그 장면 카드도 함께 — 이야기 화면에서 어느 장면인지 보이게): {editor, allScenes, scenes:[id], sceneCuts:[id], cuts:[{sid,i}], assets:[id]}
   function ctTargets(t){
     const g={editor:false,allScenes:false,scenes:[],sceneCuts:[],cuts:[],assets:[]};
-    if(t.projectId!==curProjectId)return g;
+    if(t.projectId!==curProjectId||t.target==="shot")return g;
     if(t.kind==="asset"){ g.assets.push(t.assetId); return g; }
     if(t.docId&&t.docId!==activeId)return g;
     const d=active(), arr=t.sceneId&&d&&d.cutsByScene?d.cutsByScene[t.sceneId]:null;
@@ -2415,6 +2418,7 @@
     if($("#charpage").classList.contains("show"))closeCharPage();
   }
   function ctGoto(t){
+    if(t.target==="shot"){ if(/^data:image\//.test(t.shot||""))openLightbox('<img alt="" src="'+t.shot+'" style="max-width:100%;max-height:100%;display:block;margin:auto">'); return; }
     if(t.projectId!==curProjectId){ toast("다른 작품("+(t.projectTitle||"")+")의 할 일이에요. 그 작품을 열면 보여 드릴게요."); return; }
     if(t.kind==="asset"){ openCastPage("assets"); renderTree(); }
     else {
@@ -2498,6 +2502,78 @@
     t.title=label; t.prompt=notePrompt(t);
     if(await ctAdd(t,"할 일 목록에 담았어요. 무엇을 할지 적어 주세요."))ctFocusMemo(t.id);
   }
+
+  /* ===== 화면 일부 캡처해서 할 일 목록에 담기 =====
+     Alt+C(또는 할 일 목록의 카메라 버튼) → 화면을 끌어서 영역 선택 → 그 부분을 그림으로 찍어 할 일에 담는다(메모 칸에 요청 적기).
+     그림은 브라우저 안에서 화면 요소를 그려서 만든다(html2canvas) — 화면 공유 권한 창이 뜨지 않는다.
+     클라우드에 올릴 때 그림은 Storage 파일로 따로 저장되고(Cloud.kvPut), 처리하는 Claude는 epicrew_cloud.py로 받아 본다. */
+  let shotLib=null;
+  function shotLoadLib(){
+    if(window.html2canvas)return Promise.resolve(window.html2canvas);
+    return shotLib||(shotLib=new Promise((res,rej)=>{
+      const s=document.createElement("script");
+      s.src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+      s.onload=()=>res(window.html2canvas);
+      s.onerror=()=>{ shotLib=null; rej(new Error("캡처 도구를 불러오지 못했어요(인터넷 연결 확인)")); };
+      document.head.appendChild(s);
+    }));
+  }
+  const shotEl=document.createElement("div");
+  shotEl.id="shot-region";
+  shotEl.innerHTML='<div class="shot-dim"></div><div class="shot-box"></div><div class="shot-hint">Claude에게 보여 줄 부분을 끌어서 고르세요 · <b>Esc</b> 취소</div>';
+  document.body.appendChild(shotEl);
+  const shotBox=shotEl.querySelector(".shot-box"), shotDim=shotEl.querySelector(".shot-dim");
+  let shotSel=null;
+  function shotRect(){ return {x:Math.min(shotSel.x0,shotSel.x1),y:Math.min(shotSel.y0,shotSel.y1),w:Math.abs(shotSel.x1-shotSel.x0),h:Math.abs(shotSel.y1-shotSel.y0)}; }
+  function shotDrawBox(){ const r=shotRect(), x2=r.x+r.w, y2=r.y+r.h;
+    Object.assign(shotBox.style,{display:"block",left:r.x+"px",top:r.y+"px",width:r.w+"px",height:r.h+"px"});
+    shotDim.style.clipPath="polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,"+r.x+"px "+r.y+"px,"+x2+"px "+r.y+"px,"+x2+"px "+y2+"px,"+r.x+"px "+y2+"px,"+r.x+"px "+r.y+"px)"; }   // 고른 곳만 밝게
+  function shotEnd(){ shotEl.classList.remove("show","drag"); shotBox.style.display="none"; shotDim.style.clipPath=""; shotSel=null; }
+  async function shotStart(){
+    if(shotEl.classList.contains("show"))return;
+    if(!$("#index").classList.contains("hidden")){ toast("작품을 연 뒤에 캡처할 수 있어요."); return; }
+    if(!(await ctNeedCloud()))return;
+    shotLoadLib().catch(()=>{});   // 고르는 동안 미리 불러 둔다
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    shotEl.classList.add("show");
+  }
+  shotEl.addEventListener("mousedown",e=>{ if(e.button!==0)return; e.preventDefault(); shotSel={x0:e.clientX,y0:e.clientY,x1:e.clientX,y1:e.clientY}; shotEl.classList.add("drag"); shotDrawBox(); });
+  shotEl.addEventListener("mousemove",e=>{ if(!shotSel)return; shotSel.x1=e.clientX; shotSel.y1=e.clientY; shotDrawBox(); });
+  shotEl.addEventListener("mouseup",()=>{
+    if(!shotSel)return;
+    const r=shotRect(); shotEnd();
+    if(r.w<12||r.h<12){ toast("영역이 너무 작아요. Alt+C를 눌러 다시 골라 주세요.",true); return; }
+    shotTake(r);
+  });
+  shotEl.addEventListener("contextmenu",e=>{ e.preventDefault(); shotEnd(); });
+  async function shotTake(r){
+    showBusy("캡처하는 중…");
+    let url="", w=0, h=0;
+    try{
+      const h2c=await shotLoadLib();
+      await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));   // 고르기 화면이 사라진 뒤 찍는다
+      const S=Math.min(2,Math.max(1.5,window.devicePixelRatio||1));
+      const cv=await h2c(document.body,{backgroundColor:"#121212",scale:S,logging:false,useCORS:true,
+        x:r.x+window.scrollX,y:r.y+window.scrollY,width:r.w,height:r.h,windowWidth:window.innerWidth,windowHeight:window.innerHeight,
+        ignoreElements:el=>el.id==="shot-region"||el.id==="busy"||el.id==="toast"});
+      let out=cv; const MAX=1600, big=Math.max(cv.width,cv.height);
+      if(big>MAX){ const k=MAX/big; out=document.createElement("canvas"); out.width=Math.round(cv.width*k); out.height=Math.round(cv.height*k); out.getContext("2d").drawImage(cv,0,0,out.width,out.height); }
+      url=out.toDataURL("image/jpeg",0.86); w=out.width; h=out.height;
+    }catch(e){ hideBusy(); toast("캡처하지 못했어요: "+e.message,true); return; }
+    hideBusy();
+    saveActiveFromUI(); persistLocal();
+    const ctx=noteContext();
+    const t={kind:"note",...ctx,target:"shot",targetLabel:"화면 캡처 · "+ctx.where,shot:url,shotSize:{w,h},memo:"",guide:NOTE_GUIDE,
+      output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\", \"cuts\": [ {\"cut\": 번호, \"imgPrompt\": …} ](컷을 바꿀 때만)}"};
+    t.title=t.targetLabel; t.prompt=notePrompt(t);
+    if(await ctAdd(t,"캡처를 할 일 목록에 담았어요. 무엇을 할지 적어 주세요."))ctFocusMemo(t.id);
+  }
+  // 단축키 Alt+C (맥은 Option+C). 브라우저·윈도우 기본 단축키와 겹치지 않는다. 글을 쓰는 중에도 동작한다.
+  document.addEventListener("keydown",e=>{
+    if(shotEl.classList.contains("show")){ if(e.key==="Escape"){ e.preventDefault(); e.stopImmediatePropagation(); shotEnd(); } return; }
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.code==="KeyC"&&!e.repeat){ e.preventDefault(); shotStart(); }
+  },true);
+  $("#td-shot").addEventListener("click",shotStart);
   $("#td-list").addEventListener("click",e=>{
     if(e.target.closest("button,textarea,input,a"))return;
     const it=e.target.closest(".td-item"); if(!it)return;
