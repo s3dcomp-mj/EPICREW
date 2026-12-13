@@ -95,7 +95,7 @@
   .panel.collapsed .fab{display:none;}
   .workspace.resizing .panel{transition:none;}
   #p-scenario{background:#121212;}
-  #p-tree{background:var(--bg);}
+  #p-tree{background:var(--bg);margin-top:-46px;}  /* 왼쪽 메뉴를 화면 맨 위까지 (경로 표시 줄은 메뉴 오른쪽으로) */
 
   .gutter{flex:0 0 8px;cursor:col-resize;background:transparent;position:relative;z-index:5;}
   .gutter::after{content:"";position:absolute;top:50%;left:50%;width:4px;height:44px;transform:translate(-50%,-50%);

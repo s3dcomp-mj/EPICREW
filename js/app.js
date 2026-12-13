@@ -2962,6 +2962,9 @@
     });
   }
   function repositionOverlays(){
+    // 왼쪽 메뉴가 화면 맨 위까지 올라가므로, 위쪽 경로 표시 줄은 메뉴 오른쪽에서 시작
+    const tr=$("#p-tree"), tb=$("#topbar");
+    if(tr&&tb)tb.style.marginLeft=Math.max(6,Math.round(tr.getBoundingClientRect().right)+8)+"px";
     if($("#charpage")&&$("#charpage").classList.contains("show"))cpReposition();
     if($("#sw")&&$("#sw").classList.contains("show"))swReposition();
     if($("#planpage")&&$("#planpage").classList.contains("show"))ppReposition();
