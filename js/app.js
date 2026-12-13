@@ -5425,9 +5425,15 @@
   function chatLoad(){ try{ const d=JSON.parse(Store.getItem(CHAT_KEY)||"null"); if(d&&typeof d==="object")return {panel:Array.isArray(d.panel)?d.panel:[],ideas:Array.isArray(d.ideas)?d.ideas:[]}; }catch(_){} return {panel:[],ideas:[]}; }
   function chatSave(d){ try{ d.panel=d.panel.slice(-300); d.ideas=d.ideas.slice(-50); Store.setItem(CHAT_KEY,JSON.stringify(d)); }catch(_){} }
   const AI_LS="epicrew_aipanel";
-  let aiPanel={w:320,collapsed:false,model:""};
+  const AI_W_DEFAULT=440;
+  // 오른쪽 패널 폭: 사실상 제한 없음. 화면이 깨지지 않을 만큼만 지킴(패널 최소 200px, 왼쪽 작업 화면 최소 240px).
+  function aiClampW(w){ const max=Math.max(200,(window.innerWidth||1280)-240); return Math.round(Math.max(200,Math.min(max,w))); }
+  let aiPanel={w:AI_W_DEFAULT,collapsed:false,model:"",wv:2};
   let aiGateRefresh=null;
-  try{ const d=JSON.parse(Store.getItem(AI_LS)||"null"); if(d&&typeof d==="object"){ if(typeof d.w==="number")aiPanel.w=Math.max(272,Math.min(572,d.w)); aiPanel.collapsed=!!d.collapsed; if(typeof d.model==="string")aiPanel.model=aiNormModel(d.model); } }catch(_){}
+  try{ const d=JSON.parse(Store.getItem(AI_LS)||"null"); if(d&&typeof d==="object"){
+    if(typeof d.w==="number")aiPanel.w=(d.wv===2)?d.w:Math.max(AI_W_DEFAULT,d.w);   // 예전 기본 폭(320)은 한 번만 새 기본 폭으로
+    aiPanel.w=aiClampW(aiPanel.w);
+    aiPanel.collapsed=!!d.collapsed; if(typeof d.model==="string")aiPanel.model=aiNormModel(d.model); } }catch(_){}
   function aiSave(){ try{Store.setItem(AI_LS,JSON.stringify(aiPanel));}catch(_){} }
   function aiCtxLabel(){
     try{
@@ -5447,6 +5453,7 @@
     const w=aiPanel.collapsed?54:aiPanel.w;
     document.documentElement.style.setProperty("--aiw",w+"px");
     const p=$("#aipanel"); if(p)p.classList.toggle("collapsed",aiPanel.collapsed);
+    try{ normalize(); applyLayout(); }catch(_){}   // 왼쪽 작업 화면 칸 폭도 남은 공간에 맞춤
     updateAiCtx();
     if(typeof repositionOverlays==="function")repositionOverlays();
   }
@@ -5458,8 +5465,9 @@
     p.addEventListener("click",e=>{ if(aiPanel.collapsed&&!e.target.closest("#ai-gut")&&!e.target.closest(".fold")){ aiPanel.collapsed=false; aiSave(); applyAiPanel(); } });
     const gut=$("#ai-gut"); let drag=null;
     if(gut)gut.addEventListener("mousedown",e=>{ if(aiPanel.collapsed)return; drag={sx:e.clientX,w:aiPanel.w}; gut.classList.add("active"); document.body.style.userSelect="none"; e.preventDefault(); });
-    window.addEventListener("mousemove",e=>{ if(!drag)return; aiPanel.w=Math.max(272,Math.min(572,drag.w+(drag.sx-e.clientX))); applyAiPanel(); });
+    window.addEventListener("mousemove",e=>{ if(!drag)return; aiPanel.w=aiClampW(drag.w+(drag.sx-e.clientX)); applyAiPanel(); });
     window.addEventListener("mouseup",()=>{ if(drag){drag=null; gut.classList.remove("active"); document.body.style.userSelect=""; aiSave();} });
+    window.addEventListener("resize",()=>{ const w=aiClampW(aiPanel.w); if(w!==aiPanel.w){ aiPanel.w=w; applyAiPanel(); } });
     const log=$("#ai-log"), input=$("#ai-input");
     function aiAppend(cls,text){ const empty=log.querySelector(".ai-empty"); if(empty)empty.remove(); const d=document.createElement("div"); d.className="ai-msg "+cls; d.textContent=text; log.appendChild(d); log.scrollTop=log.scrollHeight; return d; }
     function aiHasKey(){ return !!(loadApiKeys().anthropic||"").trim(); }

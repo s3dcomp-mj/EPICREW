@@ -1,4 +1,4 @@
-  :root{--aiw:320px;
+  :root{--aiw:440px;
     --bg:#121212; --panel:#121212; --panel-2:#1c1c1c;
     --line:#2a2a2a; --line-soft:#222;
     --chrome:#0c0c0c; --chrome-line:#1d1d1d;
@@ -239,9 +239,10 @@
   .pbody::-webkit-scrollbar-thumb:hover{background:#383838;}
 
   .editor-wrap{position:relative;height:100%;}
+  /* 시나리오 글은 읽기 편한 폭(46em, 14px 기준 약 644px)으로 가운데. 편집기 글자 크기를 바꾸면 폭도 같이 바뀜 */
   .editor-hl,#editor{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;box-sizing:border-box;
     font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:2.34;font-weight:400;
-    letter-spacing:-.01em;padding:18px 18px 60px;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;tab-size:22px;-moz-tab-size:22px;}
+    letter-spacing:-.01em;padding:18px max(18px, calc((100% - 46em) / 2)) 60px;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;tab-size:22px;-moz-tab-size:22px;}
   .editor-hl{z-index:1;color:var(--text);pointer-events:none;overflow-y:scroll;overflow-x:hidden;user-select:none;}
   .editor-hl::-webkit-scrollbar{width:10px;}
   .editor-hl::-webkit-scrollbar-thumb,.editor-hl::-webkit-scrollbar-track{background:transparent;}
@@ -980,7 +981,7 @@
   .cr-pop-del{width:100%;background:rgba(207,107,90,.14);border:1px solid rgba(207,107,90,.35);color:#f0b6ac;border-radius:8px;padding:7px;font-size:14px;font-weight:400;cursor:pointer;}
   .cr-pop-del:hover{background:rgba(207,107,90,.25);}
   /* ===== AI 패널 ===== */
-  #aipanel{position:fixed;top:52px;right:6px;bottom:7px;width:calc(var(--aiw,320px) - 12px);z-index:140;background:#1a1a1a;border-radius:13px;overflow:visible;display:flex;flex-direction:column;}
+  #aipanel{position:fixed;top:52px;right:6px;bottom:7px;width:calc(var(--aiw,440px) - 12px);z-index:140;background:#1a1a1a;border-radius:13px;overflow:visible;display:flex;flex-direction:column;}
   #aipanel{word-break:keep-all;overflow-wrap:break-word;}
   #aipanel .ai-shell{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:13px;overflow:hidden;background:inherit;}
   #ai-gut{position:absolute;top:0;left:-8px;width:8px;bottom:0;cursor:col-resize;z-index:5;}
@@ -2215,3 +2216,6 @@
   /* 할 일을 눌렀을 때 그 부분을 잠깐 반짝 */
   .ct-flash{animation:ctFlash .8s ease-in-out 3 !important;}
   @keyframes ctFlash{0%,100%{box-shadow:0 0 0 0 rgba(226,180,92,0);}50%{box-shadow:0 0 0 6px rgba(226,180,92,.45);}}
+
+  /* 할 일 목록: 모든 글자 13px (앱 나머지는 14px) */
+  #ai-pane-todo,#ai-pane-todo *{font-size:13px !important;}
