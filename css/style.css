@@ -50,6 +50,9 @@
   .tt-scene{font-size:14px;font-weight:400;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw;flex:0 1 auto;}
   .tt-sep[hidden],.tt-scene[hidden]{display:none;}
   .top-titlewrap{display:flex;align-items:center;gap:15px;min-width:0;}
+  /* 경로 줄(네비게이터): 이 줄만 Pretendard 17px·굵게, 지금 페이지는 더 굵게 (2026-12-16 사용자 요청) */
+  .top-titlewrap .tb-crumb,.top-titlewrap .tt-sep{font-family:"Pretendard","Pretendard Variable","Malgun Gothic","맑은 고딕",sans-serif;font-size:17px;font-weight:600;letter-spacing:0;}
+  .top-titlewrap .tb-crumb.cur{font-weight:800;}
   .home-back{border:0;background:transparent;color:var(--muted);font-size:14px;line-height:1;font-weight:400;
     cursor:pointer;padding:0 6px 0 2px;display:flex;align-items:center;flex:0 0 auto;transition:color .12s;}
   .home-back:hover{color:var(--text);}
@@ -360,6 +363,13 @@
   .sb-topbtn:hover{border-color:var(--accent-line);}
   .sb-topbtn.accent{background:var(--accent);border-color:var(--accent);color:var(--text);}
   .sb-sceneinfo{flex:0 0 auto;display:flex;flex-direction:column;gap:12px;padding:20px 20px 16px;}
+  /* 장면 정보 보기: 한 줄(요약 + 자동으로 붙는 자산). 편집할 때만 넓어진다. */
+  .sb-sceneinfo:has(.sb-si-line){padding:12px 20px 8px;}
+  .sb-si-line{display:flex;align-items:center;gap:8px 14px;min-width:0;min-height:26px;}
+  .sb-si-line .sb-si-summary{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sb-si-line .sb-si-empty{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .as-row.inline{flex:0 1 auto;flex-wrap:nowrap;margin:0;padding:0;border:0;min-width:0;overflow:hidden;}
+  .as-row.inline .as-miss{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
   .sb-si-head{display:flex;align-items:center;gap:10px;}
   .sb-si-body{display:flex;flex-direction:column;gap:10px;}
   .sb-si-body.closed{display:none;}
