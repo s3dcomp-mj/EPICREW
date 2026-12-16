@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261216snd">
+<link rel="stylesheet" href="css/style.css?v=20261216tlf">
 </head>
 <body>
 
@@ -584,6 +584,8 @@
     <div class="tl-rz" id="tl-rz"></div>
     <div class="tl-bar" id="tl-bar">
       <button class="tl-toggle" id="tl-toggle" title="타임라인 펼치기/접기"><svg class="tl-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>타임라인</button>
+      <button class="tl-btn txt tl-fullbtn" id="tl-full" title="타임라인 전체 보기 (화면 가득 크게)"></button>
+      <button class="tl-btn txt tl-listbtn" id="tl-listbtn" aria-pressed="true" title="왼쪽 컷 목록 펼치기/닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg>컷 목록</button>
       <span class="tl-sum" id="tl-sum"></span>
       <span class="tl-grow"></span>
       <span class="tl-ctl">
@@ -600,6 +602,7 @@
         <button class="tl-btn txt" id="tl-clear" title="타임라인 비우기">비우기</button>
       </span>
     </div>
+    <div class="tl-list" id="tl-list"></div>
     <div class="tl-body">
       <div class="tl-mon"><div class="tl-scr" id="tl-scr"></div></div>
       <div class="tl-heads" id="tl-heads"></div>
@@ -820,13 +823,13 @@
   </div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261216snd"></script>
-<script src="js/cloud.js?v=20261216snd"></script>
+<script src="js/store.js?v=20261216tlf"></script>
+<script src="js/cloud.js?v=20261216tlf"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261216snd";
+  var ASSET_V="20261216tlf";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){ return window.Cloud ? Cloud.startup(8000) : null; })
