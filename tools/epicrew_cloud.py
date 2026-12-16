@@ -33,6 +33,8 @@
   asset(자산 화면의 인물·장소 시트 묘사, 결과={"prompt": "한국어 2~4문장 묘사"} — 앱이 그 인물/장소의 묘사 칸에 넣음), note(결과={"reply": 글} — 컷을 만들거나 고치는 요청이면 "cuts": [{"cut": 번호, imgPrompt/prompt/description… 바꿀 칸}] 도 함께, 앱이 그 장면 컷에 바로 넣음).
   화면 캡처 요청(note, target "shot"): 사용자가 Alt+C로 앱 화면 일부를 찍어 보낸 것. task/tasks --full 이 그림을 /tmp/epicrew-shots/<id>.jpg 로
   받아 경로를 출력하니, Read 도구로 그림을 먼저 보고 요청을 처리한다(결과 형식은 note와 같음).
+  룩 가이드 참고 이미지(cuts·frames·imgprompts, lookRefs): 작품에 적용한 룩의 참고 이미지. /tmp/epicrew-shots/<id>-look-N.jpg 로 받아
+  경로를 출력하니 Read로 먼저 보고 색감·조명·질감·분위기만 참고한다(내용·구도는 따라 하지 않음). 룩 글은 prompt의 [룩 가이드]에 있다.
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -244,9 +246,13 @@ SHOT_DIR = "/tmp/epicrew-shots"
 
 def fetch_shot(t):
     """화면 캡처 할 일(target "shot")의 그림을 받아 파일로 저장하고 경로를 돌려준다."""
-    v = t.get("shot") or ""
+    return fetch_img(t.get("shot") or "", t["id"] + ".jpg")
+
+
+def fetch_img(v, name):
+    """할 일 속 그림(epicrew-img: 참조 또는 data:image)을 /tmp/epicrew-shots/<name> 로 저장하고 경로를 돌려준다."""
     os.makedirs(SHOT_DIR, exist_ok=True)
-    out = os.path.join(SHOT_DIR, t["id"] + ".jpg")
+    out = os.path.join(SHOT_DIR, name)
     if v.startswith("epicrew-img:"):
         req = urllib.request.Request(f"{BASE}/storage/v1/object/authenticated/{BUCKET}/{v[len('epicrew-img:'):]}",
                                      headers={"apikey": KEY, "Authorization": "Bearer " + TOKEN})
@@ -254,12 +260,12 @@ def fetch_shot(t):
             with urllib.request.urlopen(req, timeout=60) as r:
                 data = r.read()
         except urllib.error.HTTPError as e:
-            return f"(캡처 그림을 받지 못함: {e.code})"
+            return f"(그림을 받지 못함: {e.code})"
     elif v.startswith("data:image/"):
         import base64
         data = base64.b64decode(v.split(",", 1)[1])
     else:
-        return "(캡처 그림 없음)"
+        return "(그림 없음)"
     with open(out, "wb") as f:
         f.write(data)
     return out
@@ -273,6 +279,10 @@ def print_task(t):
     if t.get("target") == "shot":
         sz = t.get("shotSize") or {}
         print(f"\n## 캡처 그림 — 먼저 Read 도구로 열어 볼 것 ({sz.get('w', '?')}×{sz.get('h', '?')})\n" + fetch_shot(t))
+    refs = t.get("lookRefs") or []
+    if refs:
+        paths = [fetch_img(v, f"{t['id']}-look-{i + 1}.jpg") for i, v in enumerate(refs)]
+        print(f"\n## 룩 가이드 참고 이미지 {len(refs)}장 — 먼저 Read 도구로 열어 볼 것(색감·조명·질감·분위기만 참고)\n" + "\n".join(paths))
     print("\n## 입력(prompt)\n" + (t.get("prompt") or ""))
     print("\n## 결과 형식(output)\n" + (t.get("output") or ""))
     if t.get("kind") == "note" and "cuts" not in (t.get("guide") or ""):
