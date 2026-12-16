@@ -97,11 +97,14 @@
     var h1 = 0x811c9dc5, h2 = 0x01000193; for (var i = 0; i < s.length; i++) { h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619); h2 = Math.imul(h2 ^ s.charCodeAt(i), 2246822519); }
     return Promise.resolve(("0000000" + (h1 >>> 0).toString(16)).slice(-8) + ("0000000" + (h2 >>> 0).toString(16)).slice(-8) + s.length.toString(16));
   }
-  var IMG_RE = /data:((?:image|audio)\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+\/=]+)/g;
+  // 그림·소리·어셋 파일(영상·PDF 등 모든 종류)의 data:…;base64 를 Storage 파일로 떼어 올린다.
+  var IMG_RE = /data:([a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+\/=]+)/g;
   function b64ToBlob(b64, type) { var bin = atob(b64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: type }); }
   function extFor(type) { return ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg",
     "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/mp4": "m4a", "audio/x-m4a": "m4a",
-    "audio/aac": "aac", "audio/ogg": "ogg", "audio/flac": "flac", "audio/x-flac": "flac", "audio/webm": "weba" })[type] || "bin"; }
+    "audio/aac": "aac", "audio/ogg": "ogg", "audio/flac": "flac", "audio/x-flac": "flac", "audio/webm": "weba",
+    "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "application/pdf": "pdf", "text/plain": "txt", "application/json": "json",
+    "application/zip": "zip", "text/csv": "csv", "text/markdown": "md" })[type] || "bin"; }
   // 값 속 이미지를 Storage로 올리고 참조로 바꾼 문자열을 돌려준다.
   function externalize(c, value, st) {
     var found = [], m; IMG_RE.lastIndex = 0;
