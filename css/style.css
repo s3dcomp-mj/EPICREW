@@ -2241,6 +2241,10 @@
   .tl-btn:hover:not(:disabled){color:var(--text);border-color:#5a5a5a;}
   .tl-btn:disabled{opacity:.45;cursor:default;}
   .tl-btn[hidden]{display:none;}
+  .tl-btn .tl-lg{margin-left:.3em;}
+  .tl-auto i{margin-right:7px;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--muted-2);box-sizing:border-box;}
+  .tl-auto.on{color:var(--text);border-color:#8a8a8a;background:#2a2a2a;}
+  .tl-auto.on i{background:var(--text);border-color:var(--text);}
   .tl-playbtn{min-width:40px;}
   .tl-time{font-variant-numeric:tabular-nums;color:var(--text-2);min-width:92px;text-align:center;}
   .tl-body{flex:1;min-height:0;display:flex;gap:8px;padding:0 8px 8px;}
@@ -2388,3 +2392,9 @@
 #tl .tl-bar>*{flex-shrink:0;white-space:nowrap;}
 #tl .tl-bar>.tl-sum{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
 #tl .tl-bar button{white-space:nowrap;}
+/* 타임라인 윗줄이 좁으면: 요약 글 → 버튼 글자 줄이기 → 시간 표시 → 처음으로 버튼 순으로 덜어 낸다 */
+#tl{container-type:inline-size;}
+@container (max-width:720px){ #tl .tl-bar>.tl-sum{display:none;} }
+@container (max-width:625px){ #tl .tl-lg{display:none;} }
+@container (max-width:548px){ #tl .tl-time{display:none;} }
+@container (max-width:450px){ #tl #tl-start{display:none;} }
