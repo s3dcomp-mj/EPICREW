@@ -33,6 +33,8 @@
   asset(자산 화면의 인물·장소 시트 묘사, 결과={"prompt": "한국어 2~4문장 묘사"} — 앱이 그 인물/장소의 묘사 칸에 넣음), note(결과={"reply": 글} — 컷을 만들거나 고치는 요청이면 "cuts": [{"cut": 번호, imgPrompt/prompt/description… 바꿀 칸}] 도 함께, 앱이 그 장면 컷에 바로 넣음).
   화면 캡처 요청(note, target "shot"): 사용자가 Alt+C로 앱 화면 일부를 찍어 보낸 것. task/tasks --full 이 그림을 /tmp/epicrew-shots/<id>.jpg 로
   받아 경로를 출력하니, Read 도구로 그림을 먼저 보고 요청을 처리한다(결과 형식은 note와 같음).
+  어셋 파일 요청(note, target "files"): 사용자가 어셋(모든 작품 공용 파일 보관함)의 파일을 할 일 목록에 끌어다 놓은 것.
+  task/tasks --full 이 파일을 /tmp/epicrew-shots/<id>-file-N-<이름> 으로 받아 경로를 출력하니 먼저 열어 보고 처리한다(결과 형식은 note와 같음).
   룩 가이드 참고 이미지(cuts·frames·imgprompts, lookRefs): 작품에 적용한 룩의 참고 이미지. /tmp/epicrew-shots/<id>-look-N.jpg 로 받아
   경로를 출력하니 Read로 먼저 보고 색감·조명·질감·분위기만 참고한다(내용·구도는 따라 하지 않음). 룩 글은 prompt의 [룩 가이드]에 있다.
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
@@ -271,6 +273,24 @@ def fetch_img(v, name):
     return out
 
 
+def fetch_asset(t, i, f):
+    """어셋 파일을 첨부한 할 일(note, target "files")의 파일 하나를 받아 /tmp/epicrew-shots/ 에 저장하고 경로를 돌려준다.
+    파일 내용은 할 일에 들어 있지 않고, 클라우드 키 epicrew_media.<mid> 값(epicrew-img: 참조 또는 data:…)에 있다."""
+    v = get("epicrew_media." + str(f.get("mid") or "")) or ""
+    safe = "".join(c if (c.isalnum() or c in "._-") else "_" for c in str(f.get("name") or "file"))[-80:]
+    name = f"{t['id']}-file-{i + 1}-{safe}"
+    if v.startswith("data:") and not v.startswith("data:image/"):
+        import base64
+        os.makedirs(SHOT_DIR, exist_ok=True)
+        out = os.path.join(SHOT_DIR, name)
+        with open(out, "wb") as fh:
+            fh.write(base64.b64decode(v.split(",", 1)[1]))
+        return out
+    if not v:
+        return "(파일을 아직 클라우드에서 찾을 수 없음 — 사용자의 앱이 동기화를 마치면 다시 시도)"
+    return fetch_img(v, name)
+
+
 def print_task(t):
     print(f"# {t.get('title')}  (id {t['id']}, 종류 {t.get('kind')}, 상태 {t.get('status')})")
     if (t.get("memo") or "").strip() and t.get("kind") != "note":
@@ -279,6 +299,10 @@ def print_task(t):
     if t.get("target") == "shot":
         sz = t.get("shotSize") or {}
         print(f"\n## 캡처 그림 — 먼저 Read 도구로 열어 볼 것 ({sz.get('w', '?')}×{sz.get('h', '?')})\n" + fetch_shot(t))
+    files = t.get("files") or []
+    if t.get("target") == "files" and files:
+        paths = [fetch_asset(t, i, f) + f"  ({f.get('name')}, {f.get('type') or '?'}, {f.get('size') or '?'} bytes)" for i, f in enumerate(files)]
+        print(f"\n## 어셋 파일 {len(files)}개 — 먼저 열어 볼 것(그림은 Read 도구로)\n" + "\n".join(paths))
     refs = t.get("lookRefs") or []
     if refs:
         paths = [fetch_img(v, f"{t['id']}-look-{i + 1}.jpg") for i, v in enumerate(refs)]

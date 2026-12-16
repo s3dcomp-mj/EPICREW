@@ -15,7 +15,7 @@
 (function () {
   var DB_NAME = "epicrew", STORE_NAME = "kv", SNAP_STORE = "snapshots", DB_VERSION = 2;
   var MIGRATED_KEY = "__migratedFromLocalStorage", SCHEMA_KEY = "__schemaVersion", MODTIME_KEY = "__modTimes";
-  var SCHEMA_VERSION = 4, SNAP_KEEP = 5, BACKUP_FORMAT = "epicrew-backup";
+  var SCHEMA_VERSION = 5, SNAP_KEEP = 5, BACKUP_FORMAT = "epicrew-backup";
   // 백업/클라우드에서 기본으로 빼는 키: API 키(비밀)와 내부 관리용 키.
   var SECRET_KEYS = ["epicrew_apikeys", "epicrew_cloud"];
 
@@ -43,7 +43,42 @@
         m.looks = old ? [{ id: "lk_base", name: "기본 룩", desc: old, refs: [], ts: Date.now() }] : [];
         m.lookId = old ? "lk_base" : "";
         S.set(k, JSON.stringify(d));
-      }); } }
+      }); } },
+    // v5 (2026-12-17): 어셋을 모든 작품 공용으로. 작품 데이터의 projectFiles와 휴지통의 afile/afolder 항목을
+    // 공용 키 "epicrew_assets.v1" = {folders, items, trash} 로 옮긴다(파일 내용 epicrew_media.*는 그대로).
+    // 어셋이 있던 작품이 둘 이상이면 작품마다 '작품 이름' 폴더로 묶는다. (앱도 작품을 열 때 같은 일을 한다 — fpAdopt)
+    { to: 5, note: "어셋을 모든 작품 공용(epicrew_assets.v1)으로 옮김", run: function (S) {
+      var A; try { A = JSON.parse(S.get("epicrew_assets.v1") || "null"); } catch (_) { A = null; }
+      A = A && typeof A === "object" ? A : {};
+      A.folders = Array.isArray(A.folders) ? A.folders : []; A.items = Array.isArray(A.items) ? A.items : []; A.trash = Array.isArray(A.trash) ? A.trash : [];
+      var titles = {}; try { (JSON.parse(S.get("epicrew_projects.v1") || "null") || {}).items.forEach(function (x) { titles[x.id] = x.title; }); } catch (_) {}
+      var found = [];
+      S.keys().forEach(function (k) {
+        if (k.indexOf("epicrew_project.") !== 0) return;
+        var d; try { d = JSON.parse(S.get(k) || "null"); } catch (_) { return; }
+        if (!d || typeof d !== "object") return;
+        var pf = d.projectFiles || {}, tr = Array.isArray(d.trash) ? d.trash : [];
+        var old = tr.filter(function (t) { return t && (t.kind === "afile" || t.kind === "afolder"); });
+        if (!d.projectFiles && !old.length) return;
+        found.push({ title: String(d.projectTitle || titles[k.slice(16)] || "").trim(), folders: Array.isArray(pf.folders) ? pf.folders : [], items: Array.isArray(pf.items) ? pf.items : [], trash: old });
+        delete d.projectFiles; d.trash = tr.filter(function (t) { return old.indexOf(t) < 0; });
+        S.set(k, JSON.stringify(d));
+      });
+      var withFiles = found.filter(function (f) { return f.folders.length || f.items.length; });
+      var wrapEach = withFiles.length > 1 || A.folders.length || A.items.length;
+      found.forEach(function (f, n) {
+        var wrap = null;
+        if (wrapEach && (f.folders.length || f.items.length)) {
+          wrap = { id: "fd_mig" + Date.now().toString(36) + n, name: f.title || "작품 " + (n + 1), parent: null, ts: Date.now() };
+          A.folders.push(wrap);
+        }
+        var ids = {}; f.folders.forEach(function (x) { if (x && x.id) ids[x.id] = 1; });
+        f.folders.forEach(function (x) { if (!x || !x.id) return; if (!x.parent || !ids[x.parent]) x.parent = wrap ? wrap.id : null; A.folders.push(x); });
+        f.items.forEach(function (x) { if (!x || !x.id || !x.mid) return; if (!x.folder || !ids[x.folder]) x.folder = wrap ? wrap.id : null; A.items.push(x); });
+        f.trash.forEach(function (t) { A.trash.push(t); });
+      });
+      if (found.length) S.set("epicrew_assets.v1", JSON.stringify(A));
+    } }
   ];
 
   // 창을 닫거나 새로고침하는 순간에는 IndexedDB 쓰기가 끝나기 전에 페이지가 사라질 수 있다.
