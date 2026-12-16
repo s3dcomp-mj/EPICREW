@@ -2257,7 +2257,7 @@
   .tl-auto.on i{background:var(--text);border-color:var(--text);}
   .tl-playbtn{min-width:40px;}
   .tl-time{font-variant-numeric:tabular-nums;color:var(--text-2);min-width:92px;text-align:center;}
-  .tl-body{flex:1;min-height:0;display:flex;gap:8px;padding:0 8px 8px;}
+  .tl-body{flex:1;min-height:0;display:flex;gap:6px;padding:0 8px 8px;}
   #tl:not(.open) .tl-body{display:none;}
   .tl-mon{flex:0 0 auto;height:100%;aspect-ratio:var(--frame-ar,16 / 9);max-width:36%;display:flex;}
   .tl-scr{position:relative;flex:1;background:#000;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;}
@@ -2306,6 +2306,13 @@
   .tl-sc.moving{cursor:grabbing;opacity:.9;z-index:3;}
   .tl-sc:hover .tl-x,.tl-sc.sel .tl-x{display:block;}
   .tl-sc .tl-x{top:2px;}
+  .tl-lane{position:absolute;left:0;right:0;height:24px;background:#1b1b1b;border-radius:5px;}
+  /* 왼쪽 줄 이름표 V1 / A1 / A2 */
+  .tl-heads{position:relative;flex:0 0 34px;}
+  .tl-heads:empty{display:none;}
+  .tl-hd{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;font-weight:400;color:var(--text-2);background:#1e1e1e;border-radius:5px;font-variant-numeric:tabular-nums;}
+  .tl-hd.a{height:24px;}
+  .tl-hd.v{background:#202631;}
   #tl.drop-file{box-shadow:inset 0 0 0 2px #5f9c7f;}
 
 /* ===== 화면 일부 캡처 → 할 일 목록 (Alt+C) ===== */
