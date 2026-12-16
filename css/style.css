@@ -387,7 +387,7 @@
   .sb-cuttable .ct-row:last-child{border-bottom:0;}
   .ct-c.c-thumb{padding:6px;align-items:center;justify-content:center;flex-direction:column;gap:3px;}
   .ct-head .ct-c.c-thumb{font-size:14px;}
-  .sb-ctimg{width:100%;aspect-ratio:var(--frame-ar,16 / 9);border-radius:5px;overflow:hidden;background:#0e0e0e;cursor:pointer;}
+  .sb-ctimg{position:relative;width:100%;aspect-ratio:var(--frame-ar,16 / 9);border-radius:5px;overflow:hidden;background:#0e0e0e;}
   .sb-ctimg svg{width:100%;height:100%;display:block;}
   .sb-ctimg.empty{display:flex;align-items:center;justify-content:center;color:var(--muted-2);font-size:14px;border:1px dashed var(--line);cursor:pointer;}
   .sb-ctpg{display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px;color:var(--muted-2);font-weight:400;}
@@ -416,7 +416,12 @@
   .sb-thumb{flex-shrink:0;position:relative;aspect-ratio:var(--frame-ar,16 / 9);background:#0e0e0e;overflow:hidden;}
   .sb-img{position:absolute;inset:0;}
   .sb-img svg{width:100%;height:100%;display:block;}
-  .sb-img.zoomable{cursor:zoom-in;}
+  /* 그림 위 확대 버튼: 마우스를 올릴 때만 보인다 */
+  .sb-zoom{position:absolute;top:8px;right:8px;z-index:4;width:30px;height:30px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:8px;background:#0d0d0d;color:var(--text);cursor:zoom-in;opacity:0;transition:opacity .14s;}
+  .sb-card:hover .sb-zoom,.sb-ctimg:hover .sb-zoom,.sb-zoom:focus-visible{opacity:1;}
+  .sb-zoom:hover{background:#262626;border-color:#555;}
+  .sb-zoom.sm{top:4px;right:4px;width:24px;height:24px;border-radius:6px;}
+  .sb-zoom.sm svg{width:13px;height:13px;}
   .sb-img.empty{display:flex;align-items:center;justify-content:center;color:var(--muted-2);font-size:14px;font-weight:400;}
   .sb-vidico{position:absolute;top:9px;left:9px;font-size:14px;background:rgba(0,0,0,.45);border-radius:6px;padding:2px 6px;}
   .sb-pager{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);border-radius:9px;padding:4px 6px;}
@@ -827,11 +832,29 @@
   #cl-form,#cl-on,#cl-first{display:flex;flex-direction:column;gap:14px;}
   #cl-form[hidden],#cl-on[hidden],#cl-first[hidden]{display:none;}
   /* 휴지통 */
-  #sbshotedit{position:fixed;inset:0;z-index:250;display:none;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:28px;}
+  /* 컷 편집은 팝업이 아니라 스토리보드 자리(#sw 안)를 채우는 화면. 왼쪽 목록·오른쪽 할 일 목록·타임라인은 가리지 않는다. */
+  #sbshotedit{position:absolute;inset:0;z-index:40;display:none;background:var(--bg);}
   #sbshotedit.show{display:flex;}
-  .sse-modal{width:min(880px,100%);max-height:88vh;display:flex;flex-direction:column;background:#161616;border:1px solid #2c2c2c;border-radius:16px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.6);}
+  .sse-modal{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;background:#161616;overflow:hidden;}
+  .sse-modal .sse-body{flex:1 1 auto;min-height:0;}
+  .sse-modal .sse-body>*{width:100%;max-width:920px;margin-left:auto;margin-right:auto;}
   .sse-head{display:flex;align-items:center;padding:18px 22px;border-bottom:1px solid var(--line-soft);}
   .sse-title{font-size:14px;font-weight:400;color:var(--text);}
+  /* 컷 편집 탭 (브라우저처럼) */
+  .sse-head{align-items:flex-end;gap:6px;padding:10px 12px 0 12px;min-width:0;}
+  .sse-tabs{flex:1 1 auto;min-width:0;display:flex;align-items:flex-end;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;}
+  .sse-tabs::-webkit-scrollbar{height:4px;}
+  .sse-tab{flex:0 1 150px;min-width:120px;display:flex;align-items:center;gap:4px;height:36px;padding:0 6px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;background:#1d1d1d;color:var(--muted);cursor:pointer;user-select:none;margin-bottom:-1px;}
+  .sse-tab:hover{background:#222;color:var(--text-2);}
+  .sse-tab.on{background:#161616;border-color:var(--line-soft);color:var(--text);}
+  .sse-tname{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;}
+  .sse-tdot{flex:0 0 auto;color:var(--claude-mark,#c96236);font-size:14px;line-height:1;}
+  .sse-tx{flex:0 0 auto;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--muted-2);font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
+  .sse-tx:hover{background:#2e2e2e;color:var(--text);}
+  .sse-tadd{flex:0 0 auto;width:30px;height:30px;margin-bottom:3px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:14px;cursor:pointer;}
+  .sse-tadd:hover{background:#242424;color:var(--text);}
+  .sse-head .sse-x{flex:0 0 auto;margin-left:4px;margin-bottom:5px;align-self:flex-end;}
+  .sse-addmenu{max-height:min(420px,60vh);overflow-y:auto;}
   .sse-x{margin-left:auto;background:transparent;border:0;color:var(--muted);font-size:14px;line-height:1;padding:4px;cursor:pointer;border-radius:6px;}
   .sse-x:hover{color:var(--text);background:#242424;}
   .sse-body{padding:22px;overflow:auto;display:flex;flex-direction:column;gap:20px;}
