@@ -2293,6 +2293,20 @@
   .tl-ins{position:absolute;top:28px;bottom:6px;width:3px;margin-left:-1px;background:#f0f0f0;border-radius:2px;pointer-events:none;z-index:5;}
   .tl-empty{position:absolute;left:0;right:0;top:52px;bottom:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px;margin:0 10px;pointer-events:none;text-align:center;padding:0 12px;}
   .tl-empty[hidden]{display:none;}
+  /* 소리 줄(노래·대사): 컷 줄 아래. 겹치는 소리는 줄을 나눠 쌓는다(줄 수에 따라 JS가 높이를 정함) */
+  .tl-snd{position:absolute;left:0;bottom:6px;}
+  .tl-snd-empty{position:absolute;left:10px;top:0;height:24px;display:flex;align-items:center;gap:6px;padding:0 10px;color:var(--muted-2);border:1px dashed var(--line);border-radius:6px;white-space:nowrap;pointer-events:none;}
+  .tl-sc{position:absolute;height:24px;box-sizing:border-box;padding:0 22px 0 7px;border-radius:5px;background:#2e4a3d;border:1px solid #3d6150;color:var(--text);
+    display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;cursor:grab;}
+  .tl-sc.alt{background:#35523f;}
+  .tl-sc span{overflow:hidden;text-overflow:ellipsis;}
+  .tl-sc em{font-style:normal;color:var(--text-2);flex:0 0 auto;}
+  .tl-sc.miss{background:#4a2e2e;border-color:#6a3d3d;}
+  .tl-sc.sel{outline:2px solid #a8a8a8;outline-offset:-2px;}
+  .tl-sc.moving{cursor:grabbing;opacity:.9;z-index:3;}
+  .tl-sc:hover .tl-x,.tl-sc.sel .tl-x{display:block;}
+  .tl-sc .tl-x{top:2px;}
+  #tl.drop-file{box-shadow:inset 0 0 0 2px #5f9c7f;}
 
 /* ===== 화면 일부 캡처 → 할 일 목록 (Alt+C) ===== */
 #shot-region{position:fixed;inset:0;z-index:400;display:none;cursor:crosshair;}
