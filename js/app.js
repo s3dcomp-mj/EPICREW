@@ -6971,12 +6971,18 @@
       stage='<pre class="fp-text">'+esc(t)+'</pre>'; }
     else stage='<div class="fp-nopv"><span class="fp-ext big">'+esc((fpExt(x.name)||"파일").toUpperCase())+'</span>이 파일은 여기서 미리 볼 수 없어요. ‘내려받기’로 열어 보세요.</div>';
     const sib=fpFiles(x.folder), i=sib.findIndex(z=>z.id===x.id);
-    const when=x.ts?new Date(x.ts):null;
-    return '<div class="fp-viewer"><div class="fp-vbar"><button class="fp-btn" data-fpback="1">‹ 목록으로</button>'+
-      '<span class="fp-vinfo">'+(sib.length>1?(i+1)+' / '+sib.length+' · ':'')+fpSize(x.size)+(when?' · '+when.getFullYear()+'.'+String(when.getMonth()+1).padStart(2,"0")+'.'+String(when.getDate()).padStart(2,"0")+' 올림':'')+'</span><span class="grow"></span>'+
+    const when=x.ts?new Date(x.ts):null, date=when?when.getFullYear()+'.'+String(when.getMonth()+1).padStart(2,"0")+'.'+String(when.getDate()).padStart(2,"0"):"";
+    // 위쪽 줄: 순서(2 / 10)와 내려받기·이름 바꾸기·지우기만. 닫기는 그림 위 가운데 X, 파일 정보는 그림 아래.
+    return '<div class="fp-viewer"><div class="fp-vbar">'+
+      '<span class="fp-vinfo">'+(sib.length>1?(i+1)+' / '+sib.length:'')+'</span><span class="grow"></span>'+
       '<a class="fp-btn" data-fpdl="1" href="'+(u||"#")+'" download="'+fpA(x.name)+'">내려받기</a>'+
       '<button class="fp-btn" data-fpren="'+x.id+'">이름 바꾸기</button><button class="fp-btn del" data-fpdel="'+x.id+'">지우기</button></div>'+
-      '<div class="fp-stage '+k+'">'+stage+
+      '<div class="fp-stage '+k+'">'+
+        '<div class="fp-media">'+
+          '<button class="fp-close" data-fpback="1" title="닫기 (Esc)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>CLOSE</span></button>'+
+          stage+
+          '<div class="fp-cap"><span class="fp-cap-n">'+esc(x.name)+'</span><span>'+fpSize(x.size)+'</span>'+(date?'<span>'+date+'</span>':'')+'</div>'+
+        '</div>'+
         (sib.length>1?'<button class="fp-nav prev" data-fpstep="-1" title="이전 (←)"'+(i<=0?' disabled':'')+'>‹</button><button class="fp-nav next" data-fpstep="1" title="다음 (→)"'+(i>=sib.length-1?' disabled':'')+'>›</button>':'')+
       '</div></div>';
   }
