@@ -1221,6 +1221,9 @@
     border:1px solid var(--accent-line);border-radius:6px;padding:1px 6px;background:rgba(160,160,160,.07);}
   .docbtns{flex:0 0 auto;display:none;gap:2px;}
   .tnode.doc:hover .docbtns{display:inline-flex;}
+  .tnode.scene{position:relative;}
+  .tnode.scene:hover .docbtns{display:inline-flex;margin-left:auto;}
+  .tnode.scene .scene-edit{margin-right:4px;}
   .dbtn.menu{font-size:14px;line-height:1;letter-spacing:1px;}
   .ctxmenu{position:fixed;z-index:400;display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 14px 34px rgba(0,0,0,.55);min-width:130px;}
   .ctxmenu.show{display:flex;}
