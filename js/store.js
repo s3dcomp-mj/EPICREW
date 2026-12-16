@@ -15,7 +15,7 @@
 (function () {
   var DB_NAME = "epicrew", STORE_NAME = "kv", SNAP_STORE = "snapshots", DB_VERSION = 2;
   var MIGRATED_KEY = "__migratedFromLocalStorage", SCHEMA_KEY = "__schemaVersion", MODTIME_KEY = "__modTimes";
-  var SCHEMA_VERSION = 5, SNAP_KEEP = 5, BACKUP_FORMAT = "epicrew-backup";
+  var SCHEMA_VERSION = 6, SNAP_KEEP = 5, BACKUP_FORMAT = "epicrew-backup";
   // 백업/클라우드에서 기본으로 빼는 키: API 키(비밀)와 내부 관리용 키.
   var SECRET_KEYS = ["epicrew_apikeys", "epicrew_cloud"];
 
@@ -78,7 +78,10 @@
         f.trash.forEach(function (t) { A.trash.push(t); });
       });
       if (found.length) S.set("epicrew_assets.v1", JSON.stringify(A));
-    } }
+    } },
+    // v6 (2026-12-16): 레퍼런스(링크 즐겨찾기, 모든 작품 공용) 새 키 "epicrew_refs.v1" = {folders, items, trash}.
+    // 새 키만 생겨서 옛 데이터는 고칠 것이 없다.
+    { to: 6, note: "레퍼런스(epicrew_refs.v1) 추가", run: function () {} },
   ];
 
   // 창을 닫거나 새로고침하는 순간에는 IndexedDB 쓰기가 끝나기 전에 페이지가 사라질 수 있다.

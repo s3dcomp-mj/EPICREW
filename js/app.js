@@ -13,6 +13,8 @@
   const FP_MEDIA="epicrew_media.", FP_MAX=50*1024*1024;
   const fpURLs={};
   const FP_KEY="epicrew_assets.v1"; projectFiles=fpLoad();   // 어셋 목록(공용)
+  let refsData={folders:[],items:[],trash:[]}, rfFolder=null, rfView=null, rfRen=null, rfSel=new Set(), rfAnchor=null;   // 레퍼런스(링크 즐겨찾기, 모든 작품 공용)
+  const RF_KEY="epicrew_refs.v1"; refsData=rfLoad();
   let lkView=null, lkTimer=0, lkBefore=null;
   const LK_MAX_REFS=12, LK_AI_REFS=4, LK_AI_PX=768;
   const lkAiCache={};
@@ -1234,7 +1236,7 @@
     treeOpen.add("grp-scn"); treeOpen.add(activeId);
     loadActiveIntoUI(); applyEdStyle(); fillProjectForm(); setTopTitle(); renderTree();
   }
-  function switchScenario(id){ if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage(); if(id===activeId)return; saveActiveFromUI(); activeId=id;
+  function switchScenario(id){ if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage(); if(id===activeId)return; saveActiveFromUI(); activeId=id;
     treeOpen.add("grp-scn"); treeOpen.add(id); loadActiveIntoUI(); }
   function addScenario(){ saveActiveFromUI(); const o=newScenarioObj(); scenarios.push(o); activeId=o.id;
     treeOpen.add("grp-scn"); treeOpen.add(o.id); loadActiveIntoUI(); renderTree(); toast(epLabel(o)+"을(를) 추가했습니다."); }
@@ -1305,8 +1307,10 @@
     { const onF=$("#filepage")&&$("#filepage").classList.contains("show");
       h+='<div class="tdiv"></div>';
       h+='<div class="tnode group'+(onF?" active":"")+'" data-files="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="tlbl">어셋</span><span class="gcount">'+projectFiles.items.length+'</span></div>'; }
+    { const onR=rfShown();
+      h+='<div class="tnode group'+(onR?" active":"")+'" data-refs="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></span><span class="tlbl">레퍼런스</span><span class="gcount">'+refsData.items.length+'</span></div>'; }
     h+='<div class="tdiv"></div>';
-    h+='<div class="tnode group trashbtn" data-trash="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg></span><span class="tlbl">휴지통</span><span class="gcount">'+(trash.length+projectFiles.trash.length)+'</span></div>';
+    h+='<div class="tnode group trashbtn" data-trash="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg></span><span class="tlbl">휴지통</span><span class="gcount">'+(trash.length+projectFiles.trash.length+refsData.trash.length)+'</span></div>';
     h+='</div>'; treeBody.innerHTML=h;
     renderTreeActions();
     if(renamingDocId){
@@ -1463,7 +1467,7 @@
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
-    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     $("#trashpage").classList.add("show");
     tpReposition(); renderTrashPage();
   }
@@ -1542,6 +1546,7 @@
   }
   function tpCardBody(t){
     if(t.kind==="afile"||t.kind==="afolder")return fpTrashBody(t);
+    if(t.kind==="rlink"||t.kind==="rfolder")return rfTrashBody(t);
     if(t.kind==="look")return lkTrashBody(t);
     const proj=(projectTitle||"").trim()||"이 작품";
     const fromEp=(t.from||"").split(" · S#")[0] || (()=>{const d=scenarios.find(x=>x.id===t.docId);return d?epLabel(d):"";})();
@@ -1581,13 +1586,13 @@
     return { pic:"", main: tpPath([proj,t.label||epLabel(d)])+'<div class="tp-meta">장면 '+((d.scenes||[]).length)+'개</div>' };
   }
   // 휴지통 화면 = 이 작품 휴지통 + 어셋 휴지통(모든 작품 공용)
-  function tpAll(){ return trash.concat(projectFiles.trash); }
+  function tpAll(){ return trash.concat(projectFiles.trash,refsData.trash); }
   function renderTrashPage(){
     const v=$("#tp-view"); if(!v)return;
     const all=tpAll();
     const cnt=$("#tp-count"); if(cnt)cnt.textContent=all.length;
     if(!all.length){ v.innerHTML='<div class="trash-empty" style="padding:60px 20px;">휴지통이 비어 있습니다.<br>지운 장면·컷과 어셋 파일은 여기로 옮겨져요. ‘복원’을 누르면 원래 자리로 돌아갑니다.</div>'; return; }
-    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"어셋 파일",afolder:"어셋 폴더",look:"룩"};
+    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"어셋 파일",afolder:"어셋 폴더",rlink:"레퍼런스",rfolder:"레퍼런스 폴더",look:"룩"};
     const sorted=all.sort((a,b)=>(b.ts||0)-(a.ts||0));
     let h='<div class="tp-wrap"><div class="tp-inner">', lastDate=null;
     sorted.forEach(t=>{
@@ -1606,7 +1611,7 @@
       const t=tpAll().find(x=>x.tid===b.dataset.t); if(!t)return;
       if(b.dataset.act==="purge"){
         if(!(await confirmDialog("‘"+(scLabelText(t.label)||"이 항목")+"’을(를) 영구 삭제할까요? 되돌릴 수 없어요.")))return;
-        if(t.kind==="afile"||t.kind==="afolder"){ projectFiles.trash=projectFiles.trash.filter(x=>x.tid!==t.tid); fpSave(); } else { trash=trash.filter(x=>x.tid!==t.tid);persistLocal(); } fpSweep([t]);renderTrashPage();renderTree();toast("영구 삭제했습니다.");}
+        if(t.kind==="afile"||t.kind==="afolder"){ projectFiles.trash=projectFiles.trash.filter(x=>x.tid!==t.tid); fpSave(); } else if(t.kind==="rlink"||t.kind==="rfolder"){ refsData.trash=refsData.trash.filter(x=>x.tid!==t.tid); rfSave(); } else { trash=trash.filter(x=>x.tid!==t.tid);persistLocal(); } fpSweep([t]);renderTrashPage();renderTree();toast("영구 삭제했습니다.");}
       else restoreTrash(t);
     }));
   }
@@ -1617,6 +1622,7 @@
     const done=msg=>{ persistLocal(); renderTrashPage(); renderTree(); if(!quiet)toast(msg); };
     if(t.kind==="look"){ lkRestore(t); drop(); done("룩을 룩 가이드에 복원했습니다."); return true; }
     if(t.kind==="afile"||t.kind==="afolder"){ fpRestore(t); drop(); done(t.kind==="afile"?"파일을 어셋에 복원했습니다.":"폴더를 어셋에 복원했습니다."); return true; }
+    if(t.kind==="rlink"||t.kind==="rfolder"){ rfRestore(t); drop(); done(t.kind==="rlink"?"링크를 레퍼런스에 복원했습니다.":"폴더를 레퍼런스에 복원했습니다."); return true; }
     if(t.kind==="scenario"){
       saveActiveFromUI(); putBack(scenarios,t.data,t.pos); drop();
       treeOpen.add("grp-scn"); done(unitGroupLabel()+"을(를) 복원했습니다.");
@@ -1672,7 +1678,7 @@
     return false;
   }
   { const c=$("#tp-close"); if(c)c.addEventListener("click",closeTrashPage);
-    const cl=$("#tp-clear"); if(cl)cl.addEventListener("click",async()=>{ if(!tpAll().length)return; if(!(await confirmDialog("휴지통을 비우면 모든 항목이 영구 삭제됩니다. 계속하시겠습니까?")))return; const old=tpAll(); trash=[]; projectFiles.trash=[]; persistLocal(); fpSave(); fpSweep(old); renderTrashPage(); renderTree(); toast("휴지통을 비웠습니다."); }); }
+    const cl=$("#tp-clear"); if(cl)cl.addEventListener("click",async()=>{ if(!tpAll().length)return; if(!(await confirmDialog("휴지통을 비우면 모든 항목이 영구 삭제됩니다. 계속하시겠습니까?")))return; const old=tpAll(); trash=[]; projectFiles.trash=[]; refsData.trash=[]; persistLocal(); fpSave(); rfSave(); fpSweep(old); renderTrashPage(); renderTree(); toast("휴지통을 비웠습니다."); }); }
   function renderTreeActions(){
     const el=$("#tree-actions"); if(!el)return;
     el.innerHTML=
@@ -1705,6 +1711,7 @@
     if(e.target.closest("[data-index]")){openPlanPage();return;}
     if(e.target.closest("[data-assets]")){openCastPage("assets");renderTree();return;}
     if(e.target.closest("[data-files]")){openFilePage();return;}
+    if(e.target.closest("[data-refs]")){openRefPage();return;}
     if(e.target.closest("[data-looks]")){openLookPage();return;}
     if(e.target.closest("[data-trash]")){openTrashPage();return;}
     const cnav=e.target.closest("[data-castnav]"); if(cnav){openCastPage(cnav.dataset.castnav);return;}
@@ -1713,7 +1720,7 @@
     if(grp){tog(grp.dataset.toggle);return;}
     const doc=e.target.closest(".tnode.doc");
     if(doc){const id=doc.dataset.doc;
-      if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+      if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
       if($("#planpage").classList.contains("show"))closePlanPage();
       if($("#charpage").classList.contains("show"))closeCharPage();
       if($("#sw").classList.contains("show"))closeSceneWorkspace();
@@ -2027,6 +2034,7 @@
       (t.docLabel?"\n문서: "+t.docLabel+" (id "+t.docId+")":"")+(t.sceneId?"\n장면: "+scNo(t.sceneNumber)+" "+t.sceneTitle+" (id "+t.sceneId+")":"")+"\n보던 화면: "+t.where+
       (t.target==="shot"?"\n\n[대상]\n사용자가 앱 화면의 일부를 캡처해 함께 보냈다(캡처 그림). 그림을 먼저 보고 요청이 화면의 무엇을 가리키는지 파악하라. 그림 속 장면·컷 번호(S#, C01 등)로 대상을 찾는다.":"")+
       (t.target==="files"?"\n\n[대상]\n사용자가 어셋(파일 보관함)의 파일 "+(t.files||[]).length+"개를 끌어다 놓고 요청했다: "+(t.files||[]).map(f=>f.name).join(", ")+". 처리 도구가 파일을 내려받아 경로를 알려 주니 먼저 열어 보고 요청을 처리하라.":"")+
+      (t.target==="refs"?"\n\n[대상]\n사용자가 레퍼런스(링크 즐겨찾기)의 링크 "+(t.refs||[]).length+"개를 끌어다 놓고 요청했다:\n"+(t.refs||[]).map(r=>"- "+r.title+" ("+r.url+")"+(r.note?" / 메모: "+r.note:"")).join("\n")+"\n링크 내용을 볼 수 있으면 보고, 볼 수 없으면 제목·메모와 사용자의 설명을 바탕으로 처리하라.":"")+
       (t.target==="scene"?"\n\n[대상]\n사용자가 이 장면 카드를 끌어다 놓고 요청했다. 이 장면 전체가 대상이다.":"")+
       (t.target==="cut"?"\n\n[대상]\n사용자가 이 컷 카드를 끌어다 놓고 요청했다. 대상은 위 장면의 컷 "+t.cutNumber+"번이다 (컷 설명: "+((t.cutKey||{}).description||"없음")+
         ((t.cutKey||{}).dialogue?" / 대사: "+t.cutKey.dialogue:"")+"). 컷 내용을 바꾸면 cuts에 이 컷 번호로 낸다.":"");
@@ -2440,6 +2448,7 @@
     frames:"추가 요청 (선택) 예: 인물을 더 크게, 역광으로",sceneinfo:"추가 요청 (선택)",draft:"추가 요청 (선택) 예: 더 어둡게, 첫 장면은 회상으로"};
   const CT_SHOT_PH="캡처한 부분에 무엇을 할까요? 예: 이 컷 인물을 더 크게, 여기 대사 다듬어줘";
   const CT_FILE_PH="이 파일로 무엇을 할까요? 예: 이 사진 느낌으로 S01 컷 그림 프롬프트 써줘";
+  const CT_REF_PH="이 링크로 무엇을 할까요? 예: 이 영상 분위기로 S01 컷 그림 프롬프트 써줘";
   const CT_DROP_PH="무엇을 할까요? 예: 대사 다듬어줘, 그림 프롬프트 만들어줘";
   const CT_ST={draft:"담김",pending:"Claude 대기",done:"받는 중",applied:"완료",failed:"실패"};
   function ctTime(ms){ if(!ms)return ""; const d=new Date(ms); return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
@@ -2447,6 +2456,8 @@
   function ctThumb(t){
     if(t.target==="files"){ const f=(t.files||[])[0]||{}, u=fpKind(f)==="img"?fpURL(f.mid):"";
       return '<div class="td-thumb files" title="어셋에서 보기">'+(u?'<img alt="" src="'+u+'">':'<span>'+esc((fpExt(f.name)||"파일").toUpperCase())+'</span>')+((t.files||[]).length>1?'<b class="td-thumb-n">'+t.files.length+'</b>':'')+'</div>'; }
+    if(t.target==="refs"){ const r=(t.refs||[])[0]||{}, u=rfThumbURL(r);
+      return '<div class="td-thumb files" title="레퍼런스에서 보기">'+(u?'<img alt="" referrerpolicy="no-referrer" src="'+u+'">':'<span>링크</span>')+((t.refs||[]).length>1?'<b class="td-thumb-n">'+t.refs.length+'</b>':'')+'</div>'; }
     if(t.target==="shot")return /^data:image\//.test(t.shot||"")?'<div class="td-thumb shot" title="크게 보기"><img alt="" src="'+t.shot+'"></div>':'<div class="td-thumb shot empty"><span>캡처</span></div>';
     if(!t.target||t.projectId!==curProjectId)return "";
     const d=scenarios.find(x=>x.id===t.docId); if(!d)return "";
@@ -2478,7 +2489,7 @@
         (t.status==="pending"?'<button data-a="back" class="td-hov">목록으로 되돌리기</button>':'')+
         (reply?'<button data-a="copyreply" class="td-hov">복사</button>':'')+
         (!draft&&t.status!=="pending"?'<button data-a="del" class="td-hov">지우기</button>':'')+'</div>'+
-      (draft?'<textarea class="td-memo" data-a="memo" rows="'+(t.kind==="note"?2:1)+'" placeholder="'+esc(t.target==="shot"?CT_SHOT_PH:t.target==="files"?CT_FILE_PH:t.target?CT_DROP_PH:(CT_MEMO_PH[t.kind]||CT_MEMO_PH.cuts))+'">'+esc(t.memo||"")+'</textarea>'
+      (draft?'<textarea class="td-memo" data-a="memo" rows="'+(t.kind==="note"?2:1)+'" placeholder="'+esc(t.target==="shot"?CT_SHOT_PH:t.target==="files"?CT_FILE_PH:t.target==="refs"?CT_REF_PH:t.target?CT_DROP_PH:(CT_MEMO_PH[t.kind]||CT_MEMO_PH.cuts))+'">'+esc(t.memo||"")+'</textarea>'
         :(t.memo&&t.kind!=="note"?'<div class="td-note">추가 요청: '+esc(t.memo)+'</div>':''))+
       (reply?'<div class="td-reply">'+esc(reply)+'</div>':'')+
       (t.error&&t.status==="failed"?'<div class="td-err">'+esc(t.error)+'</div>':'')+
@@ -2544,7 +2555,7 @@
   // 할 일 하나가 가리키는 곳(컷 일은 그 장면 카드도 함께 — 이야기 화면에서 어느 장면인지 보이게): {editor, allScenes, scenes:[id], sceneCuts:[id], cuts:[{sid,i}], assets:[id]}
   function ctTargets(t){
     const g={editor:false,allScenes:false,scenes:[],sceneCuts:[],cuts:[],assets:[]};
-    if(t.projectId!==curProjectId||t.target==="shot"||t.target==="files")return g;
+    if(t.projectId!==curProjectId||t.target==="shot"||t.target==="files"||t.target==="refs")return g;
     if(t.kind==="asset"){ g.assets.push(t.assetId); return g; }
     if(t.docId&&t.docId!==activeId)return g;
     const d=active(), arr=t.sceneId&&d&&d.cutsByScene?d.cutsByScene[t.sceneId]:null;
@@ -2594,12 +2605,13 @@
   function ctCloseOverlays(){
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
-    if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if($("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage").classList.contains("show"))closeCharPage();
   }
   function ctGoto(t){
     if(t.target==="files"){ fpGotoFiles(t); return; }
+    if(t.target==="refs"){ rfGotoRefs(t); return; }
     if(t.target==="shot"){ if(/^data:image\//.test(t.shot||""))openLightbox('<img alt="" src="'+t.shot+'" style="max-width:100%;max-height:100%;display:block;margin:auto">'); return; }
     if(t.projectId!==curProjectId){ toast("다른 작품("+(t.projectTitle||"")+")의 할 일이에요. 그 작품을 열면 보여 드릴게요."); return; }
     if(t.kind==="asset"){ openCastPage("assets"); renderTree(); }
@@ -2646,11 +2658,13 @@
     if(!dt.types||!dt.types.length){ dt.effectAllowed="copyMove"; try{ dt.setData("text/plain",s.type); }catch(_){} }
     document.body.classList.add("ct-dragging");
   });
-  document.addEventListener("dragend",()=>{
+  // 끌던 카드가 놓는 순간 다시 그려져 사라지면 dragend가 document까지 오지 않는다 → 놓는 쪽에서 직접 부른다
+  function ctDragReset(){
     if(!ctDrag)return;
-    ctDrag.el.setAttribute("draggable","false");
+    try{ ctDrag.el.setAttribute("draggable","false"); }catch(_){}
     ctDrag=null; document.body.classList.remove("ct-dragging"); $("#aipanel").classList.remove("td-drop"); tlDropEnd();
-  });
+  }
+  document.addEventListener("dragend",ctDragReset);
   { const ap=$("#aipanel");
     ap.addEventListener("dragenter",e=>{ if(!ctDrag)return; e.preventDefault(); if($("#ai-pane-todo").hidden)aiTab("todo"); });
     ap.addEventListener("dragover",e=>{ if(!ctDrag)return; e.preventDefault();
@@ -2666,6 +2680,7 @@
   }
   async function ctDropAdd(s){
     if(s.type==="files")return fpTodoAdd(s.ids);
+    if(s.type==="refs")return rfTodoAdd(s.ids);
     const doc=active(), sc=doc&&scenes.find(x=>x.id===s.sid);
     if(!sc){ toast("장면을 찾을 수 없어요.",true); return; }
     const cw=cutWord(), c=s.type==="cut"?(cutsByScene[sc.id]||[])[s.i]:null;
@@ -3573,6 +3588,7 @@
     if($("#locpage")&&$("#locpage").classList.contains("show"))locReposition();
     if($("#trashpage")&&$("#trashpage").classList.contains("show"))tpReposition();
     if($("#filepage")&&$("#filepage").classList.contains("show"))fpReposition();
+    if(rfShown())rfReposition();
     if($("#lookpage")&&$("#lookpage").classList.contains("show"))lkReposition();
     tlReposition();
   }
@@ -3613,6 +3629,7 @@
     if(r==="settings"){openSettings();return;}
     if(r==="assets"){openCastPage("assets");renderTree();return;}
     if(r==="files"){openFilePage();return;}
+    if(r==="refs"){openRefPage();return;}
     if(r==="looks"){openLookPage();return;}
     if($("#charpage").classList.contains("show"))closeCharPage();
     collapsed.tree=false; normalize(); applyLayout();
@@ -3983,14 +4000,14 @@
     $("#ne-name").addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();neStart();} });
   })();
   function enterWorkspace(title){
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if(title){projectTitle=title;}
     $("#index").classList.add("hidden");
     fillProjectForm(); setTopTitle();
     renderTree();
     requestAnimationFrame(()=>{normalize();applyLayout();});
   }
-  function goIndex(){if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage(); $("#index").classList.remove("hidden"); if(typeof closePlanPage==="function")closePlanPage(); persistLocal(); renderIndex();}
+  function goIndex(){if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage(); $("#index").classList.remove("hidden"); if(typeof closePlanPage==="function")closePlanPage(); persistLocal(); renderIndex();}
   function navLoad(cb,delay){
     const el=$("#navload");
     if(!el){cb();return;}
@@ -4172,7 +4189,7 @@
     pp.style.left=Math.max(0,Math.round(tree.getBoundingClientRect().right))+"px";
   }
   function openPlanPage(title,img){
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if(title)projectTitle=title;
     ppFallbackImg=img||null;
     if($("#charpage").classList.contains("show"))closeCharPage();
@@ -4322,7 +4339,7 @@
   /* ===== Scene Workspace ===== */
   let swPrevTreeCol=null;
   function openSceneWorkspace(id){
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if($("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage").classList.contains("show"))closeCharPage();
     if(!sseBusy&&$("#sbshotedit").classList.contains("show"))closeSbShot(); // 목록에서 장면을 고르면 그 장면의 스토리보드를 보여 준다
@@ -4635,7 +4652,7 @@
     
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
-    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     document.querySelectorAll("#castpage .cst-tab").forEach(b=>b.classList.toggle("on",b.dataset.castview===castView));
     $("#castpage").classList.toggle("assets",castView==="assets");
     { const k=$("#castpage .cst-kind"); if(k)k.textContent=castView==="assets"?"자산":"인물"; }
@@ -4972,7 +4989,7 @@
     
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     document.querySelectorAll("#locpage .cst-tab").forEach(b=>b.classList.toggle("on",b.dataset.locview===locView));
     $("#locpage").classList.add("show");
     locReposition();
@@ -6283,6 +6300,7 @@
         const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId);
         return sc?("스토리보드 · "+scNo(sc.number)):"스토리보드";
       }
+      if(rfShown())return "레퍼런스";
       if($("#planpage")&&$("#planpage").classList.contains("show"))return "기획";
       if($("#index")&&!$("#index").classList.contains("hidden"))return "홈";
       const a=active(); return a?(unitGroupLabel()+" · "+epLabel(a)):unitGroupLabel();
@@ -6497,7 +6515,7 @@
     function aiCloseOverlays(){
       if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
       if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
-      if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+      if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
       if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
       if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
       if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
@@ -6901,6 +6919,7 @@
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
     if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
     if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if(rfShown())closeRefPage();
     $("#filepage").classList.add("show"); fpView=null; fpRen=null; fpSel.clear();
     fpReposition(); renderFilePage(); renderTree();
   }
@@ -7282,7 +7301,467 @@
       const tg=e.target.closest("[data-fpdrop]"), to=tg?(tg.dataset.fpdrop||null):undefined;
       clearOver(); page.classList.remove("fp-drop");
       if(files){ const list=await fpReadDrop(e.dataTransfer); fpView=null; await fpUpload(list,to===undefined?fpFolder:to); return; }
-      if(drag&&to!==undefined){ const d=drag; drag=null; fpMove(d.ids,to); }
+      if(drag&&to!==undefined){ const d=drag; drag=null; ctDragReset(); fpMove(d.ids,to); }
+    });
+  })();
+  /* ===== 레퍼런스: 유튜브 등 링크 즐겨찾기 (2026-12-16) =====
+     참고할 영상·웹페이지 링크를 모아 두는 곳. 어셋처럼 모든 작품이 함께 쓴다(어느 작품에서 열어도 같은 목록).
+     - 목록: Store 키 "epicrew_refs.v1" = {folders:[{id,name,parent,ts}], items:[{id,url,title,auto,author,note,yt,start,folder,ts}], trash:[…]}
+       yt = 유튜브 영상 id(유튜브가 아니면 ""), start = 시작 초(링크에 t=가 있으면), auto = 제목을 아직 사용자가 안 고침(자동 제목을 받아 넣어도 됨).
+       브라우저 저장 → 백업·클라우드 동기화에 자동으로 함께 들어간다(링크 글자만 저장, 파일 없음).
+     - 유튜브 썸네일은 i.ytimg.com/vi/<id>/mqdefault.jpg (키 필요 없음). 제목은 유튜브 oEmbed → 막히면 noembed.com 순서로 받아 보고,
+       둘 다 안 되면 '유튜브 영상'으로 두고 사용자가 이름을 고치면 된다(저장은 늘 된다).
+     - 지우면 레퍼런스 휴지통(refsData.trash, kind rlink / rfolder). 휴지통 화면에 함께 보인다.
+     - 조작은 어셋과 같다: 클릭 선택, 더블클릭 열기(유튜브는 본문 자리에서 재생), 체크박스·Ctrl·Shift·빈 곳 끌기 = 여러 개 선택,
+       이름 한 번 더 클릭·F2 = 이름 바꾸기, Delete = 지우기, 카드를 폴더·경로에 끌어 놓기 = 옮기기, 할 일 목록에 놓기 = 링크를 담은 요청(target "refs").
+       링크 넣기 = 위 입력칸에 붙여넣기, 화면 아무 데서나 Ctrl+V, 브라우저 주소·링크를 화면에 끌어다 놓기. */
+  function rfNorm(d){
+    d=(d&&typeof d==="object")?d:{};
+    const folders=(Array.isArray(d.folders)?d.folders:[]).filter(x=>x&&x.id).map(x=>({id:x.id,name:String(x.name||"폴더"),parent:x.parent||null,ts:x.ts||0}));
+    const ids=new Set(folders.map(x=>x.id));
+    folders.forEach(x=>{ if(x.parent&&!ids.has(x.parent))x.parent=null; });
+    const items=(Array.isArray(d.items)?d.items:[]).filter(x=>x&&x.id&&x.url).map(x=>({...x,title:String(x.title||""),note:String(x.note||""),folder:(x.folder&&ids.has(x.folder))?x.folder:null}));
+    const trash=(Array.isArray(d.trash)?d.trash:[]).filter(t=>t&&t.tid&&(t.kind==="rlink"||t.kind==="rfolder"));
+    return {folders,items,trash};
+  }
+  function rfLoad(){ try{ return rfNorm(JSON.parse(Store.getItem(RF_KEY)||"null")); }catch(_){ return rfNorm(null); } }
+  function rfSave(){ try{ Store.setItem(RF_KEY,JSON.stringify(refsData)); }catch(_){} }
+  // 링크 읽기: 유튜브면 영상 id와 시작 초를 꺼낸다
+  function rfSec(v){ if(!v)return 0; if(/^\d+$/.test(v))return +v; const m=/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(v); return m?((+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)):0; }
+  function rfParse(raw){
+    let s=String(raw||"").trim(); if(!s)return null;
+    if(!/^https?:\/\//i.test(s)){ if(/^(www\.|m\.|youtu\.be\/|youtube\.com\/)/i.test(s))s="https://"+s; else return null; }
+    let u; try{ u=new URL(s); }catch(_){ return null; }
+    if(!/^https?:$/.test(u.protocol)||!u.hostname.includes("."))return null;
+    const host=u.hostname.replace(/^www\.|^m\.|^music\./,"").toLowerCase();
+    let yt="";
+    if(host==="youtu.be")yt=u.pathname.slice(1).split("/")[0];
+    else if(host==="youtube.com"||host==="youtube-nocookie.com"){
+      if(u.pathname==="/watch")yt=u.searchParams.get("v")||"";
+      else { const m=/^\/(?:shorts|embed|live|v)\/([^/?#]+)/.exec(u.pathname); if(m)yt=m[1]; } }
+    if(!/^[A-Za-z0-9_-]{11}$/.test(yt))yt="";
+    const start=yt?rfSec(u.searchParams.get("t")||u.searchParams.get("start")||""):0;
+    return {url:yt?"https://www.youtube.com/watch?v="+yt+(start?"&t="+start+"s":""):u.href, yt, start, host};
+  }
+  function rfHost(x){ try{ return new URL(x.url).hostname.replace(/^www\./,""); }catch(_){ return ""; } }
+  function rfFindUrls(text){
+    const out=[]; String(text||"").split(/\s+/).forEach(w=>{ w=w.replace(/^[<("'[]+|[>)"'\],.]+$/g,""); const p=rfParse(w); if(p&&!out.some(o=>o.url===p.url))out.push(p); });
+    return out;
+  }
+  function rfThumbURL(x){ return x.yt?"https://i.ytimg.com/vi/"+x.yt+"/mqdefault.jpg":""; }
+  function rfSubFolders(p){ return refsData.folders.filter(f=>(f.parent||null)===(p||null)).sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true})); }
+  function rfLinks(p){ return refsData.items.filter(f=>(f.folder||null)===(p||null)).sort((a,b)=>(b.ts||0)-(a.ts||0)); }   // 링크는 최근 넣은 것이 앞
+  function rfDesc(id){ const out=[id]; for(let i=0;i<out.length;i++)refsData.folders.forEach(f=>{ if(f.parent===out[i])out.push(f.id); }); return out; }
+  function rfPath(id){ const out=[]; let f=refsData.folders.find(x=>x.id===id), n=0; while(f&&n++<50){ out.unshift(f); f=refsData.folders.find(x=>x.id===f.parent); } return out; }
+  function rfCount(id){ const set=new Set(rfDesc(id)); return refsData.items.filter(x=>set.has(x.folder)).length; }
+  function rfGet(id){ return refsData.folders.find(x=>x.id===id)||refsData.items.find(x=>x.id===id)||null; }
+  function rfIsFolder(id){ return refsData.folders.some(x=>x.id===id); }
+  function rfUniqueFolder(parent,base,skipId){
+    const names=new Set(rfSubFolders(parent).filter(x=>x.id!==skipId).map(x=>x.name));
+    if(!names.has(base))return base;
+    for(let i=2;;i++){ const n=base+" ("+i+")"; if(!names.has(n))return n; }
+  }
+  const RF_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>';
+  const RF_PLAY='<span class="rf-play"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>';
+  function rfThumb(x){
+    const u=rfThumbURL(x);
+    if(u)return '<img src="'+u+'" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer" onerror="this.remove()">'+RF_PLAY;
+    return '<span class="rf-host"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></span>';
+  }
+  function rfSubText(x){ return x.yt?(x.author||"YouTube"):(rfHost(x)||""); }
+  /* --- 제목 받아 오기 (키 없이). 실패해도 괜찮다 --- */
+  async function rfFetchJSON(url){
+    const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),6000);
+    try{ const r=await fetch(url,{signal:ac.signal,credentials:"omit",referrerPolicy:"no-referrer"}); if(!r.ok)return null; return await r.json(); }
+    catch(_){ return null; } finally { clearTimeout(tm); }
+  }
+  async function rfFetchTitle(id){
+    const x=refsData.items.find(z=>z.id===id); if(!x)return;
+    const target=x.yt?"https://www.youtube.com/watch?v="+x.yt:x.url;
+    let j=x.yt?await rfFetchJSON("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(target)):null;
+    if(!j||!j.title)j=await rfFetchJSON("https://noembed.com/embed?url="+encodeURIComponent(target));
+    if(!j||!j.title)return;
+    const y=refsData.items.find(z=>z.id===id); if(!y)return;
+    let ch=false;
+    if(y.auto&&String(j.title).trim()){ y.title=String(j.title).trim().slice(0,200); ch=true; }
+    if(j.author_name&&!y.author){ y.author=String(j.author_name).slice(0,80); ch=true; }
+    if(!ch)return;
+    rfSave(); if(rfShown()&&rfRen!==y.id)renderRefPage(); renderTree();
+  }
+  /* --- 링크 넣기 --- */
+  function rfAdd(list,folder){
+    list=(list||[]).filter(Boolean); if(!list.length)return 0;
+    const at=folder===undefined?rfFolder:folder, added=[], dup=[];
+    list.forEach(p=>{
+      const same=refsData.items.find(x=>x.url===p.url); if(same){ dup.push(same); return; }
+      const x={id:nid("rl"),url:p.url,title:p.yt?"유튜브 영상":(p.host||"링크"),auto:true,author:"",note:"",yt:p.yt,start:p.start||0,folder:at||null,ts:Date.now()};
+      refsData.items.push(x); added.push(x); });
+    if(added.length){ rfSave(); rfView=null; rfFolder=at||null; rfSel.clear(); renderRefPage(); renderTree(); rfFlash(added.map(x=>x.id));
+      added.forEach(x=>rfFetchTitle(x.id));
+      toast(added.length>1?"링크 "+added.length+"개를 넣었어요.":"링크를 넣었어요."+(dup.length?" ("+dup.length+"개는 이미 있어요)":"")); }
+    else if(dup.length){ const d=dup[0]; rfView=null; rfFolder=d.folder||null; rfSel.clear(); renderRefPage();
+      toast("이미 넣어 둔 링크예요"+(d.folder?" (‘"+rfPath(d.folder).map(f=>f.name).join(" › ")+"’ 폴더)":"")+".");
+      rfFlash([d.id]); }
+    return added.length;
+  }
+  function rfFlash(ids){
+    requestAnimationFrame(()=>ids.forEach((id,k)=>{ const c=$('#rf-view .fp-card[data-rfid="'+id+'"]'); if(!c)return;
+      if(!k)c.scrollIntoView({block:"nearest",behavior:"smooth"}); c.classList.remove("ct-flash"); void c.offsetWidth; c.classList.add("ct-flash"); setTimeout(()=>c.classList.remove("ct-flash"),2400); }));
+  }
+  function rfAddText(text,folder){
+    const ps=rfFindUrls(text);
+    if(!ps.length){ toast("링크를 찾지 못했어요. https:// 로 시작하는 주소를 넣어 주세요.",true); return 0; }
+    return rfAdd(ps,folder);
+  }
+  /* --- 페이지 열기·닫기 --- */
+  function openRefPage(){
+    if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
+    if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
+    if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
+    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
+    if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
+    if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
+    if(fpShown())closeFilePage();
+    $("#refpage").classList.add("show"); rfView=null; rfRen=null; rfSel.clear();
+    rfReposition(); renderRefPage(); renderTree();
+  }
+  function closeRefPage(){ const p=$("#refpage"); if(!p)return; rfFlushNote(); p.classList.remove("show"); p.style.left=""; rfView=null; rfRen=null; rfSel.clear(); setTimeout(()=>renderTree(),0); }
+  function rfReposition(){
+    const p=$("#refpage"); if(!p)return;
+    if(!p.classList.contains("show")){p.style.left="";return;}
+    const tree=$("#p-tree"); p.style.left=tree?Math.max(0,Math.round(tree.getBoundingClientRect().right)+8)+"px":"0px";
+  }
+  function rfShown(){ const p=$("#refpage"); return !!(p&&p.classList.contains("show")); }
+  /* --- 그리기 --- */
+  function rfVisibleIds(){ return rfSubFolders(rfFolder).map(x=>x.id).concat(rfLinks(rfFolder).map(x=>x.id)); }
+  const RF_ADDBAR='<input class="rf-input" id="rf-input" type="text" placeholder="유튜브 링크를 붙여넣으세요" autocomplete="off" spellcheck="false"><button class="fp-btn" data-rfnew="1">＋ 새 폴더</button>';
+  function rfToolsHTML(){
+    return rfSel.size?'<span class="fp-selcount">'+rfSel.size+'개 선택</span><button class="fp-btn del" data-rfdelsel="1">지우기</button><button class="fp-btn" data-rfclear="1">선택 해제</button>':RF_ADDBAR;
+  }
+  function renderRefPage(){
+    const v=$("#rf-view"), cr=$("#rf-crumb"); if(!v||!cr)return;
+    if(rfFolder&&!refsData.folders.some(f=>f.id===rfFolder))rfFolder=null;
+    const view=rfView&&refsData.items.find(x=>x.id===rfView);
+    if(rfView&&!view)rfView=null;
+    const path=rfPath(view?view.folder:rfFolder);
+    cr.innerHTML='<button class="fp-cr" data-rfgo="" data-rfdrop="">레퍼런스</button>'+path.map(f=>'<i>›</i><button class="fp-cr" data-rfgo="'+f.id+'" data-rfdrop="'+f.id+'">'+esc(f.name)+'</button>')
+      .join("")+(view?'<i>›</i><span class="fp-cr cur">'+esc(view.title)+'</span>':"");
+    const last=cr.querySelectorAll(".fp-cr"); if(last.length&&!view)last[last.length-1].classList.add("cur");
+    const vis=new Set(rfVisibleIds()); [...rfSel].forEach(id=>{ if(!vis.has(id))rfSel.delete(id); });
+    const tools=$("#rf-tools");
+    if(view){ tools.innerHTML=""; tools.dataset.st="view"; }
+    else { const want=rfSel.size?"sel"+rfSel.size:"none"; if(tools.dataset.st!==want||!tools.innerHTML){ tools.innerHTML=rfToolsHTML(); tools.dataset.st=want; } }
+    if(view){ v.innerHTML=rfViewerHTML(view); return; }
+    const fs=rfSubFolders(rfFolder), xs=rfLinks(rfFolder);
+    if(!fs.length&&!xs.length){
+      v.innerHTML='<div class="fp-empty"><div class="fp-empty-ic">'+RF_ICON+'</div>'+
+        (rfFolder?'이 폴더는 비어 있어요.':'아직 모아 둔 링크가 없어요.')+'<br>유튜브 주소를 복사해 위 칸에 붙여넣거나, 이 화면에서 Ctrl+V 하세요.'+
+        (rfFolder?'':'<br>레퍼런스는 모든 작품에서 함께 볼 수 있어요.')+'</div>';
+      return; }
+    const name=x=>{ const t=rfIsFolder(x.id)?x.name:x.title;
+      return rfRen===x.id?'<input class="fp-name-edit" value="'+fpA(t)+'" autocomplete="off" spellcheck="false">':'<span class="fp-name" title="'+fpA(t)+'">'+esc(t)+'</span>'; };
+    const ck=id=>'<span class="fp-ck" data-rfck="'+id+'" title="선택"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></span>';
+    const on=id=>rfSel.has(id)?" sel":"";
+    let h='<div class="fp-grid rf-grid">';
+    fs.forEach(f=>{ const n=rfCount(f.id);
+      h+='<div class="fp-card folder'+on(f.id)+'" draggable="true" data-rfid="'+f.id+'" data-rfdrop="'+f.id+'">'+ck(f.id)+'<div class="fp-th fdr">'+FP_ICON_FOLDER+'</div>'+
+        '<div class="fp-meta">'+name(f)+'<span class="fp-sub">'+(n?'링크 '+n+'개':'비어 있음')+'</span></div></div>'; });
+    xs.forEach(x=>{
+      h+='<div class="fp-card link'+on(x.id)+'" draggable="true" data-rfid="'+x.id+'" title="'+fpA(x.url)+'">'+ck(x.id)+'<div class="fp-th">'+rfThumb(x)+'</div>'+
+        '<div class="fp-meta">'+name(x)+'<span class="fp-sub">'+esc(rfSubText(x))+(x.note?' · 메모':'')+'</span></div></div>'; });
+    v.innerHTML=h+'</div>';
+    const inp=v.querySelector(".fp-name-edit"); if(inp)rfBindRename(inp);
+  }
+  function rfPaintSel(){
+    const v=$("#rf-view"); if(!v)return;
+    v.querySelectorAll(".fp-card").forEach(c=>c.classList.toggle("sel",rfSel.has(c.dataset.rfid)));
+    const tools=$("#rf-tools"); if(!tools||rfView)return;
+    const want=rfSel.size?"sel"+rfSel.size:"none";
+    if(tools.dataset.st===want)return; tools.dataset.st=want; tools.innerHTML=rfToolsHTML();
+  }
+  function rfViewerHTML(x){
+    let stage;
+    if(x.yt)stage='<div class="rf-embed"><iframe src="https://www.youtube-nocookie.com/embed/'+x.yt+'?rel=0'+(x.start?'&start='+x.start:'')+'" title="'+fpA(x.title)+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+    else stage='<div class="fp-nopv rf-web"><span class="fp-ext big">'+esc(rfHost(x)||"링크")+'</span><span class="rf-url">'+esc(x.url)+'</span>이 사이트는 여기서 열 수 없어서 새 탭에서 열어요.<a class="fp-btn main" href="'+fpA(x.url)+'" target="_blank" rel="noopener noreferrer">새 탭에서 열기</a></div>';
+    const sib=rfLinks(x.folder), i=sib.findIndex(z=>z.id===x.id);
+    const when=x.ts?new Date(x.ts):null, date=when?when.getFullYear()+'.'+String(when.getMonth()+1).padStart(2,"0")+'.'+String(when.getDate()).padStart(2,"0"):"";
+    return '<div class="fp-viewer"><div class="fp-vbar">'+
+      '<span class="fp-vinfo">'+(sib.length>1?(i+1)+' / '+sib.length:'')+'</span><span class="grow"></span>'+
+      '<a class="fp-btn" href="'+fpA(x.url)+'" target="_blank" rel="noopener noreferrer">새 탭에서 열기</a>'+
+      '<button class="fp-btn" data-rfren="'+x.id+'">이름 바꾸기</button><button class="fp-btn del" data-rfdel="'+x.id+'">지우기</button></div>'+
+      '<div class="fp-stage">'+
+        '<div class="fp-media rf-media">'+
+          '<button class="fp-close" data-rfback="1" title="닫기 (Esc)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>CLOSE</span></button>'+
+          stage+
+          '<div class="fp-cap"><span class="fp-cap-n">'+esc(x.title)+'</span><span>'+esc(rfSubText(x))+'</span>'+(date?'<span>'+date+'</span>':'')+'</div>'+
+          '<textarea class="rf-note" id="rf-note" rows="2" placeholder="메모 (예: 1:20 역광 조명 참고)" spellcheck="false">'+esc(x.note||"")+'</textarea>'+
+        '</div>'+
+        (sib.length>1?'<button class="fp-nav prev" data-rfstep="-1" title="이전 (←)"'+(i<=0?' disabled':'')+'>‹</button><button class="fp-nav next" data-rfstep="1" title="다음 (→)"'+(i>=sib.length-1?' disabled':'')+'>›</button>':'')+
+      '</div></div>';
+  }
+  // 메모: 적는 대로 저장(잠깐 쉬면)
+  let rfNoteTimer=0;
+  function rfFlushNote(){
+    clearTimeout(rfNoteTimer); rfNoteTimer=0;
+    const ta=$("#rf-note"), x=rfView&&refsData.items.find(z=>z.id===rfView); if(!ta||!x)return;
+    const v=ta.value.slice(0,2000); if(v!==x.note){ x.note=v; rfSave(); renderTree(); }
+  }
+  function rfStep(d){
+    const x=rfView&&refsData.items.find(z=>z.id===rfView); if(!x)return;
+    const sib=rfLinks(x.folder), i=sib.findIndex(z=>z.id===x.id), n=sib[i+d]; if(!n)return;
+    rfFlushNote(); rfView=n.id; rfSel.clear(); rfSel.add(n.id); renderRefPage();
+  }
+  /* --- 이름 바꾸기 (그 자리에서) --- */
+  function rfSetName(id,v){
+    v=String(v||"").replace(/\s+/g," ").trim().slice(0,200); if(!v)return false;
+    const f=refsData.folders.find(z=>z.id===id);
+    if(f){ v=v.replace(/[\\/]/g," "); if(v===f.name)return false; f.name=rfUniqueFolder(f.parent,v,f.id); }
+    else { const x=refsData.items.find(z=>z.id===id); if(!x||v===x.title)return false; x.title=v; x.auto=false; }
+    rfSave(); renderTree(); return true;
+  }
+  function rfBindRename(inp){
+    const id=rfRen; if(!rfGet(id)){rfRen=null;return;}
+    inp.focus(); inp.select();
+    let done=false;
+    const finish=save=>{ if(done)return; done=true; rfRen=null; if(save)rfSetName(id,inp.value); setTimeout(()=>renderRefPage(),0); };
+    inp.addEventListener("blur",()=>finish(true));
+    inp.addEventListener("keydown",ev=>{ ev.stopPropagation(); if(ev.key==="Enter"){ev.preventDefault();inp.blur();} else if(ev.key==="Escape"){ev.preventDefault();finish(false);} });
+  }
+  function rfRename(id){
+    const it=refsData.items.find(x=>x.id===id);
+    if(rfView&&it){ // 보기 화면: 경로 끝의 이름 자리에서 바로 고친다
+      const cr=$("#rf-crumb"), cur=cr&&cr.querySelector(".fp-cr.cur"); if(!cur)return;
+      const inp=document.createElement("input"); inp.className="fp-name-edit inbar"; inp.value=it.title; inp.setAttribute("aria-label","새 이름"); cur.replaceWith(inp); inp.focus(); inp.select();
+      let done=false; const fin=save=>{ if(done)return; done=true; if(save)rfSetName(id,inp.value); renderRefPage(); };
+      inp.addEventListener("blur",()=>fin(true)); inp.addEventListener("keydown",ev=>{ ev.stopPropagation(); if(ev.key==="Enter"){ev.preventDefault();inp.blur();} else if(ev.key==="Escape"){ev.preventDefault();fin(false);} });
+      return; }
+    if(!rfGet(id))return;
+    rfRen=id; renderRefPage();
+  }
+  function rfNewFolder(){
+    const f={id:nid("rd"),name:rfUniqueFolder(rfFolder,"새 폴더"),parent:rfFolder||null,ts:Date.now()};
+    refsData.folders.push(f); rfSave(); rfSel.clear(); rfSel.add(f.id); rfRen=f.id; renderRefPage(); renderTree();
+  }
+  /* --- 옮기기 --- */
+  function rfMove(ids,to){
+    to=to||null; let n=0, bad=false;
+    ids.forEach(id=>{
+      const x=refsData.items.find(z=>z.id===id);
+      if(x){ if((x.folder||null)===to)return; x.folder=to; n++; return; }
+      const f=refsData.folders.find(z=>z.id===id); if(!f||(f.parent||null)===to)return;
+      if(to&&rfDesc(f.id).includes(to)){ bad=true; return; }
+      f.parent=to; f.name=rfUniqueFolder(to,f.name,f.id); n++; });
+    if(bad)toast("폴더를 자기 안으로 옮길 수는 없어요.",true);
+    if(!n)return;
+    rfSave(); rfSel.clear(); renderRefPage(); if(!bad)toast(n>1?n+"개를 옮겼어요.":"옮겼어요.");
+  }
+  /* --- 지우기: 레퍼런스 휴지통으로 --- */
+  function rfTrashOne(id,ts){
+    const f=refsData.folders.find(x=>x.id===id), x=f?null:refsData.items.find(z=>z.id===id); if(!f&&!x)return;
+    const from=["레퍼런스"].concat(rfPath(f?f.parent:x.folder).map(z=>z.name)).join(" › ");
+    if(f){
+      const set=new Set(rfDesc(f.id)), its=refsData.items.filter(z=>set.has(z.folder));
+      refsData.trash.unshift({tid:nid("t"),kind:"rfolder",label:f.name,ts,from,data:{folders:refsData.folders.filter(z=>set.has(z.id)),items:its}});
+      refsData.folders=refsData.folders.filter(z=>!set.has(z.id)); refsData.items=refsData.items.filter(z=>!set.has(z.folder));
+      if(set.has(rfFolder))rfFolder=f.parent||null;
+    } else {
+      refsData.trash.unshift({tid:nid("t"),kind:"rlink",label:x.title,ts,from,data:{item:x}});
+      refsData.items=refsData.items.filter(z=>z.id!==x.id);
+    }
+  }
+  async function rfDelete(ids){
+    ids=ids.filter(id=>rfGet(id)); if(!ids.length)return;
+    const one=ids.length===1?rfGet(ids[0]):null;
+    let msg;
+    if(one&&rfIsFolder(one.id)){ const n=rfCount(one.id); msg="‘"+one.name+"’ 폴더를 휴지통으로 옮길까요?"+(n?" 안에 든 링크 "+n+"개도 함께 옮겨져요.":""); }
+    else if(one) msg="‘"+one.title+"’을(를) 휴지통으로 옮길까요?";
+    else msg="선택한 "+ids.length+"개를 휴지통으로 옮길까요?"+(ids.some(rfIsFolder)?" 폴더 안의 링크도 함께 옮겨져요.":"");
+    if(!(await confirmDialog(msg,"휴지통으로")))return;
+    const ts=Date.now(); ids.forEach(id=>rfTrashOne(id,ts));
+    if(rfView&&ids.includes(rfView))rfView=null;
+    rfSel.clear(); rfSave(); renderRefPage(); renderTree(); toast("휴지통으로 옮겼어요. 휴지통에서 복원할 수 있어요.");
+  }
+  function rfRestore(t){
+    const has=id=>!id||refsData.folders.some(z=>z.id===id);
+    if(t.kind==="rlink"){ const x={...t.data.item}; if(!has(x.folder))x.folder=null; if(!refsData.items.some(z=>z.url===x.url))refsData.items.push(x); }
+    else { const fs=(t.data.folders||[]).map(z=>({...z})), root=fs[0];
+      if(root&&!has(root.parent))root.parent=null;
+      if(root)root.name=rfUniqueFolder(root.parent,root.name,root.id);
+      refsData.folders.push(...fs); refsData.items.push(...(t.data.items||[]).filter(z=>!refsData.items.some(y=>y.url===z.url)).map(z=>({...z}))); }
+    refsData.trash=refsData.trash.filter(x=>x.tid!==t.tid); rfSave();
+    if(rfShown())renderRefPage();
+  }
+  function rfTrashBody(t){
+    const parts=String(t.from||"레퍼런스").split(" › ");
+    if(t.kind==="rlink"){ const x=(t.data&&t.data.item)||{}, u=rfThumbURL(x);
+      return { pic:'<div class="tp-thumb'+(u?'':' empty')+'">'+(u?'<img src="'+u+'" alt="" referrerpolicy="no-referrer">':'<span>링크</span>')+'</div>',
+        main:tpPath(parts)+'<div class="tp-desc">'+esc(x.title||"")+'</div><div class="tp-meta">'+esc(x.url||"")+' · 모든 작품 공용</div>' }; }
+    const fs=(t.data&&t.data.folders)||[], its=(t.data&&t.data.items)||[];
+    return { pic:"", main:tpPath(parts)+'<div class="tp-desc">'+esc(t.label||"폴더")+'</div><div class="tp-meta">링크 '+its.length+'개'+(fs.length>1?' · 하위 폴더 '+(fs.length-1)+'개':'')+' · 모든 작품 공용</div>' };
+  }
+  /* --- 할 일 목록에 담기: 고른 링크를 담은 요청(note, target "refs") --- */
+  async function rfTodoAdd(ids){
+    const its=[];
+    ids.forEach(id=>{ if(rfIsFolder(id)){ const set=new Set(rfDesc(id)); refsData.items.filter(z=>set.has(z.folder)).forEach(z=>its.push(z)); }
+      else { const x=refsData.items.find(z=>z.id===id); if(x)its.push(x); } });
+    const uniq=[...new Map(its.map(x=>[x.id,x])).values()];
+    if(!uniq.length){ toast("담을 링크가 없어요(빈 폴더예요).",true); return; }
+    if(uniq.length>20){ toast("한 번에 링크 20개까지 담을 수 있어요.",true); return; }
+    if(!(await ctNeedCloud()))return;
+    saveActiveFromUI(); persistLocal();
+    const ctx=noteContext(), refs=uniq.map(x=>({id:x.id,url:x.url,title:x.title,yt:x.yt||"",note:x.note||""}));
+    const t={kind:"note",...ctx,target:"refs",refs,targetLabel:"레퍼런스 · "+refs[0].title+(refs.length>1?" 외 "+(refs.length-1)+"개":""),memo:"",guide:NOTE_GUIDE,
+      output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\", \"cuts\": [ {\"cut\": 번호, \"imgPrompt\": …} ](컷을 바꿀 때만)}"};
+    t.title=t.targetLabel; t.prompt=notePrompt(t);
+    if(await ctAdd(t,"링크를 할 일 목록에 담았어요. 무엇을 할지 적어 주세요."))ctFocusMemo(t.id);
+  }
+  function rfGotoRefs(t){
+    const ids=(t.refs||[]).map(f=>f.id).filter(id=>refsData.items.some(x=>x.id===id));
+    if(!ids.length){ toast("그 링크를 레퍼런스에서 찾을 수 없어요(지웠을 수 있어요).",true); return; }
+    if(!rfShown())openRefPage();
+    const first=refsData.items.find(x=>x.id===ids[0]);
+    rfFolder=first.folder||null; rfView=null; rfSel=new Set(ids.filter(id=>(refsData.items.find(x=>x.id===id)||{}).folder===first.folder));
+    renderRefPage();
+    rfFlash([ids[0]]);
+  }
+  /* --- 이벤트 --- */
+  (function(){
+    const page=$("#refpage"), v=$("#rf-view"); if(!page||!v)return;
+    $("#rf-crumb").addEventListener("click",e=>{ const g=e.target.closest("[data-rfgo]"); if(!g)return; rfFlushNote(); rfFolder=g.dataset.rfgo||null; rfView=null; rfRen=null; rfSel.clear(); renderRefPage(); });
+    // 입력칸: 붙여넣으면 바로 넣고, 글자로 친 주소는 Enter
+    page.addEventListener("paste",e=>{
+      const inp=e.target.closest&&e.target.closest("#rf-input"); if(!inp)return;
+      const txt=(e.clipboardData&&e.clipboardData.getData("text"))||""; if(!rfFindUrls(txt).length)return;
+      e.preventDefault(); inp.value=""; rfAddText(txt); });
+    page.addEventListener("keydown",e=>{
+      const inp=e.target.closest&&e.target.closest("#rf-input"); if(!inp)return;
+      e.stopPropagation();
+      if(e.key==="Enter"){ e.preventDefault(); const t=inp.value.trim(); if(!t)return; if(rfAddText(t)||rfFindUrls(t).length)inp.value=""; }
+      else if(e.key==="Escape"){ inp.value=""; inp.blur(); } });
+    // 화면 아무 데서나 Ctrl+V (입력칸·메모 밖)
+    document.addEventListener("paste",e=>{
+      if(!rfShown()||rfView)return;
+      const a=document.activeElement; if(a&&a.matches("input,textarea,select,[contenteditable='true']"))return;
+      const txt=(e.clipboardData&&e.clipboardData.getData("text"))||""; if(!txt.trim())return;
+      e.preventDefault(); rfAddText(txt); });
+    page.addEventListener("input",e=>{ if(e.target.id!=="rf-note")return; clearTimeout(rfNoteTimer); rfNoteTimer=setTimeout(rfFlushNote,600); });
+    page.addEventListener("focusout",e=>{ if(e.target.id==="rf-note")rfFlushNote(); });
+    let renTimer=0, suppressClick=false;
+    const selectClick=(id,e)=>{
+      const vis=rfVisibleIds();
+      if(e.shiftKey&&rfAnchor&&vis.includes(rfAnchor)){ const a=vis.indexOf(rfAnchor), b=vis.indexOf(id);
+        if(!(e.ctrlKey||e.metaKey))rfSel.clear(); vis.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>rfSel.add(x)); }
+      else if(e.ctrlKey||e.metaKey){ if(rfSel.has(id))rfSel.delete(id); else rfSel.add(id); rfAnchor=id; }
+      else { rfSel.clear(); rfSel.add(id); rfAnchor=id; }
+      rfPaintSel();
+    };
+    page.addEventListener("click",e=>{
+      if(e.target.closest(".fp-name-edit,#rf-input,#rf-note"))return;
+      const tl=$("#rf-tools");
+      if(e.target.closest("[data-rfnew]")){ rfNewFolder(); return; }
+      if(e.target.closest("[data-rfdelsel]")){ rfDelete([...rfSel]); return; }
+      if(e.target.closest("[data-rfclear]")){ rfSel.clear(); rfPaintSel(); return; }
+      const ren=e.target.closest("[data-rfren]"); if(ren){ e.stopPropagation(); rfRename(ren.dataset.rfren); return; }
+      const del=e.target.closest("[data-rfdel]"); if(del){ e.stopPropagation(); rfDelete([del.dataset.rfdel]); return; }
+      if(e.target.closest("[data-rfback]")){ rfFlushNote(); rfView=null; renderRefPage(); return; }
+      const st=e.target.closest("[data-rfstep]"); if(st){ rfStep(+st.dataset.rfstep); return; }
+      if(!v.contains(e.target)||tl.contains(e.target))return;
+      if(suppressClick){ suppressClick=false; return; }
+      const ckb=e.target.closest("[data-rfck]");
+      if(ckb){ const id=ckb.dataset.rfck; if(rfSel.has(id))rfSel.delete(id); else rfSel.add(id); rfAnchor=id; rfPaintSel(); return; }
+      const card=e.target.closest(".fp-card");
+      if(!card){ if(!rfView&&rfSel.size){ rfSel.clear(); rfPaintSel(); } return; }
+      const id=card.dataset.rfid, wasOnly=rfSel.size===1&&rfSel.has(id);
+      if(wasOnly&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&e.target.closest(".fp-name")&&e.detail===1){
+        clearTimeout(renTimer); renTimer=setTimeout(()=>{ if(rfSel.size===1&&rfSel.has(id))rfRename(id); },450); return; }
+      selectClick(id,e);
+    });
+    page.addEventListener("dblclick",e=>{
+      clearTimeout(renTimer);
+      if(e.target.closest(".fp-name-edit,[data-rfck],.fp-vbar,.fp-nav,#rf-note"))return;
+      const card=e.target.closest(".fp-card"); if(!card||!v.contains(card))return;
+      const id=card.dataset.rfid;
+      if(rfIsFolder(id)){ rfFolder=id; rfSel.clear(); rfRen=null; renderRefPage(); }
+      else { rfView=id; rfSel.clear(); rfSel.add(id); rfRen=null; renderRefPage(); }
+    });
+    // 빈 곳에서 끌기 = 영역으로 여러 개 고르기
+    const box=document.createElement("div"); box.className="fp-lasso"; box.hidden=true;
+    let lasso=null;
+    v.addEventListener("mousedown",e=>{
+      if(e.button!==0||rfView||e.target.closest(".fp-card,.fp-name-edit,button,a,input,textarea"))return;
+      const grid=v.querySelector(".fp-grid"); if(!grid)return;
+      const r=v.getBoundingClientRect(); if(e.clientX>r.left+v.clientWidth)return;
+      e.preventDefault();
+      lasso={x:e.clientX,y:e.clientY,base:(e.ctrlKey||e.metaKey||e.shiftKey)?new Set(rfSel):new Set(),moved:false,
+        cards:[...grid.querySelectorAll(".fp-card")].map(c=>({id:c.dataset.rfid,el:c}))};
+      if(!box.parentNode)v.appendChild(box);
+    });
+    window.addEventListener("mousemove",e=>{
+      if(!lasso)return;
+      const dx=e.clientX-lasso.x, dy=e.clientY-lasso.y;
+      if(!lasso.moved&&Math.abs(dx)<4&&Math.abs(dy)<4)return;
+      lasso.moved=true;
+      const vr=v.getBoundingClientRect();
+      const L=Math.min(e.clientX,lasso.x), T=Math.min(e.clientY,lasso.y), R=Math.max(e.clientX,lasso.x), B=Math.max(e.clientY,lasso.y);
+      box.hidden=false; box.style.left=(L-vr.left+v.scrollLeft)+"px"; box.style.top=(T-vr.top+v.scrollTop)+"px"; box.style.width=(R-L)+"px"; box.style.height=(B-T)+"px";
+      rfSel=new Set(lasso.base);
+      lasso.cards.forEach(c=>{ const q=c.el.getBoundingClientRect(); if(q.right>L&&q.left<R&&q.bottom>T&&q.top<B)rfSel.add(c.id); });
+      rfPaintSel();
+    });
+    window.addEventListener("mouseup",()=>{ if(!lasso)return; if(lasso.moved)suppressClick=true; lasso=null; box.hidden=true; setTimeout(()=>{ suppressClick=false; },0); });
+    document.addEventListener("keydown",e=>{
+      if(!rfShown()||e.defaultPrevented)return;
+      const a=document.activeElement; if(a&&(a.matches("input,textarea,select,[contenteditable='true']")))return;
+      if($("#confirm")&&$("#confirm").classList.contains("show"))return;
+      if(e.altKey)return;
+      if(rfView){
+        if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ e.preventDefault(); rfStep(e.key==="ArrowLeft"?-1:1); return; }
+        if(e.key==="Escape"){ e.preventDefault(); rfView=null; renderRefPage(); return; }
+        if(e.key==="F2"){ e.preventDefault(); rfRename(rfView); return; }
+        if(e.key==="Delete"){ e.preventDefault(); rfDelete([rfView]); return; }
+        return; }
+      if(e.key==="F2"&&rfSel.size===1){ e.preventDefault(); rfRename([...rfSel][0]); return; }
+      if((e.key==="Delete"||e.key==="Backspace")&&rfSel.size){ e.preventDefault(); rfDelete([...rfSel]); return; }
+      if((e.ctrlKey||e.metaKey)&&(e.key==="a"||e.key==="A")){ e.preventDefault(); rfSel=new Set(rfVisibleIds()); rfPaintSel(); return; }
+      if(e.key==="Escape"&&rfSel.size){ e.preventDefault(); rfSel.clear(); rfPaintSel(); return; }
+      if(e.key==="Enter"&&rfSel.size===1){ e.preventDefault(); const id=[...rfSel][0];
+        if(rfIsFolder(id)){ rfFolder=id; rfSel.clear(); } else rfView=id; renderRefPage(); return; }
+    });
+    // 끌기: 카드(옮기기·할 일에 담기) 또는 브라우저 주소·링크(넣기)
+    let drag=null;
+    const isLink=e=>{ const t=e.dataTransfer&&e.dataTransfer.types; return !drag&&!!(t&&([...t].includes("text/uri-list")||[...t].includes("text/plain"))); };
+    const clearOver=()=>page.querySelectorAll(".fp-over").forEach(x=>x.classList.remove("fp-over"));
+    page.addEventListener("dragstart",e=>{ const c=e.target.closest&&e.target.closest(".fp-card"); if(!c||!v.contains(c))return;
+      clearTimeout(renTimer);
+      const id=c.dataset.rfid;
+      if(!rfSel.has(id)){ rfSel.clear(); rfSel.add(id); rfAnchor=id; rfPaintSel(); }
+      const ids=rfVisibleIds().filter(x=>rfSel.has(x));
+      drag={ids};
+      ctDrag={el:document.createElement("i"),type:"refs",ids};   // 오른쪽 할 일 목록에 놓을 수 있게
+      document.body.classList.add("ct-dragging");
+      e.dataTransfer.effectAllowed="copyMove"; try{ e.dataTransfer.setData("text/plain",ids.map(i=>{ const g=rfGet(i)||{}; return g.url||g.name||""; }).join("\n")); }catch(_){}
+      if(ids.length>1){ const g=document.createElement("div"); g.className="fp-dragghost"; g.textContent=ids.length+"개"; document.body.appendChild(g);
+        try{ e.dataTransfer.setDragImage(g,20,14); }catch(_){} setTimeout(()=>g.remove(),0); }
+      v.querySelectorAll(".fp-card.sel").forEach(x=>x.classList.add("dragging")); });
+    page.addEventListener("dragend",()=>{ drag=null; clearOver(); page.classList.remove("fp-drop"); page.querySelectorAll(".dragging").forEach(x=>x.classList.remove("dragging")); });
+    page.addEventListener("dragover",e=>{
+      const link=isLink(e); if(!link&&!drag)return;
+      const tg=e.target.closest("[data-rfdrop]"), ok=tg&&!(drag&&drag.ids.includes(tg.dataset.rfdrop));
+      if(!link&&!ok){ clearOver(); return; }
+      e.preventDefault(); e.dataTransfer.dropEffect=link?"copy":"move";
+      clearOver(); if(ok)tg.classList.add("fp-over"); else if(link)page.classList.add("fp-drop");
+      if(ok)page.classList.remove("fp-drop");
+    });
+    page.addEventListener("dragleave",e=>{ if(!page.contains(e.relatedTarget)){ clearOver(); page.classList.remove("fp-drop"); } });
+    page.addEventListener("drop",e=>{
+      const link=isLink(e); if(!link&&!drag)return;
+      e.preventDefault(); e.stopPropagation();
+      const tg=e.target.closest("[data-rfdrop]"), to=tg?(tg.dataset.rfdrop||null):undefined;
+      clearOver(); page.classList.remove("fp-drop");
+      if(link){ const dt=e.dataTransfer, txt=(dt.getData("text/uri-list")||"").split(/\r?\n/).filter(l=>l&&l[0]!=="#").join("\n")||dt.getData("text/plain")||"";
+        rfFlushNote(); rfView=null; rfAddText(txt,to===undefined?rfFolder:to); return; }
+      if(drag&&to!==undefined){ const d=drag; drag=null; ctDragReset(); rfMove(d.ids,to); }
     });
   })();
   /* ===== 룩 가이드 (2026-12-16) =====
@@ -7363,7 +7842,7 @@
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
     if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
-    if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();
     $("#lookpage").classList.add("show"); lkView=(id&&projectMeta.looks.some(x=>x.id===id))?id:null;
     lkReposition(); renderLookPage(); renderTree();
   }
@@ -7556,6 +8035,7 @@
         else if(shown("#locpage")){ r.pg="loc"; r.v=locView; }
         else if(shown("#trashpage")) r.pg="trash";
         else if(shown("#filepage")){ r.pg="files"; r.f=fpFolder; }
+        else if(shown("#refpage")){ r.pg="refs"; r.f=rfFolder; }
         else if(shown("#lookpage")){ r.pg="looks"; r.l=lkView; }
         else if(shown("#sw")){ r.pg="sw"; r.sc=swSceneId; }
         else if(shown("#planpage")) r.pg="plan";
@@ -7580,6 +8060,7 @@
       else if(r.pg==="trash")openTrashPage();
       else if(r.pg==="looks")openLookPage(r.l);
       else if(r.pg==="files"){ openFilePage(); if(r.f&&projectFiles.folders.some(x=>x.id===r.f)){ fpFolder=r.f; renderFilePage(); } }
+      else if(r.pg==="refs"){ openRefPage(); if(r.f&&refsData.folders.some(x=>x.id===r.f)){ rfFolder=r.f; renderRefPage(); } }
       else if(r.pg==="sw"&&r.sc&&a&&a.scenes.some(x=>x.id===r.sc))openSceneWorkspace(r.sc);
       updateAiCtx();
     }catch(e){ console.warn("[route] 화면 복원 실패",e); try{goIndex();}catch(_){} }
