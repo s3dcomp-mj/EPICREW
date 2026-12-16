@@ -15,7 +15,7 @@
 (function () {
   var DB_NAME = "epicrew", STORE_NAME = "kv", SNAP_STORE = "snapshots", DB_VERSION = 2;
   var MIGRATED_KEY = "__migratedFromLocalStorage", SCHEMA_KEY = "__schemaVersion", MODTIME_KEY = "__modTimes";
-  var SCHEMA_VERSION = 2, SNAP_KEEP = 5, BACKUP_FORMAT = "epicrew-backup";
+  var SCHEMA_VERSION = 3, SNAP_KEEP = 5, BACKUP_FORMAT = "epicrew-backup";
   // 백업/클라우드에서 기본으로 빼는 키: API 키(비밀)와 내부 관리용 키.
   var SECRET_KEYS = ["epicrew_apikeys", "epicrew_cloud"];
 
@@ -27,7 +27,10 @@
   var MIGRATIONS = [
     // v2 (2026-12-16): 타임라인 소리. 이야기마다 tlAudio=[{id,mid,name,start,dur}] (없으면 빈 목록으로 읽음),
     // 소리 파일은 키 "epicrew_media.<mid>"(data:audio/…). 옛 데이터는 고칠 것이 없어 그대로 둔다.
-    { to: 2, note: "타임라인 소리(tlAudio, epicrew_media.*) 추가", run: function () {} }
+    { to: 2, note: "타임라인 소리(tlAudio, epicrew_media.*) 추가", run: function () {} },
+    // v3 (2026-12-16): 어셋(폴더·파일 보관함). 작품 데이터에 projectFiles={folders,items} (없으면 빈 보관함으로 읽음),
+    // 파일 내용은 소리와 같은 키 "epicrew_media.<mid>"(data:…). 옛 데이터는 고칠 것이 없어 그대로 둔다.
+    { to: 3, note: "어셋 폴더·파일(projectFiles) 추가", run: function () {} }
   ];
 
   // 창을 닫거나 새로고침하는 순간에는 IndexedDB 쓰기가 끝나기 전에 페이지가 사라질 수 있다.
