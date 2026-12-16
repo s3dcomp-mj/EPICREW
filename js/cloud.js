@@ -18,7 +18,7 @@
   var CFG_KEY = "epicrew_cloud", STATE_KEY = "__cloudSync", TABLE = "epicrew_kv", BUCKET = "epicrew", IMG_PREFIX = "epicrew-img:";
   var DEFAULT_URL = "https://wlarvmmfverjgveodexe.supabase.co",
       DEFAULT_KEY = "sb_publishable_K8VtNQp3mSNV4dqB8DSIqA_TjS1bBIl";
-  var listeners = [], timer = null, running = false, appStarted = false, status = { state: "off", msg: "" };
+  var listeners = [], timer = null, running = false, again = false, appStarted = false, status = { state: "off", msg: "" };
 
   // 저장된 값이 없으면 기본 창고 주소·키를 쓴다.
   function cfg() {
@@ -199,8 +199,9 @@
   function sync(opts) {
     opts = opts || {};
     if (!isOn()) return Promise.resolve({ skipped: true });
-    if (running) return Promise.resolve({ busy: true });
-    running = true; setStatus("syncing", "동기화 중…");
+    // 이미 맞추는 중이면 끝난 뒤 한 번 더 맞춘다(그 사이 바뀐 내용이 빠지지 않게).
+    if (running) { again = true; return Promise.resolve({ busy: true }); }
+    running = true; again = false; setStatus("syncing", "동기화 중…");
     var c, st = state(), result = { pushed: 0, pulled: 0, pending: [] };
     return session().then(function (s) { c = s; return remoteList(c); }).then(function (rows) {
       if (!st.uid || st.uid !== c.user_id) { var e = new Error("FIRST_SYNC"); e.remoteCount = (rows || []).length; throw e; }
@@ -226,7 +227,8 @@
         if (opts.allowPull && (opts.force || !appStarted)) p = p.then(function () { return Store.takeSnapshot("클라우드에서 받기 전"); }).then(function () { return pullKeys(c, pull, st); }).then(function (n) { result.pulled = n; });
         else { result.pending = pull; push = push.filter(function (k) { return pull.indexOf(k) < 0; }); }
       }
-      return p.then(function () { return pushKeys(c, push, st); }).then(function () { result.pushed = push.length; return deleteKeys(c, del, st); });
+      // 받을 것을 다 받았으면 알린다(앱 시작은 여기까지만 기다리고, 올리기·지우기는 앱이 열린 뒤 이어서 한다).
+      return p.then(function () { if (opts.onPulled) try { opts.onPulled(); } catch (_) {} return pushKeys(c, push, st); }).then(function () { result.pushed = push.length; return deleteKeys(c, del, st); });
     }).then(function () {
       st.lastSyncAt = Date.now(); saveState(st);
       setStatus(result.pending.length ? "pending" : "ok", result.pending.length ? "다른 기기에서 바뀐 내용이 있습니다." : "동기화 완료");
@@ -235,7 +237,7 @@
     }).catch(function (e) {
       if (e.message === "FIRST_SYNC") { setStatus("first", "처음 연결: 어느 쪽 데이터를 쓸지 골라 주세요."); return { first: true, remoteCount: e.remoteCount }; }
       setStatus("error", e.message); throw e;
-    }).then(function (r) { running = false; return r; }, function (e) { running = false; throw e; });
+    }).then(function (r) { running = false; if (again) schedule(1000); return r; }, function (e) { running = false; if (again) schedule(1000); throw e; });
   }
 
   /* 처음 연결할 때 방향 정하기: "up" = 이 브라우저 → 클라우드, "down" = 클라우드 → 이 브라우저 */
@@ -309,8 +311,12 @@
     // 앱 시작 전: 클라우드에 새 내용이 있으면 먼저 받아 둔다(최대 timeoutMs 기다림).
     startup: function (timeoutMs) {
       if (!isOn()) return Promise.resolve();
-      var done = sync({ allowPull: true }).catch(function (e) { console.warn("[Cloud] 시작 동기화 실패:", e.message); });
-      return Promise.race([done, new Promise(function (res) { setTimeout(res, timeoutMs || 8000); })]);
+      // 시작할 때는 '클라우드에서 받기'까지만 기다린다. 이 브라우저의 바뀐 내용 올리기(큰 그림·소리 파일이면 몇 초)는
+      // 앱이 열린 뒤 뒤에서 이어서 한다. 그래야 첫 화면 작품 목록이 늦게 뜨지 않는다.
+      return new Promise(function (res) {
+        sync({ allowPull: true, onPulled: res }).catch(function (e) { console.warn("[Cloud] 시작 동기화 실패:", e.message); }).then(res);
+        setTimeout(res, timeoutMs || 8000);
+      });
     }
   };
 })();
