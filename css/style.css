@@ -2328,7 +2328,7 @@
 .td-item.has-thumb .td-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
 .td-thumb{flex:none;width:76px;border-radius:6px;overflow:hidden;background:#111;margin-top:2px;}
 .td-thumb img{display:block;width:100%;height:auto;max-height:100px;object-fit:cover;}
-.td-thumb.shot{cursor:zoom-in;}
+.td-thumb.shot{cursor:zoom-in;width:96px;}
 .td-thumb.shot.empty{height:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);}
 .td-thumb.shot img{object-fit:contain;max-height:120px;}
 .td-sent{line-height:1.6;color:var(--text-2);background:#1a1a1a;border-radius:12px;padding:10px 12px;}
@@ -2346,3 +2346,18 @@
 .td-send{flex:none;height:38px;border-radius:10px;border:0;background:#e6e6e6;color:#131311;font-family:inherit;cursor:pointer;}
 .td-send:disabled{background:#232323;color:var(--muted);cursor:default;}
 
+/* 캡처 직후 마우스 옆에 뜨는 작은 입력창 (할 일 목록 입력칸과 같은 둥근 상자) */
+#shot-ask{position:fixed;z-index:410;width:320px;max-width:calc(100vw - 16px);box-sizing:border-box;display:flex;flex-direction:column;gap:6px;
+  background:#1e1e1e;border:1px solid #3a3a3a;border-radius:14px;padding:8px;box-shadow:0 10px 32px rgba(0,0,0,.55);}
+#shot-ask[hidden]{display:none;}
+#shot-ask .sa-pic{width:100%;max-height:150px;border-radius:8px;overflow:hidden;background:#111;display:flex;align-items:center;justify-content:center;color:var(--muted-2);}
+#shot-ask .sa-pic img{display:block;width:100%;height:100%;object-fit:contain;}
+#shot-ask textarea{resize:none;background:transparent;border:0;color:var(--text);font-family:inherit;line-height:1.5;padding:2px 4px;outline:none;}
+#shot-ask textarea::placeholder{color:var(--muted-2);}
+#shot-ask .sa-bar{display:flex;align-items:center;gap:6px;}
+#shot-ask .sa-bar .grow{flex:1;}
+#shot-ask button{flex:none;height:30px;padding:0 12px;border-radius:8px;border:0;font-family:inherit;cursor:pointer;}
+#shot-ask .sa-no{background:transparent;color:var(--muted);}
+#shot-ask .sa-no:hover{background:#2a2a2a;color:var(--text);}
+#shot-ask .sa-ok{background:#2c2c2c;color:var(--text);}
+#shot-ask .sa-ok:hover{background:#363636;}
