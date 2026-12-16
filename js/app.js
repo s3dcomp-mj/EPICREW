@@ -5066,26 +5066,27 @@
     const label = t ? t : "카메라 무빙 없음";
     el.innerHTML=camDiagram(val)+'<div class="cam-cap">'+esc(label)+'</div>';
   }
+  // 컷 편집 아래쪽: 이 컷에 만든 그림·영상(버전)을 단계별로 모두 보여 준다. 누르면 크게 보기(정보 포함).
+  // 영상은 아직 앱에 파일로 저장하는 기능이 없어, 영상 단계에 버전이 있을 때만 그 칸이 보인다.
   function sseRenderPreview(){
-    const c=swCutArr()[sseIdx]; const imgEl=$("#sse-img"), pager=$("#sse-pager"); if(!c||!imgEl)return;
-    const st=ensureCutPipe(c)[swStage], total=st.versions.length, cur=sbCurVer(sseIdx);
-    imgEl.innerHTML = cur? cur.svg : '<div class="sse-empty">'+stageLabel(swStage)+' 미생성</div>';
-    if(total>1){ let vi=(typeof st._view==="number")?st._view:total-1; vi=Math.max(0,Math.min(vi,total-1));
-      pager.innerHTML='<button data-ssepg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-ssepg="1">→</button>';
-      pager.style.display="flex";
-    } else { pager.innerHTML=""; pager.style.display="none"; }
-    const src=$("#sse-src");
-    if(src){
-      let h="";
-      if(cur&&cur.by==="upload"){
-        const s=cur.src||{};
-        h+='<div class="sse-src-line"><b>올린 그림</b>'+esc(s.site||"만든 곳 미기록")+(s.file?' · '+esc(s.file):'')+'</div>';
-        if(String(cur.prompt||"").trim())h+='<div class="sse-src-prompt">'+esc(cur.prompt)+'</div>';
-      }
-      h+='<button class="sse-imgp-btn" id="sse-up">'+UP_ICON+' 그림 올리기</button>';
-      src.innerHTML=h;
-      const ub=$("#sse-up"); if(ub)ub.addEventListener("click",()=>{ if(sseIdx>=0)sbUpPick([sseIdx]); });
-    }
+    const box=$("#sse-assets"); const c=swCutArr()[sseIdx]; if(!box||!c)return;
+    const pipe=ensureCutPipe(c);
+    const groups=["storyboard","image","video"].map(k=>({k,vs:pipe[k].versions})).filter(g=>g.vs.length);
+    const total=groups.reduce((n,g)=>n+g.vs.length,0);
+    const where=v=>v.by==="upload"?((v.src&&v.src.site)||"올린 그림"):"Claude";
+    let h='<div class="sse-as-head"><span class="sse-as-title">이 컷의 버전</span>'+(total?'<span class="sse-as-count">'+total+'</span>':'')+
+      '<span class="grow"></span><button class="sse-imgp-btn sse-as-up" id="sse-up">'+UP_ICON+' 그림 올리기</button></div>';
+    if(!total) h+='<div class="sse-as-empty">아직 이 컷에 만든 그림이 없어요. 위의 재생성을 누르거나, 밖에서 만든 그림을 올리거나 여기로 끌어다 놓으세요.</div>';
+    groups.forEach(g=>{
+      h+='<div class="sse-as-group"><div class="sse-as-gname">'+esc(stageLabel(g.k))+' <span>'+g.vs.length+'</span></div><div class="sse-as-grid">';
+      for(let i=g.vs.length-1;i>=0;i--){ const v=g.vs[i], rep=(i===g.vs.length-1);
+        h+='<button class="sse-as-item'+(rep?' rep':'')+'" data-asst="'+g.k+'" data-asi="'+i+'" title="크게 보기">'+
+          '<div class="sse-as-img">'+(v.svg||'')+'</div>'+
+          '<div class="sse-as-cap"><span>버전 '+(i+1)+(rep?' · 대표':'')+'</span><span class="sse-as-by">'+esc(where(v))+'</span></div></button>'; }
+      h+='</div></div>';
+    });
+    box.innerHTML=h;
+    const ub=$("#sse-up"); if(ub)ub.addEventListener("click",()=>{ if(sseIdx>=0)sbUpPick([sseIdx]); });
   }
   function sseFillImgPrompt(){ const {c}=sseCtx(); const b=$("#sse-imgp"); if(c&&b){ b.value=c.imgPrompt||""; if(sseCur&&sseCur.cut===c&&sseCur.orig)sseCur.orig.imgp=c.imgPrompt||""; renderSseTabs(); } }
   /* 컷 편집 탭: 브라우저처럼 컷을 여러 개 열어 두고 오간다.
@@ -5134,8 +5135,6 @@
       // 내가 고친 칸만 남기고, 안 고친 칸은 최신 값으로(그 사이 AI가 채운 프롬프트 등)
       const v={}; SSE_FIELDS.forEach(f=>{ v[f]=(d&&String(d[f])!==String(o[f]))?d[f]:now[f]; });
       t.orig=now; t.draft=v;
-      const a=active(), sc=a&&a.scenes.find(x=>x.id===t.sceneId);
-      $("#sse-scenehead").textContent = sc ? (scNo(sc.number)+" · "+stripSlug(sc.title)+"  ·  "+cutNo(c.number)) : cutNo(c.number);
       $("#sse-desc").value=v.desc; $("#sse-shot").value=v.shot; $("#sse-camera").value=v.camera; $("#sse-dur").value=v.dur;
       $("#sse-dialogue").value=v.dialogue; $("#sse-notes").value=v.notes;
       const ip=$("#sse-imgp"); if(ip)ip.value=v.imgp;
@@ -5212,7 +5211,16 @@
     const sv=$("#sse-save"); if(sv)sv.addEventListener("click",sseSave);
     const rt=$("#sse-retry"); if(rt)rt.addEventListener("click",e=>{ const i=sseIdx; if(i>=0)sbGenRoute(i,e.currentTarget,closeSbShot); });
     const bg=$("#sbshotedit"); if(bg)bg.addEventListener("mousedown",e=>{ if(e.target===bg)closeSbShot(); });
-    const pg=$("#sse-pager"); if(pg)pg.addEventListener("click",e=>{ const b=e.target.closest("[data-ssepg]"); if(!b)return; sbPage(sseIdx,+b.dataset.ssepg); sseRenderPreview(); });
+    const as=$("#sse-assets");
+    if(as){
+      as.addEventListener("click",e=>{ const it=e.target.closest("[data-asst]"); if(!it)return; const c=swCutArr()[sseIdx]; if(!c)return;
+        const st=ensureCutPipe(c)[it.dataset.asst], i=+it.dataset.asi, v=st.versions[i]; if(!v)return;
+        openLightbox(v.svg,{ver:v,cut:c,stage:it.dataset.asst,idx:i,total:st.versions.length}); });
+      // 그림 파일을 아래 버전 칸에 끌어다 놓으면 이 컷에 올린다
+      as.addEventListener("dragover",e=>{ const t=e.dataTransfer&&e.dataTransfer.types; if(t&&[...t].includes("Files")){ e.preventDefault(); as.classList.add("drop"); } });
+      as.addEventListener("dragleave",e=>{ if(!as.contains(e.relatedTarget))as.classList.remove("drop"); });
+      as.addEventListener("drop",e=>{ as.classList.remove("drop"); const f=e.dataTransfer&&e.dataTransfer.files; if(!f||!f.length||sseIdx<0)return; e.preventDefault(); e.stopPropagation(); sbUpOpen(f,[sseIdx]); });
+    }
     const cam=$("#sse-camera"); if(cam)cam.addEventListener("input",renderCamDiagram);
     const ipc=$("#sse-imgp-copy"); if(ipc)ipc.addEventListener("click",async()=>{ const v=($("#sse-imgp").value||"").trim(); if(!v){toast("복사할 프롬프트가 없어요.",true);return;} const ok=await copyText(v); toast(ok?"그림 프롬프트를 복사했어요.":"복사하지 못했어요.",!ok); });
     const ipm=$("#sse-imgp-make"); if(ipm)ipm.addEventListener("click",e=>{ const i=sseIdx; if(i<0)return; const c=swCutArr()[i]; if(!c)return;
