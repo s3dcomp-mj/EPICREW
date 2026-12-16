@@ -5082,7 +5082,7 @@
       ssePromptMode=v.promptMode==="manual"?"manual":"auto";
       const pb=$("#sse-prompt"); if(pb)pb.value=(ssePromptMode==="manual")?v.prompt:"";
       sseRenderPrompt();
-      $("#sbshotedit").classList.add("show");
+      $("#sbshotedit").classList.add("show"); ssePlace();
       renderSseTabs();
     } finally{ sseBusy=false; }
     requestAnimationFrame(()=>{const el=$(focusImg?"#sse-imgp":"#sse-desc"); if(el){ el.focus(); if(focusImg)el.scrollIntoView({block:"center"}); }});
@@ -5106,6 +5106,10 @@
     if(next)sseShowTab(next); else closeSbShot();
   }
   // 창만 닫는다. 탭과 고치던 내용은 남는다.
+  // 컷 편집 화면은 위쪽 장면 정보 바로 아래부터 덮는다(장면 정보는 그대로 두어 화면이 들썩이지 않게).
+  function ssePlace(){ const ed=$("#sbshotedit"), info=$("#sb-sceneinfo"); if(!ed||!info)return;
+    ed.style.setProperty("--sse-top",(info.offsetTop+info.offsetHeight)+"px"); }
+  { const info=$("#sb-sceneinfo"); if(info&&window.ResizeObserver)new ResizeObserver(()=>{ if($("#sbshotedit").classList.contains("show"))ssePlace(); }).observe(info); }
   function closeSbShot(){ sseStash(); $("#sbshotedit").classList.remove("show"); sseIdx=-1; }
   // ＋ : 지금 장면의 다른 컷 열기
   function sseAddMenu(btn){
