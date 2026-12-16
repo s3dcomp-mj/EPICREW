@@ -66,13 +66,14 @@
     return p.length?"\n\n"+p.join("\n\n"):"";
   }
   // 화면에 보여 줄 '자동 첨부' 줄
-  function assetChipsHTML(sc){
+  function assetChipsHTML(sc,inline){
     const a=sceneAssets(sc), chips=[];
     a.chars.forEach(c=>chips.push('<span class="as-chip"><i class="as-th">'+(c.img?'<img src="'+c.img+'" alt="">':(c.svg||''))+'</i>'+esc(c.name)+'</span>'));
     if(a.loc)chips.push('<span class="as-chip loc"><i class="as-th">'+(a.loc.img?'<img src="'+a.loc.img+'" alt="">':(a.loc.svg||''))+'</i>'+esc(a.loc.name)+'</span>');
     if(a.style)chips.push('<span class="as-chip sty">🎨 시리즈 스타일</span>');
     const miss=a.missing.length?'<span class="as-miss" data-goassets="1" title="눌러서 자산에 추가하면 이 장면 컷에 자동으로 붙어요">자산에 없음: '+esc(a.missing.join(", "))+'</span>':'';
     if(!chips.length&&!miss)return "";
+    if(inline)return '<div class="as-row inline" title="이 장면 컷에 자동으로 붙는 인물·장소·스타일">'+chips.join("")+miss+'</div>';
     return '<div class="as-row"><span class="as-lbl">자동으로 붙는 것</span>'+(chips.join("")||'<span class="as-none">없음</span>')+miss+'</div>';
   }
   /* ===== 에피소드(=스토리 문서) 표시 이름 =====
@@ -4274,17 +4275,16 @@
               '<div class="sb-si-field"><label>조명</label><div class="sb-si-input" contenteditable="true" data-ph="예: 로우키·자연광" data-sf="lighting">'+f("lighting")+'</div></div>'+
             '</div>'+
           '</div>';
-        } else if(has){
-          const m=(l,v)=>v?'<span class="sb-si-m"><b>'+l+'</b>'+esc(v)+'</span>':'';
-          body='<div class="sb-si-view">'+
-            (sc.summary?'<div class="sb-si-summary">'+f("summary")+'</div>':'')+
-            (sc.description?'<div class="sb-si-desc">'+f("description")+'</div>':'')+
-            '<div class="sb-si-meta">'+m("장소",sc.location)+m("등장인물",sc.characters)+m("시간대",sc.time)+m("조명",sc.lighting)+'</div>'+
-          '</div>';
+          info.innerHTML=body+assetChipsHTML(sc);
         } else {
-          body='<div class="sb-si-view"><div class="sb-si-empty">장면 정보가 아직 없어요. ‘✨ 정보 자동’ 또는 ‘편집’으로 채워 주세요.</div></div>';
+          // 보기: 한 줄로 최소화(2026-12-16 사용자 요청). 요약 한 줄 + 자동으로 붙는 자산.
+          // 상세 설명·장소·등장인물·시간대·조명은 ‘장면 정보 수정’에서 보고 고친다(데이터는 그대로). 마우스를 올리면 전체가 보인다.
+          const line=(sc.summary||sc.description||"").toString().trim();
+          const tip=[sc.summary,sc.description,sc.location&&("장소: "+sc.location),sc.characters&&("등장인물: "+sc.characters),sc.time&&("시간대: "+sc.time),sc.lighting&&("조명: "+sc.lighting)].filter(Boolean).join("\n");
+          info.innerHTML='<div class="sb-si-line">'+
+            (has&&line?'<div class="sb-si-summary" title="'+esc(tip).replace(/"/g,"&quot;")+'">'+esc(line)+'</div>':'<div class="sb-si-empty">장면 정보가 없어요. ‘장면 정보 수정’으로 채울 수 있어요.</div>')+
+            assetChipsHTML(sc,true)+'</div>';
         }
-        info.innerHTML=body+assetChipsHTML(sc);
         const act=$("#sb-actions");
         if(act) act.innerHTML=
             '<span class="sb-si-tag">🎞 '+cutWord()+' '+cuts.length+'</span>'+
@@ -5083,7 +5083,7 @@
       const pb=$("#sse-prompt"); if(pb)pb.value=(ssePromptMode==="manual")?v.prompt:"";
       sseRenderPrompt();
       $("#sbshotedit").classList.add("show"); ssePlace();
-      renderSseTabs();
+      renderSseTabs(); setTopTitle();
     } finally{ sseBusy=false; }
     requestAnimationFrame(()=>{const el=$(focusImg?"#sse-imgp":"#sse-desc"); if(el){ el.focus(); if(focusImg)el.scrollIntoView({block:"center"}); }});
   }
@@ -5110,7 +5110,7 @@
   function ssePlace(){ const ed=$("#sbshotedit"), info=$("#sb-sceneinfo"); if(!ed||!info)return;
     ed.style.setProperty("--sse-top",(info.offsetTop+info.offsetHeight)+"px"); }
   { const info=$("#sb-sceneinfo"); if(info&&window.ResizeObserver)new ResizeObserver(()=>{ if($("#sbshotedit").classList.contains("show"))ssePlace(); }).observe(info); }
-  function closeSbShot(){ sseStash(); $("#sbshotedit").classList.remove("show"); sseIdx=-1; }
+  function closeSbShot(){ sseStash(); $("#sbshotedit").classList.remove("show"); sseIdx=-1; setTopTitle(); }
   // ＋ : 지금 장면의 다른 컷 열기
   function sseAddMenu(btn){
     let m=$("#sseaddmenu"); if(!m){ m=document.createElement("div"); m.id="sseaddmenu"; m.className="sbaimenu sse-addmenu"; document.body.appendChild(m);
@@ -5393,10 +5393,15 @@
     let cutTxt="";
     if(s&&highlightedCut&&highlightedCut.sid===sceneId){
       const cuts=cutsByScene[sceneId]||[]; const c=cuts[highlightedCut.index];
-      if(c)cutTxt="C"+String(c.number).padStart(2,"0");
+      if(c)cutTxt=cutNo(c.number);
     }
+    // 컷 편집 중이면 지금 탭의 컷
+    { const ed=$("#sbshotedit"); if(s&&ed&&ed.classList.contains("show")&&typeof sseCur!=="undefined"&&sseCur&&sseCur.sceneId===sceneId)cutTxt=cutNo(sseCur.cut.number); }
     if(tcut)tcut.textContent=cutTxt;
     show(tcut,!!cutTxt); show(s3,!!cutTxt);
+    // 지금 페이지(맨 끝 항목)는 더 굵게
+    const crumbs=[t,scn,tscn,tcut].filter(el=>el&&!el.hidden);
+    [t,scn,tscn,tcut].forEach(el=>{ if(el)el.classList.toggle("cur",el===crumbs[crumbs.length-1]); });
   }
   function swSceneCard(sc){
     if(!sc)return "";
