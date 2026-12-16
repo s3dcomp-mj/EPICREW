@@ -37,7 +37,7 @@
 
   .topbar{
     flex:0 0 46px;display:flex;flex-direction:column;position:relative;z-index:125;
-    margin:0 6px 0;background:var(--chrome);border-radius:0 0 13px 13px;user-select:none;
+    margin:0 var(--aiw,6px) 0 6px;background:var(--chrome);border-radius:0 0 13px 13px;user-select:none;
   }
   .topbar-row{flex:0 0 46px;display:flex;align-items:center;gap:14px;padding:0 16px;position:relative;}
   .top-title{font-size:14px;font-weight:400;color:var(--text);letter-spacing:.01em;white-space:nowrap;
@@ -981,7 +981,7 @@
   .cr-pop-del{width:100%;background:rgba(207,107,90,.14);border:1px solid rgba(207,107,90,.35);color:#f0b6ac;border-radius:8px;padding:7px;font-size:14px;font-weight:400;cursor:pointer;}
   .cr-pop-del:hover{background:rgba(207,107,90,.25);}
   /* ===== AI 패널 ===== */
-  #aipanel{position:fixed;top:52px;right:6px;bottom:7px;width:calc(var(--aiw,440px) - 12px);z-index:140;background:#1a1a1a;border-radius:13px;overflow:visible;display:flex;flex-direction:column;}
+  #aipanel{position:fixed;top:6px;right:6px;bottom:7px;width:calc(var(--aiw,440px) - 12px);z-index:140;background:#1a1a1a;border-radius:13px;overflow:visible;display:flex;flex-direction:column;}
   #aipanel{word-break:keep-all;overflow-wrap:break-word;}
   #aipanel .ai-shell{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:13px;overflow:hidden;background:inherit;}
   #ai-gut{position:absolute;top:0;left:-8px;width:8px;bottom:0;cursor:col-resize;z-index:5;}
@@ -2023,8 +2023,16 @@
   .sb-topbtn{white-space:nowrap;flex:none;}
 
   /* ===== AI 패널 탭: AI 채팅 / 할 일 목록 ===== */
-  .ai-tabs{flex:0 0 auto;display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line-soft);}
-  .ai-tab{flex:1;height:28px;border-radius:7px;border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}
+  .ai-tabs{flex:0 0 auto;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 8px 0 6px;border-bottom:1px solid var(--line-soft);user-select:none;}
+  .ai-tabs .grow{flex:1;}
+  .ai-tabs .fold{width:28px;height:28px;margin-left:2px;}
+  #aipanel:not(.tab-chat) .ai-chat-only{display:none!important;}
+  .td-filter{max-width:170px;height:28px;background:transparent;border:1px solid #333;border-radius:8px;color:var(--text-2);font-family:inherit;font-size:13px;font-weight:400;padding:0 6px;outline:none;cursor:pointer;}
+  .td-filter:hover{border-color:#4a4a4a;}
+  .td-filter.on{border-color:var(--claude-mark);color:var(--text);}
+  .td-filter[hidden]{display:none;}
+  .td-filter option,.td-filter optgroup{background:#1e1e1e;color:var(--text);}
+  .ai-tab{flex:none;padding:0 10px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}
   .ai-tab:hover{color:var(--text);background:#222;}
   .ai-tab.on{background:#2a2a2a;color:var(--text);}
   .ai-tab-n{min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:#d9a441;color:#1a1a1a;font-size:14px;font-weight:400;display:inline-flex;align-items:center;justify-content:center;}
@@ -2294,6 +2302,10 @@
 .td-sec{color:var(--muted-2);margin:14px 6px 4px;}
 .td-sec:first-child{margin-top:4px;}
 .td-sec span{margin-left:3px;}
+.td-sec.row{display:flex;align-items:center;}
+.td-sec .grow{flex:1;}
+.td-clear{height:22px;padding:0 7px;margin:-3px -4px -3px 0;border-radius:6px;border:0;background:transparent;color:var(--muted);font-family:inherit;cursor:pointer;}
+.td-clear:hover{background:#2c2c2c;color:var(--text);}
 .td-item{position:relative;display:flex;flex-direction:column;gap:3px;padding:9px 10px 9px 12px;border-radius:10px;background:transparent;border:0;cursor:pointer;}
 .td-item:hover{background:#1f1f1f;}
 .td-item::before{content:"";position:absolute;left:0;top:10px;bottom:10px;border-left:2px solid transparent;}

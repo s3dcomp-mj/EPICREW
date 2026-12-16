@@ -1841,6 +1841,7 @@
     return "컷 "+n+"개 수정";
   }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
+  let ctFilter="";   // 할 일 거르기: ""=전체, "p:작품id", "k:종류"
   function ctOn(){ return !!(window.Cloud&&Cloud.isOn()); }
   function ctSave(t){ return Cloud.kvPut(TASK_PREFIX+t.id, JSON.stringify(t)); }
   function ctNewId(){ return "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
@@ -1865,6 +1866,8 @@
   function aiTab(name){
     document.querySelectorAll("#ai-tabs .ai-tab").forEach(b=>b.classList.toggle("on",b.dataset.aitab===name));
     $("#ai-pane-chat").hidden=name!=="chat"; $("#ai-pane-todo").hidden=name!=="todo";
+    const ap=$("#aipanel"); if(ap)ap.classList.toggle("tab-chat",name==="chat");
+    const tf=$("#td-filter"); if(tf&&name!=="todo")tf.hidden=true;
     if(name==="todo"){ ctPaint(); if(ctOn()&&!ctBusy)pollTasks(); }
   }
   document.querySelectorAll("#ai-tabs .ai-tab").forEach(b=>b.addEventListener("click",()=>aiTab(b.dataset.aitab)));
@@ -2334,6 +2337,29 @@
       (t.error&&t.status==="failed"?'<div class="td-err">'+esc(t.error)+'</div>':'')+
     '</div>';
   }
+  /* ===== 할 일 거르기 =====
+     윗줄의 작은 선택 칸 하나로 "작품"이나 "종류"(그림 생성·요청 등) 하나만 골라 본다.
+     작품이 둘 이상이거나 종류가 둘 이상일 때만 보인다. 전달하기는 거르기와 상관없이 담긴 일을 모두 보낸다. */
+  function ctPass(t){
+    if(!ctFilter)return true;
+    const k=ctFilter.slice(2);
+    return ctFilter[0]==="p"?(t.projectId||"")===k:t.kind===k;
+  }
+  function ctClearable(t){ return t.status==="applied"||t.status==="failed"; }   // "받는 중"(done)은 곧 들어오므로 남긴다
+  function ctFilterOpts(){
+    const sel=$("#td-filter"); if(!sel)return;
+    const projs=new Map(), kinds=new Map();
+    ctasks.forEach(t=>{ if(t.projectId&&!projs.has(t.projectId))projs.set(t.projectId,t.projectTitle||"(제목 없음)");
+      if(t.kind&&!kinds.has(t.kind))kinds.set(t.kind,(TASK_KINDS[t.kind]||{}).label||t.kind); });
+    const show=projs.size>1||kinds.size>1;
+    if(ctFilter&&!(ctFilter[0]==="p"?projs.has(ctFilter.slice(2)):kinds.has(ctFilter.slice(2))))ctFilter="";
+    let h='<option value="">전체 보기</option>';
+    if(projs.size>1)h+='<optgroup label="작품">'+[...projs].map(([id,n])=>'<option value="p:'+esc(id)+'">'+esc(n)+'</option>').join("")+'</optgroup>';
+    if(kinds.size>1)h+='<optgroup label="종류">'+[...kinds].map(([id,n])=>'<option value="k:'+esc(id)+'">'+esc(n)+'</option>').join("")+'</optgroup>';
+    if(sel.innerHTML!==h)sel.innerHTML=h;
+    sel.value=ctFilter; sel.classList.toggle("on",!!ctFilter);
+    sel.hidden=!show||$("#ai-pane-todo").hidden;
+  }
   function ctPaint(){
     ctMarkSoon();
     const drafts=ctDrafts(), pend=ctasks.filter(t=>t.status==="pending"), rest=ctasks.filter(t=>t.status!=="draft"&&t.status!=="pending").sort((a,b)=>(b.doneAt||b.createdAt||0)-(a.doneAt||a.createdAt||0));
@@ -2346,10 +2372,13 @@
         '<div class="ctk-phrase"><code>'+esc(ctLastSent.phrase)+'</code><button class="ctk-copy" id="td-copy">'+(ctLastSent.copied?"복사됨 ✓":"복사")+'</button></div>'; }
     const box=$("#td-list"); if(!box)return;
     if(box.contains(document.activeElement)&&document.activeElement.classList.contains("td-memo"))return;   // 입력 중엔 다시 그리지 않음
+    ctFilterOpts();
+    const fd=drafts.filter(ctPass), fp=pend.filter(ctPass), fr=rest.filter(ctPass), fdone=fr.filter(ctClearable);
     let h="";
-    if(drafts.length)h+='<div class="td-sec">보낼 일 <span>'+drafts.length+'</span></div>'+drafts.map((t,i)=>ctItemHTML(t,i,drafts.length)).join("");
-    if(pend.length)h+='<div class="td-sec">Claude가 하는 중 <span>'+pend.length+'</span></div>'+pend.map(t=>ctItemHTML(t)).join("");
-    if(rest.length)h+='<div class="td-sec">끝난 일</div>'+rest.slice(0,15).map(t=>ctItemHTML(t)).join("");
+    if(fd.length)h+='<div class="td-sec">보낼 일 <span>'+fd.length+'</span></div>'+fd.map(t=>ctItemHTML(t,drafts.indexOf(t),drafts.length)).join("");
+    if(fp.length)h+='<div class="td-sec">Claude가 하는 중 <span>'+fp.length+'</span></div>'+fp.map(t=>ctItemHTML(t)).join("");
+    if(fr.length)h+='<div class="td-sec row">끝난 일<span class="grow"></span>'+(fdone.length?'<button class="td-clear" id="td-clear" title="끝난 일을 목록에서 모두 지워요">모두 지우기</button>':'')+'</div>'+fr.slice(0,ctFilter?50:15).map(t=>ctItemHTML(t)).join("");
+    if(!h&&ctFilter&&ctasks.length)h='<div class="td-empty">이 조건에 맞는 할 일이 없어요.</div>';
     box.innerHTML=h||'<div class="td-empty"><div class="td-empty-t">Claude에게 맡길 일을 모아 두세요</div>장면·컷 카드를 여기로 끌어 놓거나, <b>Alt+C</b>로 화면 일부를 캡처하거나, 아래에 적어서 담아요.<br>다 모으면 <b>전달하기</b>로 한 번에 보내요. API 비용 없이 Claude 구독으로 처리돼요.</div>';
   }
   /* ===== 맡긴 부분 표시 =====
@@ -2626,6 +2655,17 @@
     if(e.target.closest("button,textarea,input,a"))return;
     const it=e.target.closest(".td-item"); if(!it)return;
     const t=ctasks.find(x=>x.id===it.dataset.id); if(t)ctGoto(t);
+  });
+  $("#td-filter").addEventListener("change",e=>{ ctFilter=e.target.value; ctPaint(); $("#td-list").scrollTop=0; });
+  $("#td-list").addEventListener("click",async e=>{
+    if(!e.target.closest("#td-clear"))return;
+    const list=ctasks.filter(t=>ctClearable(t)&&ctPass(t)); if(!list.length)return;
+    if(!(await confirmDialog("끝난 일 "+list.length+"개를 목록에서 모두 지울까요? 작품에 들어간 결과는 그대로 남아요.","모두 지우기")))return;
+    const ids=new Set(list.map(t=>t.id));
+    ctasks=ctasks.filter(t=>!ids.has(t.id)); ctPaint();
+    const r=await Promise.allSettled(list.map(t=>Cloud.kvDelete(TASK_PREFIX+t.id)));
+    const bad=r.filter(x=>x.status==="rejected").length;
+    toast(bad?"끝난 일 "+(list.length-bad)+"개를 지웠어요. "+bad+"개는 지우지 못했어요.":"끝난 일 "+list.length+"개를 지웠어요.",!!bad);
   });
   $("#td-sent").addEventListener("click",async e=>{ const b=e.target.closest("#td-copy"); if(b&&ctLastSent){ ctLastSent.copied=await copyText(ctLastSent.phrase); b.textContent=ctLastSent.copied?"복사됨 ✓":"복사 실패"; } });
   $("#td-list").addEventListener("change",async e=>{
