@@ -1145,7 +1145,7 @@
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
       style:s.style||{size:14,align:"left"},sync:!!s.sync,gone:Array.isArray(s.gone)?s.gone:[],
       timeline:Array.isArray(s.timeline)?s.timeline:[],tlAuto:!!s.tlAuto,tlSeen:Array.isArray(s.tlSeen)?s.tlSeen:null}));
-    fixDupIds();
+    fixDupIds(); stampImgPrompts(scenarios);
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
     trash=Array.isArray(d.trash)?d.trash:[];
@@ -1901,6 +1901,7 @@
         NOTE_CUT_FIELDS.forEach(k=>{ if(x[k]==null)return;
           if(k==="duration"){ const v=Number(x[k]); if(v>0){ c.duration=v; ch=true; } return; }
           const v=String(x[k]).trim(); if(v||k==="dialogue"){ c[k]=v; ch=true; } });
+        if(x.imgPrompt!=null&&String(x.imgPrompt).trim())markImgPromptAuto(c);   // Claude가 지금 내용에 맞춰 쓴 프롬프트
         if(ch)n++; });
       if(!n)throw new Error("넣을 컷 내용이 없어요(컷 번호가 바뀌었을 수 있어요). 답 글은 목록에 있어요.");
     });
@@ -2170,19 +2171,27 @@
       let base="";
       if(stage==="image"){const b=lockedVer(pipe,"storyboard"); if(b&&b.prompt)base="기준 스토리보드(구도 유지): "+b.prompt;}
       if(stage==="video"){const b=lockedVer(pipe,"image"); if(b&&b.prompt)base="기준 스틸(이 프레임에서 시작): "+b.prompt;}
-      items.push({index:i,number:c.number,key,base}); });
+      const it={index:i,number:c.number,key,base};
+      // 프롬프트를 만든 뒤 컷 내용을 고쳤으면: 이 할 일에서 프롬프트부터 새로 쓰고 그 프롬프트로 그린다.
+      if(stage!=="video"&&imgPromptStale(c)){ it.regen=cutInfoText(c); it.sig=cutSig(c); }
+      items.push(it); });
     if(!items.length){ toast(stage==="storyboard"?"컷 설명이 비어 있어요. ‘편집’으로 채워 주세요.":"먼저 앞 단계 그림을 만들어 주세요.",true); return; }
     if(!(await ctNeedCloud()))return;
     saveActiveFromUI(); persistLocal();
     const look=(sc.look||"").trim(), ep=epLabel(a), cw=cutWord(), lab=stageLabel(stage);
-    const nums=items.map(x=>"C"+String(x.number).padStart(2,"0"));
+    const nums=items.map(x=>"C"+String(x.number).padStart(2,"0")), regen=items.filter(x=>x.regen);
+    const regenGuide=regen.length?("\n\n[그림 프롬프트 새로 쓰기] ‘프롬프트 새로 쓰기’ 표시가 있는 "+cw+"은 그림 프롬프트를 만든 뒤 "+cw+" 내용이 바뀌었다. "+
+      "예전 프롬프트는 쓰지 말고, 먼저 아래 지침대로 바뀐 "+cw+" 내용에 맞는 영어 그림 프롬프트를 새로 쓴 뒤 그 프롬프트로 그린다. 그 "+cw+" 결과에는 \"prompt\"(새 영어 그림 프롬프트)도 함께 넣는다.\n"+
+      IMGPROMPT_SYS+"\n(화면비: "+frameAspect(sc).label.replace(" 세로","")+")"):"";
     const t=await ctAdd({kind:"frames",projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
       sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),cutWord:cw,stage,stageLabel:lab,items,
       title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+scNo(sc.number)+" "+(nums.length>3?nums.slice(0,3).join(",")+" 외 "+(nums.length-3)+"개":nums.join(","))+" "+lab,
-      guide:stageSys(stage,sc)+"\n\n(여러 "+cw+"을 한 번에 그린다. "+cw+"마다 위 지침대로 SVG 한 장씩 만들고, 결과는 아래 결과 형식의 JSON 배열 하나로 낸다. 장면 공통 룩과 시트를 모든 "+cw+"에 똑같이 지킨다.)",
+      guide:stageSys(stage,sc)+"\n\n(여러 "+cw+"을 한 번에 그린다. "+cw+"마다 위 지침대로 SVG 한 장씩 만들고, 결과는 아래 결과 형식의 JSON 배열 하나로 낸다. 장면 공통 룩과 시트를 모든 "+cw+"에 똑같이 지킨다.)"+regenGuide,
       prompt:"장면: "+sc.title+sceneRefBlock(sc)+(look?"\n공통 비주얼 룩(장면 전 컷 동일): "+look:"")+"\n\n"+
-        items.map(x=>"=== "+cw+" C"+String(x.number).padStart(2,"0")+" ===\n"+(x.base?x.base+"\n":"")+"프롬프트: "+x.key).join("\n\n"),
-      output:"JSON 배열 [ {\"cut\": 컷 번호(정수), \"svg\": \"<svg …>…</svg>\"}, … ]"});
+        items.map(x=>"=== "+cw+" C"+String(x.number).padStart(2,"0")+(x.regen?" (프롬프트 새로 쓰기)":"")+" ===\n"+(x.base?x.base+"\n":"")+
+          (x.regen?"바뀐 "+cw+" 내용:\n"+x.regen:"프롬프트: "+x.key)).join("\n\n"),
+      output:"JSON 배열 [ {\"cut\": 컷 번호(정수), \"svg\": \"<svg …>…</svg>\""+(regen.length?", \"prompt\": \"새 영어 그림 프롬프트(‘프롬프트 새로 쓰기’ "+cw+"만)\"":"")+"}, … ]"},
+      regen.length?"할 일 목록에 담았어요. C"+regen.map(x=>String(x.number).padStart(2,"0")).join(", C")+"은 컷 내용이 바뀌어 그림 프롬프트부터 새로 만들어요.":undefined);
     if(t){ sbSel.clear(); renderSBBoard(); if(skip.length)toast("C"+skip.join(", C")+"은 앞 단계 그림이 없거나 설명이 없어 뺐어요."); }
   }
   function applyFramesTask(t){
@@ -2194,7 +2203,10 @@
         const key=c=>cutGenText(c,t.stage);
         const c=key(arr[it.index])===it.key?arr[it.index]:arr.find(x=>key(x)===it.key); if(!c)return;
         const st=ensureCutPipe(c)[t.stage]; if(!st)return;
-        const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:it.key,ts:Date.now(),by:"claude"};
+        let used=it.key; const np=String(r.prompt||"").trim();
+        // 프롬프트를 새로 쓴 컷: 그 사이 사용자가 프롬프트를 직접 고치지 않았을 때만 컷에 넣는다.
+        if(it.regen&&np){ used=np; if(cutGenText(c,t.stage)===it.key){ c.imgPrompt=np; markImgPromptAuto(c,it.sig); } }
+        const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:used,ts:Date.now(),by:"claude"};
         st.versions.push(ver); st._view=st.versions.length-1; n++; });
       if(!n)throw new Error("넣을 그림이 없어요(컷이 그사이 바뀌었거나 SVG가 비어 있어요).");
     });
@@ -2209,6 +2221,22 @@
     const ip=(stage!=="video")?String(c.imgPrompt||"").trim():"";
     return ip||String(c.prompt||c.description||"").trim();
   }
+  /* 그림 프롬프트가 컷 내용보다 뒤처졌는지(2026-12-16 사용자 결정):
+     AI가 그림 프롬프트를 쓰면 c.imgPromptAuto={p:프롬프트 지문, s:그때의 컷 내용 지문}을 남긴다.
+     나중에 컷 내용(설명·사이즈·카메라·대사)이 바뀌었고 프롬프트는 그대로면 = "낡은 프롬프트" →
+     그림을 맡길 때 프롬프트부터 새 내용에 맞게 다시 쓰고 그린다. 사용자가 프롬프트를 직접 고친 컷은
+     지문이 달라지거나 {manual:true}가 붙어 덮어쓰지 않는다. */
+  function cutInfoText(c){ return [c.shot?"샷 사이즈: "+c.shot:"",c.camera?"카메라: "+c.camera:"","내용: "+String(c.description||"").trim(),
+    c.dialogue?"대사(참고만): "+c.dialogue:"",c.duration?"길이: "+c.duration+"초":""].filter(Boolean).join("\n"); }
+  function ipHash(v){ v=String(v||"").trim(); let h=5381; for(let i=0;i<v.length;i++)h=((h<<5)+h+v.charCodeAt(i))|0; return (h>>>0).toString(36); }
+  function cutSig(c){ return ipHash(["description","shot","camera","dialogue"].map(k=>String((c&&c[k])||"").trim()).join("\u0001")); }
+  function markImgPromptAuto(c,sig){ if(!c)return; if(String(c.imgPrompt||"").trim())c.imgPromptAuto={p:ipHash(c.imgPrompt),s:sig||cutSig(c)}; else delete c.imgPromptAuto; }
+  function markImgPromptManual(c){ if(!c)return; if(String(c.imgPrompt||"").trim())c.imgPromptAuto={manual:true}; else delete c.imgPromptAuto; }
+  function imgPromptStale(c){ const ip=String((c&&c.imgPrompt)||"").trim(), a=c&&c.imgPromptAuto;
+    return !!(ip&&a&&!a.manual&&a.p===ipHash(ip)&&a.s!==cutSig(c)); }
+  // 이 기능 전에 만든 프롬프트는 기록이 없다 → 불러올 때 지금 내용 기준으로 한 번 남긴다(이후 바뀌면 알아챔).
+  function stampImgPrompts(list){ (list||[]).forEach(d=>Object.values((d&&d.cutsByScene)||{}).forEach(arr=>(Array.isArray(arr)?arr:[]).forEach(c=>{
+    if(c&&String(c.imgPrompt||"").trim()&&!c.imgPromptAuto)markImgPromptAuto(c); }))); }
   const IMGPROMPT_SYS="너는 영화 스토리보드 아티스트이자 이미지 생성 프롬프트 작가다. 아래 컷마다 스토리보드 그림 한 장을 만들 이미지 생성용 프롬프트를 영어로 쓴다. "+
     "사용자가 Higgsfield·Midjourney·Nano Banana 같은 이미지 생성 사이트에 그대로 붙여넣어 쓸 수 있어야 한다.\n"+
     "- 컷마다 영어 한 문단, 40~90단어. 순서: 샷 사이즈·카메라 앵글 → 인물(이름보다 외형 묘사 위주, [등장인물 시트]의 나이·외형·헤어·의상 핵심 단어를 넣는다) → 행동·표정·자세 → 장소·배경([장소 시트] 반영) → 조명·색감·분위기(장면 공통 룩) → 그림 스타일.\n"+
@@ -2222,12 +2250,11 @@
     const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId), cuts=(a&&a.cutsByScene[swSceneId])||[];
     if(!sc)return null;
     const items=[];
-    idxs.forEach(i=>{ const c=cuts[i]; if(!c||!String(c.description||"").trim())return; items.push({index:i,number:c.number,key:String(c.description||"").trim()}); });
+    idxs.forEach(i=>{ const c=cuts[i]; if(!c||!String(c.description||"").trim())return; items.push({index:i,number:c.number,key:String(c.description||"").trim(),sig:cutSig(c)}); });
     if(!items.length)return null;
     const look=(sc.look||"").trim(), cw=cutWord(), fa=frameAspect(sc);
     const body=items.map(x=>{ const c=cuts[x.index];
-      return "=== "+cw+" C"+String(c.number).padStart(2,"0")+" ===\n"+[c.shot?"샷 사이즈: "+c.shot:"",c.camera?"카메라: "+c.camera:"","내용: "+c.description,
-        c.dialogue?"대사(참고만): "+c.dialogue:"",c.duration?"길이: "+c.duration+"초":""].filter(Boolean).join("\n"); }).join("\n\n");
+      return "=== "+cw+" C"+String(c.number).padStart(2,"0")+" ===\n"+cutInfoText(c); }).join("\n\n");
     return {sc,a,items,cw,
       guide:IMGPROMPT_SYS+"\n\n(결과는 아래 결과 형식의 JSON 배열 하나로 낸다. 입력에 있는 "+cw+"마다 하나씩, cut에는 컷 번호를 정수로.)",
       prompt:"장면: "+sc.title+(sc.summary?"\n요약: "+sc.summary:"")+sceneRefBlock(sc)+(look?"\n공통 비주얼 룩(장면 전 컷 동일): "+look:"")+
@@ -2258,6 +2285,17 @@
     }catch(e){ toast("그림 프롬프트 생성 실패: "+e.message,true); }
     finally{ hideBusy(); }
   }
+  // API로 그림을 만들기 전에: 컷 내용이 바뀐 컷의 그림 프롬프트를 먼저 새로 쓴다. 실패하면 false(그림도 만들지 않음).
+  async function apiRefreshImgPrompts(idxs){
+    const j=imgPromptJob(idxs); if(!j)return true;
+    showBusy("컷 내용이 바뀌어 그림 프롬프트부터 새로 만드는 중입니다…");
+    try{
+      const raw=await callClaude(j.prompt+"\n\n결과 형식: "+j.output, j.guide+"\n반드시 JSON 배열만 출력. 마크다운·코드펜스·여분 텍스트 금지.");
+      applyImgPromptsTask({projectId:curProjectId,docId:j.a.id,sceneId:j.sc.id,items:j.items,result:parseArray(raw)});
+      return true;
+    }catch(e){ toast("그림 프롬프트 새로 만들기 실패: "+e.message,true); return false; }
+    finally{ hideBusy(); }
+  }
   function applyImgPromptsTask(t){
     const res=Array.isArray(t.result)?t.result:(t.result&&(t.result.prompts||t.result.cuts))||[];
     let n=0;
@@ -2266,7 +2304,7 @@
       res.forEach(r=>{ if(!r)return; const it=(t.items||[]).find(x=>String(x.number)===String(r.cut)); const p=String(r.prompt||"").trim(); if(!it||!p)return;
         const key=c=>String((c&&c.description)||"").trim();
         const c=key(arr[it.index])===it.key?arr[it.index]:arr.find(x=>key(x)===it.key); if(!c)return;
-        c.imgPrompt=p; n++; });
+        c.imgPrompt=p; markImgPromptAuto(c,it.sig); n++; });
       if(!n)throw new Error("넣을 프롬프트가 없어요(컷이 그사이 바뀌었을 수 있어요).");
     });
     if(t.projectId===curProjectId&&$("#sw")&&$("#sw").classList.contains("show")){ renderSBBoard(); if(sseIdx>=0)sseFillImgPrompt(); }
@@ -4282,6 +4320,7 @@
   async function sbRegenSelected(){
     const idxs=[...sbSel].filter(i=>i<swCutArr().length).sort((a,b)=>a-b);
     if(!idxs.length)return;
+    if(swStage!=="video"){ const st=idxs.filter(i=>imgPromptStale(swCutArr()[i])); if(st.length&&!(await apiRefreshImgPrompts(st)))return; }   // 낡은 프롬프트는 한 번에 먼저
     for(const i of idxs){ await sbGen(i); }
     sbSel.clear(); renderSBBoard();
     toast(idxs.length+"개 컷을 재생성했습니다.");
@@ -4505,7 +4544,7 @@
       const arr=cutsByScene[ed.dataset.cutScene]; const cc=arr&&arr[+ed.dataset.cutIndex]; if(!cc)return;
       const f=ed.dataset.field;
       if(f==="duration"){const n=parseInt((ed.innerText||"").replace(/[^0-9]/g,""),10);cc.duration=isNaN(n)?null:n;ed.textContent=cc.duration?cc.duration:"";}
-      else cc[f]=ed.innerText.trim();
+      else{ const v=ed.innerText.trim(); if(f==="imgPrompt"&&v!==String(cc.imgPrompt||"").trim()){ cc.imgPrompt=v; markImgPromptManual(cc); } else cc[f]=v; }
       persistLocal();
     }));
     grid.querySelectorAll(".sb-ctrow").forEach(row=>{
@@ -5191,7 +5230,7 @@
     const d=parseInt($("#sse-dur").value,10); c.duration=isNaN(d)?c.duration:d;
     c.dialogue=$("#sse-dialogue").value.trim();
     c.notes=$("#sse-notes").value.trim();
-    { const ip=$("#sse-imgp"); if(ip){ const v=ip.value.trim(); if(v)c.imgPrompt=v; else delete c.imgPrompt; } }
+    { const ip=$("#sse-imgp"); if(ip){ const v=ip.value.trim(); if(v!==String(c.imgPrompt||"").trim()){ if(v)c.imgPrompt=v; else delete c.imgPrompt; markImgPromptManual(c); } } }
     c.promptMode=ssePromptMode;
     c.prompt=(ssePromptMode==="manual") ? $("#sse-prompt").value.trim() : buildShotPrompt(c,sc);
     persistLocal();
@@ -5396,6 +5435,7 @@
     const pipe=ensureCutPipe(cut);
     if(swStage==="image"&&!repVer(pipe.storyboard)){toast("먼저 스토리보드를 만들어 주세요.",true);return;}
     if(swStage==="video"&&!repVer(pipe.image)){toast("먼저 이미지를 만들어 주세요.",true);return;}
+    if(swStage!=="video"&&imgPromptStale(cut)&&!(await apiRefreshImgPrompts([i])))return;
     const prompt=cutGenText(cut,swStage);
     if(!prompt){toast("컷 설명이 비어 있습니다. ‘편집’으로 내용을 채워주세요.",true);return;}
     const card=$("#sb-grid").querySelector('[data-i="'+i+'"]');
