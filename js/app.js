@@ -4,6 +4,7 @@
   /* ===== State ===== */
   let scenes=[], cutsByScene={}, selectedSceneId=null, lastSel=null, uid=0;
   let highlightedCut=null, dragCut=null, editingSceneId=null;
+  let renamingScene=null;
   let scenarios=[], activeId=null, renamingDocId=null, highlightOn=false, trash=[];
   let projectCast={chars:[],rels:[],relpos:{}};
   let projectLocs={locs:[]};
@@ -133,7 +134,9 @@
   }
   function epIsDefaultName(n){ n=String(n||"").trim(); return !n||/^스토리\s*\d*$/.test(n)||/^\d+\s*화$/.test(n)||/^(에피소드|시퀀스|버전|시나리오)\s*\d*$/.test(n); }
   function epNo(doc){ const i=scenarios.indexOf(doc); return i<0?0:i+1; }
-  function epLabel(doc){ if(!doc)return ""; const no=unitNoLabel(epNo(doc)); return epIsDefaultName(doc.name)?no:(no+" · "+doc.name.trim()); }
+  // nameFull: 목록에서 이름 전체를 직접 바꾼 문서(2026-12-16 사용자 요청) → 번호 없이 적은 이름 그대로 보인다.
+  function epLabel(doc){ if(!doc)return ""; if(doc.nameFull&&String(doc.name||"").trim())return doc.name.trim();
+    const no=unitNoLabel(epNo(doc)); return epIsDefaultName(doc.name)?no:(no+" · "+doc.name.trim()); }
   function ensureCutPipe(cut){
     if(!cut.pipe)cut.pipe={};
     ["storyboard","image","video"].forEach(k=>{const s=cut.pipe[k]||{};cut.pipe[k]={versions:Array.isArray(s.versions)?s.versions:[],lockedId:s.lockedId||null};});
@@ -672,7 +675,7 @@
       try{
         d=JSON.parse(r.result);
         if(Array.isArray(d.scenarios)&&d.scenarios.length){
-          scenarios=d.scenarios.map(s=>({id:s.id||nid("doc"),name:s.name||"스토리",text:s.text||"",
+          scenarios=d.scenarios.map(s=>({id:s.id||nid("doc"),name:s.name||"스토리",nameFull:!!s.nameFull,text:s.text||"",
             scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:s.cutsByScene&&typeof s.cutsByScene==="object"?s.cutsByScene:{},
             style:s.style||{size:14,align:"left"}}));
           fixDupIds();
@@ -1138,7 +1141,7 @@
   function applyProjectData(d){
     d=(d&&typeof d==="object")?d:{};
     const list=Array.isArray(d.scenarios)?d.scenarios:[];
-    scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",text:s.text||"",
+    scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",nameFull:!!s.nameFull,text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
       style:s.style||{size:14,align:"left"},sync:!!s.sync,gone:Array.isArray(s.gone)?s.gone:[],
       timeline:Array.isArray(s.timeline)?s.timeline:[],tlAuto:!!s.tlAuto,tlSeen:Array.isArray(s.tlSeen)?s.tlSeen:null}));
@@ -1261,7 +1264,7 @@
       const onSW=$("#sw")&&$("#sw").classList.contains("show");
       scenarios.forEach(sc=>{
         const open=treeOpen.has(sc.id)||filtering, hasS=sc.scenes.length>0, isA=!onPlan && sc.id===activeId;
-        const nm=(renamingDocId===sc.id)?'<span class="ep-no">'+esc(unitNoLabel(epNo(sc)))+'</span><input class="docname-edit" autocomplete="off" placeholder="제목 (선택)">':'<span class="tlbl">'+esc(epLabel(sc))+'</span>';
+        const nm=(renamingDocId===sc.id)?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(sc)))+'">':'<span class="tlbl">'+esc(epLabel(sc))+'</span>';
         h+='<div class="tnode doc'+(isA&&!onSW?" active":"")+'" data-doc="'+sc.id+'" style="padding-left:12px">'+
            caretHTML(sc.id,hasS)+
            '<svg class="docico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>'+
@@ -1269,8 +1272,12 @@
            '<span class="docbtns"><button class="dbtn menu" data-docmenu="'+sc.id+'" title="메뉴">⋯</button></span></div>';
         if(open&&hasS) sc.scenes.forEach(s=>{
           const sceneActive = onSW && s.id===swSceneId;
-          h+='<div class="tnode scene'+(sceneActive?" active":"")+'" data-doc="'+sc.id+'" data-id="'+s.id+'" style="padding-left:22px">'+
-             '<span class="tw"></span><span class="tlbl"><span class="no">'+scNo(s.number)+'</span>'+esc(stripSlug(s.title))+'</span></div>';
+          const ren=renamingScene&&renamingScene.doc===sc.id&&renamingScene.id===s.id;
+          h+='<div class="tnode scene'+(sceneActive?" active":"")+(ren?" renaming":"")+'" data-doc="'+sc.id+'" data-id="'+s.id+'" style="padding-left:22px">'+
+             '<span class="tw"></span>'+(ren
+               ?'<span class="no">'+scNo(s.number)+'</span><input class="docname-edit scene-edit" autocomplete="off" placeholder="장면 제목">'
+               :'<span class="tlbl"><span class="no">'+scNo(s.number)+'</span>'+esc(stripSlug(s.title))+'</span>'+
+                '<span class="docbtns"><button class="dbtn" data-scren="'+s.id+'" data-scdoc="'+sc.id+'" title="장면 제목 고치기">✎</button></span>')+'</div>';
         });
       });
     }
@@ -1285,11 +1292,17 @@
       const inp=treeBody.querySelector(".docname-edit");
       const scd=scenarios.find(s=>s.id===renamingDocId);
       if(inp&&scd){
-        inp.value=epIsDefaultName(scd.name)?"":scd.name;
+        // 이름 전체(번호 글자 포함)를 고칠 수 있게 지금 보이는 이름을 그대로 채운다. 비우거나 번호 이름 그대로면 원래(자동 번호)로.
+        inp.value=epLabel(scd);
         let done=false;
         const finish=save=>{
           if(done)return; done=true;
-          if(save){scd.name=inp.value.trim(); persistLocal();}
+          if(save){ const v=inp.value.replace(/\s+/g," ").trim();
+            if(v!==epLabel(scd)){
+              if(!v||v===unitNoLabel(epNo(scd))){scd.name="";scd.nameFull=false;}
+              else {scd.name=v;scd.nameFull=true;}
+              persistLocal(); setTopTitle();
+            } }
           renamingDocId=null;
           /* blur 도중 innerHTML 교체 시 "node no longer a child" 에러가 나므로 렌더는 이벤트 종료 후로 미룬다 */
           setTimeout(()=>renderTree(),0);
@@ -1299,8 +1312,55 @@
         inp.focus(); inp.select();
       }
     }
+    if(renamingScene){
+      const inp=treeBody.querySelector(".scene-edit");
+      const doc=scenarios.find(x=>x.id===renamingScene.doc), sc0=doc&&(doc.scenes||[]).find(x=>x.id===renamingScene.id);
+      if(inp&&sc0){
+        inp.value=stripSlug(sc0.title||"");
+        let done=false;
+        const finish=save=>{
+          if(done)return; done=true;
+          renamingScene=null;
+          if(save)renameSceneTitle(doc,sc0,inp.value);
+          setTimeout(()=>renderTree(),0);
+        };
+        inp.addEventListener("blur",()=>finish(true));
+        inp.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();inp.blur();}else if(ev.key==="Escape"){ev.preventDefault();finish(false);}});
+        inp.focus(); inp.select();
+      } else renamingScene=null;
+    }
     updateTopDrawer();
     if(fq)filterTree(fq);
+  }
+  /* 왼쪽 목록에서 장면 제목 고치기(2026-12-16 사용자 요청).
+     번호(S#1.)는 그대로 두고 제목 부분만 바꾼다. 시나리오 글의 장면 제목 줄도 같이 바꿔서 글·장면·컷 연결이 그대로 유지되게 한다. */
+  function renameSceneTitle(doc,sc,v){
+    v=String(v||"").replace(/\s+/g," ").trim();
+    if(!doc||!sc||!v||v===stripSlug(sc.title||""))return false;
+    const isA=doc.id===activeId;
+    const pm=String(sc.title||"").match(HEAD_NUM_RE), prefix=pm?pm[0]:"";
+    const tries=[prefix+v]; if(!prefix)tries.push("S#"+sc.number+". "+v);
+    let head=tries[0];
+    if(doc.sync){
+      const full=isA?editor.value:(doc.text||""), blocks=textBlocks(full), i=(doc.scenes||[]).indexOf(sc), bl=blocks[i];
+      if(bl){
+        const nl=full.indexOf("\n",bl.start), he=(nl<0||nl>bl.end)?bl.end:nl;
+        let nt=null;
+        for(const h of tries){ const t=full.slice(0,bl.start)+h+full.slice(he); if(textBlocks(t).length===blocks.length){nt=t;head=h;break;} }
+        if(nt==null){ toast("이 제목으로는 장면 제목 줄을 알아볼 수 없어요. 시나리오 글에서 직접 고쳐 주세요.",true); return false; }
+        const nb=textBlocks(nt)[i];
+        // 제목만 바꾼 것이니 '글 바뀜'으로 보지 않는다.
+        if(nb){ const same=sc.base==null||sc.src==null||cmpKey(sc.base)===cmpKey(sc.src); sc.src=nb.text; if(same)sc.base=nb.text; }
+        if(isA){ setEditorText(nt); lastSyncKey=""; } else doc.text=nt;
+      }
+    }
+    sc.title=head; sc.startText=head.slice(0,16);
+    if(sc.auto)sc.location=locFromHead(head);
+    persistLocal();
+    if(isA){ renderScenes(); renderCuts(); updateHighlight(); }
+    if(isA&&$("#sw")&&$("#sw").classList.contains("show")){ try{renderSWSceneSel(); updateSWContext();}catch(_){} }
+    toast("장면 제목을 고쳤어요.");
+    return true;
   }
   function filterTree(q){
     const rows=[...treeBody.querySelectorAll(".tnode")];
@@ -1599,6 +1659,8 @@
   });
   treeBody.addEventListener("click",e=>{
     if(e.target.closest(".docname-edit"))return;
+    const scren=e.target.closest("[data-scren]");
+    if(scren){e.stopPropagation();renamingDocId=null;renamingScene={doc:scren.dataset.scdoc,id:scren.dataset.scren};renderTree();return;}
     const car=e.target.closest(".caret");
     if(car&&car.dataset.toggle){e.stopPropagation();tog(car.dataset.toggle);return;}
     const dmenu=e.target.closest("[data-docmenu]");
@@ -6406,8 +6468,8 @@
         case "rename_scenario_document":{
           const a=active(); const nm=aiStr(inp.name).trim();
           if(!a)throw new Error("열린 문서가 없습니다."); if(!nm)throw new Error("name이 비어 있습니다.");
-          const old=a.name; a.name=nm; renderTree(); setTopTitle(); persistLocal();
-          return "문서 이름을 '"+old+"'에서 '"+nm+"'(으)로 바꿨습니다.";
+          const old=epLabel(a); a.name=nm; a.nameFull=false; renderTree(); setTopTitle(); persistLocal();
+          return "문서 이름을 '"+old+"'에서 '"+epLabel(a)+"'(으)로 바꿨습니다.";
         }
         case "analyze_scenes":{
           aiShowScenario();
