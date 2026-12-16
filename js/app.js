@@ -1136,7 +1136,7 @@
     scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
       style:s.style||{size:14,align:"left"},sync:!!s.sync,gone:Array.isArray(s.gone)?s.gone:[],
-      timeline:Array.isArray(s.timeline)?s.timeline:[]}));
+      timeline:Array.isArray(s.timeline)?s.timeline:[],tlAuto:!!s.tlAuto,tlSeen:Array.isArray(s.tlSeen)?s.tlSeen:null}));
     fixDupIds();
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
@@ -2734,7 +2734,7 @@
     finally{ hideBusy(); }
   }
   function renderCuts(){
-    blurActiveEditable();
+    blurActiveEditable(); tlSoon();
     renderTree();
     if(!cutsBody)return;
     const sc=scenes.find(s=>s.id===selectedSceneId);
@@ -2841,6 +2841,7 @@
         const f=ed.dataset.field;
         if(f==="duration"){const n=parseInt((ed.innerText||"").replace(/[^0-9]/g,""),10);cc.duration=isNaN(n)?null:n;ed.textContent=cc.duration?cc.duration:"";}
         else cc[f]=ed.innerText.trim();
+        persistLocal();
       }));
       cont.appendChild(row);
     });
@@ -5362,7 +5363,7 @@
       inp.addEventListener("change",write);
     });
   }
-  function renderSWCuts(){ if(!document.getElementById("sw-cuts"))return;
+  function renderSWCuts(){ if(!document.getElementById("sw-cuts"))return; tlSoon();
     if(typeof closeSWShot==="function")closeSWShot();
     const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId), cuts=(a&&a.cutsByScene[swSceneId])||[];
     const head=swSceneCard(sc);
@@ -6579,7 +6580,11 @@
        · tid가 있으면 '컷' 클립: 그 컷 하나(컷에 tid를 붙여 찾음. 컷이 지워지면 클립도 빠짐)
      - 그림: 이미지 → 스토리보드 순으로 가장 최근 버전. 그림 없는 컷은 컷 설명 글. 대사는 자막으로.
      - 길이: 컷의 듀레이션(초). 비어 있으면 3초. 컷 없는 장면은 장면 요약을 4초.
-     - 화면 상태(펼침·높이·확대)는 이 브라우저에만: epicrew_tl_ui */
+     - 화면 상태(펼침·높이·확대)는 이 브라우저에만: epicrew_tl_ui
+     - 자동 맞춤(doc.tlAuto): 켜 두면 스토리보드의 장면·컷 순서대로 클립을 늘 다시 정렬하고,
+       컷 순서·길이·그림·추가·삭제를 바로(약 0.4초 안에) 반영한다. 사용자가 고른 클립(어떤 장면·컷을 올렸는지)은 그대로 둔다.
+       · 장면을 모두 올려 둔 상태라면 새로 생긴 장면도 자동으로 끼운다(doc.tlSeen = 지난번에 본 장면 id 목록).
+       · 타임라인에서 클립을 직접 끌어 순서를 바꾸면 자동 맞춤은 꺼진다. */
   var TL_UI_KEY="epicrew_tl_ui", TL_DEF_DUR=3, TL_SCENE_DUR=4;
   var tlUI=null, tlT=0, tlPlaying=false, tlRaf=0, tlLast=0, tlSel=null, tlSegs=[], tlTotal=0, tlRenderRaf=0, tlDrag=null, tlCurSeg=-1;
   function tlLoadUI(){ if(tlUI)return tlUI; let u=null; try{ u=JSON.parse(Store.getItem(TL_UI_KEY)||"null"); }catch(_){}
@@ -6604,6 +6609,40 @@
       list.forEach(([c,i])=>{ const d=normSec(c.duration)||TL_DEF_DUR; tlSegs.push({it,sc,cut:c,ci:i,start:tlTotal,dur:d}); tlTotal+=d; });
     });
     if(keep.length!==a.timeline.length)a.timeline=keep;   // 지워진 장면·컷을 가리키던 클립은 뺀다
+    if(a.tlAuto&&tlAutoFix(a))tlBuild();
+  }
+  // 자동 맞춤: 새 장면 끼우기 + 스토리보드 순서대로 정렬. 바뀐 게 있으면 true
+  function tlAutoFix(a){
+    let changed=false; const ids=a.scenes.map(x=>x.id);
+    if(Array.isArray(a.tlSeen)&&a.timeline.length){
+      const whole=new Set(a.timeline.filter(it=>!it.tid).map(it=>it.sid));
+      const fresh=ids.filter(id=>!a.tlSeen.includes(id));
+      const full=a.tlSeen.filter(id=>ids.includes(id)).every(id=>whole.has(id));
+      if(fresh.length&&full){ fresh.forEach(id=>a.timeline.push({id:nid("tl"),sid:id})); changed=true; }
+    }
+    if(!Array.isArray(a.tlSeen)||a.tlSeen.join()!==ids.join()){ a.tlSeen=ids; changed=true; }
+    const key=it=>{ const si=ids.indexOf(it.sid); let ci=-1;
+      if(it.tid)ci=(a.cutsByScene[it.sid]||[]).findIndex(c=>c.tid===it.tid);
+      return si*100000+ci; };
+    const sorted=a.timeline.map((it,i)=>[it,key(it),i]).sort((x,y)=>x[1]-y[1]||x[2]-y[2]).map(x=>x[0]);
+    if(sorted.some((it,i)=>it!==a.timeline[i])){ a.timeline=sorted; changed=true; }
+    if(changed)setTimeout(persistLocal,0);
+    return changed;
+  }
+  // 자동 맞춤이 켜져 있으면 스토리보드 변화를 잠깐마다 살펴 바로 반영(저장 없이 바뀌는 컷 길이·순서도 따라가게)
+  function tlWatchSig(a){
+    const pk=p=>p?((p.versions||[]).length+"."+((repVer(p)||{}).svg||"").length):"";
+    return a.scenes.map(sc=>sc.id+"("+(a.cutsByScene[sc.id]||[]).map(c=>(c.tid||"")+":"+(c.duration||"")+":"+
+      (c.description||"").length+":"+(c.dialogue||"").length+":"+pk(c.pipe&&c.pipe.image)+":"+pk(c.pipe&&c.pipe.storyboard)).join(",")+")").join("|")+
+      "#"+a.timeline.map(it=>it.id).join(",");
+  }
+  var tlWatchLast="";
+  setInterval(()=>{ if(document.hidden)return; const a=(typeof active==="function")?active():null; if(!a||!a.tlAuto)return;
+    const sig=a.id+"@"+tlWatchSig(a); if(sig===tlWatchLast)return; tlWatchLast=sig; tlSoon(); },400);
+  function tlSetAuto(on){
+    const a=tlDoc(); if(!a)return; a.tlAuto=!!on;
+    if(on){ a.tlSeen=a.scenes.map(x=>x.id); tlAutoFix(a); }
+    persistLocal(); tlRender();
   }
   function tlSegAt(t){ for(let i=0;i<tlSegs.length;i++){ const s=tlSegs[i]; if(t<s.start+s.dur)return i; } return tlSegs.length-1; }
   function tlReposition(){
@@ -6650,6 +6689,7 @@
     track.innerHTML=h; track.style.width=W+"px";
     $("#tl-empty").hidden=!!n;
     $("#tl-play").disabled=!n; $("#tl-clear").hidden=!n;
+    const ab=$("#tl-auto"); if(ab){ const on=!!(a&&a.tlAuto); ab.classList.toggle("on",on); ab.setAttribute("aria-pressed",on?"true":"false"); }
     tlReposition(); tlDraw(true);
   }
   // 재생 위치(빨간 선)와 미리보기 화면만 다시 그린다
@@ -6715,6 +6755,8 @@
       const a=tlDoc(); if(!a)return; if(!a.scenes.length){ toast("아직 장면이 없어요. 이야기에서 장면을 먼저 나눠 주세요."); return; }
       tlAdd(a.scenes.map(sc=>({id:nid("tl"),sid:sc.id})),a.timeline.length); toast("장면 "+a.scenes.length+"개를 올렸어요.");
     });
+    $("#tl-auto").addEventListener("click",()=>{ const a=tlDoc(); if(!a)return; const on=!a.tlAuto; tlSetAuto(on);
+      toast(on?"자동 맞춤을 켰어요. 스토리보드에서 "+cutWord()+" 순서나 길이를 바꾸면 타임라인이 바로 따라 바뀌어요.":"자동 맞춤을 껐어요. 타임라인 순서는 지금 그대로 둘게요."); });
     $("#tl-clear").addEventListener("click",async()=>{
       const a=tlDoc(); if(!a||!a.timeline.length)return;
       if(!(await confirmDialog("타임라인을 비울까요? (장면·"+cutWord()+"은 그대로 있어요)")))return;
@@ -6756,7 +6798,11 @@
       if(!ctDrag&&!tlDrag)return; e.preventDefault(); e.stopPropagation();
       const at=tlLoadUI().open?tlInsertIdx(e.clientX):null; tlDropEnd();
       if(tlDrag){ const a=tlDoc(); const f=tlDrag.from; tlDrag=null; if(!a||!a.timeline[f])return;
-        const [it]=a.timeline.splice(f,1); let to=at==null?a.timeline.length:at; if(to>f)to--; a.timeline.splice(to,0,it); tlSel=it.id; persistLocal(); tlRender(); return; }
+        const [it]=a.timeline.splice(f,1); let to=at==null?a.timeline.length:at; if(to>f)to--;
+        if(to===f){ a.timeline.splice(f,0,it); return; }
+        a.timeline.splice(to,0,it); tlSel=it.id;
+        if(a.tlAuto){ a.tlAuto=false; toast("직접 순서를 바꿔서 자동 맞춤을 껐어요."); }
+        persistLocal(); tlRender(); return; }
       const it=tlItemFromDrag(ctDrag); if(!it){ toast("올릴 수 없어요(지금 연 이야기의 장면·"+cutWord()+"만 올릴 수 있어요).",true); return; }
       tlAdd([it],at);
     });
