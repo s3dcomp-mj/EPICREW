@@ -322,7 +322,9 @@
     .catch(function (e) { console.warn("[Store] IndexedDB를 쓸 수 없어 localStorage로 동작합니다.", e); mode = "local"; })
     .then(function () { try { modTimes = JSON.parse(getRaw(MODTIME_KEY) || "{}") || {}; } catch (_) { modTimes = {}; } })
     .then(runMigrations)
-    .then(dailySnapshot)
+    // 하루 1회 스냅샷은 전체 데이터를 한 번 더 저장하는 일이라(소리·파일이 많으면 몇 초) 기다리지 않는다.
+    // 복사할 내용은 부르는 순간 메모리에서 바로 모으므로, 앱이 먼저 열려도 스냅샷 내용은 시작 시점 그대로다.
+    .then(function () { dailySnapshot().catch(function () {}); })
     .then(function () { Store.persist(); })
     .catch(function (e) { console.error("[Store] 시작 중 오류", e); });
 
