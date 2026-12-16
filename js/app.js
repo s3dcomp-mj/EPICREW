@@ -3365,7 +3365,7 @@
   $("#m-ok").addEventListener("click",closeModal);
   scrim.addEventListener("mousedown",e=>{if(e.target===scrim)closeModal();});
   // Esc는 열린 창(컷 편집·설정·확인·크게 보기·메뉴 등)만 닫는다. 인물·장소·휴지통·장면 목록 같은 "페이지"는 Esc로 나가지 않는다(돌아가기 버튼으로).
-  document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; const on=id=>{const el=$("#"+id);return !!(el&&el.classList.contains("show"));};if(on("confirm")){cfClose(false);return;}if(on("sbup")){closeSbUp();return;}if(on("lightbox")){closeLightbox();return;}if(on("sbshotedit")){closeSbShot();return;}if(on("settings")){closeSettings();return;}if(on("swshotpop")){closeSWShot();return;}if(openMenu!==null){closeMenu();return;}if(on("cutopts")){closeCutOpts();return;}if(on("epics")){closeEpics();return;}closeModal();});
+  document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; const on=id=>{const el=$("#"+id);return !!(el&&el.classList.contains("show"));};if(on("confirm")){cfClose(false);return;}if(on("sbup")){closeSbUp();return;}if(on("lightbox")){closeLightbox();return;}if(on("sbshotedit")){ if(!(e.target&&e.target.closest&&e.target.closest("#aipanel")))closeSbShot(); return;}if(on("settings")){closeSettings();return;}if(on("swshotpop")){closeSWShot();return;}if(openMenu!==null){closeMenu();return;}if(on("cutopts")){closeCutOpts();return;}if(on("epics")){closeEpics();return;}closeModal();});
 
   /* ===== Collapse / expand / resize engine ===== */
   const FULL=["tree","scenario","scenes"];
@@ -4173,6 +4173,7 @@
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
     if($("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage").classList.contains("show"))closeCharPage();
+    if(!sseBusy&&$("#sbshotedit").classList.contains("show"))closeSbShot(); // 목록에서 장면을 고르면 그 장면의 스토리보드를 보여 준다
     swSceneId=id; swSelCut=-1; swStage="storyboard"; swMode="image"; swRefs=[]; swSceneEdit=false; swEditCut=-1; sbSel.clear();
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
     setTopTitle();
@@ -4199,6 +4200,7 @@
   }
   function switchSWScene(id){
     if(!id||id===swSceneId)return;
+    if(!sseBusy&&$("#sbshotedit").classList.contains("show"))closeSbShot();
     swSceneId=id; swSelCut=-1; swStage="storyboard"; swMode="image"; swRefs=[]; swSceneEdit=false; swEditCut=-1;
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
     setTopTitle();
@@ -5361,7 +5363,7 @@
       vt.querySelectorAll("[data-sbview]").forEach(x=>x.classList.toggle("on",x.dataset.sbview===sbView));
       renderSBBoard();
     })); }
-  function closeSceneWorkspace(){ applyFrameAspect();
+  function closeSceneWorkspace(){ applyFrameAspect(); if($("#sbshotedit").classList.contains("show"))closeSbShot();
     $("#sw").classList.remove("show"); document.body.classList.remove("sw-open"); $("#sw").style.left=""; swSceneId=null; setTopTitle();
     if(swPrevTreeCol!==null){collapsed.tree=swPrevTreeCol; swPrevTreeCol=null; normalize(); applyLayout();}
   }
