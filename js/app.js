@@ -8,6 +8,7 @@
   let scenarios=[], activeId=null, renamingDocId=null, highlightOn=false, trash=[];
   let projectCast={chars:[],rels:[],relpos:{}};
   let projectLocs={locs:[]};
+  const CUT_DEF_DUR=3;   // 길이를 정하지 않은 컷을 타임라인에서 몇 초로 칠지(컷 카드에도 흐리게 표시)
   let swSceneId=null, swMode="image", swSelCut=0, swRefs=[], swDragFrom=null, swGalMode="image", swGenCat="image", swDragRef=null;
   let swStage="storyboard";
   const SW_STAGE_LABEL={storyboard:"스토리보드",image:"이미지",video:"영상"};
@@ -2867,7 +2868,7 @@
       el.innerHTML=
         '<div class="row"><span class="grip" title="드래그하여 순서 변경">⠿</span>'+
           '<span class="no">C'+String(c.number).padStart(2,"0")+'</span>'+
-          (c.duration?'<span class="cdur">'+c.duration+'초</span>':'')+
+          cutDurHTML(c)+
           (c.shot?'<span class="shot">'+esc(c.shot)+'</span>':'')+
           pipeDotsHTML(c)+
           '<span class="rowsp"></span>'+
@@ -4448,7 +4449,9 @@
            (cur&&cur.by==="upload"?'<span class="sb-src" title="밖에서 만들어 올린 그림">'+esc(upSrcLabel(cur))+'</span>':'')+
            (total>1?'<div class="sb-pager"><button data-pg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-pg="1">→</button></div>':'')+
          '</div>'+
-         '<div class="sb-meta"><div class="sb-label">'+cutNo(c.number)+'</div>'+
+         '<div class="sb-meta"><div class="sb-label">'+cutNo(c.number)+
+           '<label class="sb-dur" title="이 '+cutWord()+'의 길이(초). 비워 두면 '+CUT_DEF_DUR+'초로 계산해요. 타임라인에서 '+cutWord()+' 끝을 끌어도 바뀌어요.">'+
+           '<input type="number" min="1" max="99" step="1" data-dur="'+i+'" value="'+(normSec(c.duration)||"")+'" placeholder="'+CUT_DEF_DUR+'">초</label></div>'+
            '<div class="sb-desc" data-desc>'+esc(c.description||c.prompt||"—")+'</div>'+
            '</div>'+
          '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic" data-act="up" title="밖에서 만든 그림 올리기 (그림 파일을 이 카드에 끌어놓아도 돼요)">'+UP_ICON+'</button><button class="sb-fbtn ic del" data-act="trash" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
@@ -4466,6 +4469,11 @@
       const tb=card.querySelector('[data-act="trash"]'); if(tb)tb.addEventListener("click",()=>sbTrashCut(i));
       const zm=card.querySelector('[data-act="zoom"]'); if(zm)zm.addEventListener("click",()=>sbLightbox(i));
       const ub=card.querySelector('[data-act="up"]'); if(ub)ub.addEventListener("click",()=>sbUpPick([i]));
+      // 길이(초): 바꾸면 바로 저장하고 타임라인도 따라 바뀐다
+      const du=card.querySelector('[data-dur]');
+      if(du){ ["click","mousedown","dblclick","keydown"].forEach(t=>du.addEventListener(t,e=>{ e.stopPropagation(); if(t==="keydown"&&e.key==="Enter")du.blur(); }));
+        du.addEventListener("change",()=>{ const c=cuts[i]; if(!c)return; c.duration=normSec(du.value); du.value=c.duration||""; persistLocal(); tlSoon();
+          if(selectedSceneId===swSceneId&&typeof renderCuts==="function")renderCuts(); }); }
       upDropZone(card,()=>[i]);
     });
     upDropZone(grid,()=>null);
@@ -4497,7 +4505,7 @@
       const el=document.createElement("div"); el.className="cut card";
       el.innerHTML=
         '<div class="row"><span class="no">C'+String(c.number).padStart(2,"0")+'</span>'+
-          (c.duration?'<span class="cdur">'+c.duration+'초</span>':'')+
+          cutDurHTML(c)+
           (c.shot?'<span class="shot">'+esc(c.shot)+'</span>':'')+
           '<span class="rowsp"></span>'+
           '<button class="iconbtn del" title="컷 삭제">✕</button></div>'+
@@ -6185,6 +6193,8 @@
   function esc(s){return String(s==null?"":s).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]));}
   function extractSVG(t){const m=t.match(/<svg[\s\S]*?<\/svg>/i);return m?m[0].replace(/<script[\s\S]*?<\/script>/gi,""):null;}
   function renderRich(t){return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>");}
+  // 컷 카드의 길이 표시. 정하지 않은 컷은 타임라인이 쓰는 기본 길이를 흐리게
+  function cutDurHTML(c){ const d=normSec(c.duration); return d?'<span class="cdur">'+d+'초</span>':'<span class="cdur dim" title="길이를 정하지 않아 '+CUT_DEF_DUR+'초로 계산해요">'+CUT_DEF_DUR+'초</span>'; }
   function normSec(v){const n=parseInt(String(v==null?"":v).replace(/[^0-9]/g,""),10);return isFinite(n)&&n>0?n:null;}
 
   /* ===== AI 어시스턴트 패널 ===== */
@@ -6794,13 +6804,15 @@
        컷 순서·길이·그림·추가·삭제를 바로(약 0.4초 안에) 반영한다. 사용자가 고른 클립(어떤 장면·컷을 올렸는지)은 그대로 둔다.
        · 장면을 모두 올려 둔 상태라면 새로 생긴 장면도 자동으로 끼운다(doc.tlSeen = 지난번에 본 장면 id 목록).
        · 타임라인에서 클립을 직접 끌어 순서를 바꾸면 자동 맞춤은 꺼진다.
+     - 컷 길이 연동: 타임라인에서 컷 오른쪽 끝을 끌면 그 컷의 duration(초, 정수)이 바뀐다(자동 맞춤과 상관없이).
+       스토리보드 카드·컷 목록에서 길이를 바꾸면 타임라인도 바로 따라 바뀐다. 뒤 컷은 밀리지만 소리는 놓은 시간 그대로.
      - 줄 이름표: 컷 그림 줄 = V1, 소리 줄 = A1, A2 … (다빈치 리졸브·프리미어처럼). 소리는 끌어서 줄을 옮길 수 있다.
      - 소리(노래·대사): doc.tlAudio = [{id, mid, name, start, dur, lane}] (start·dur는 초, lane 0=A1).
        · 컷 줄 아래 소리 줄에 놓인다. 위치는 시간(초)으로 저장하므로 컷 클립이 다시 배치돼도(자동 맞춤) 소리는 놓은 자리 그대로.
        · 파일 내용은 작품 데이터와 따로 Store 키 "epicrew_media.<mid>"에 data:audio/… 로 저장
          (작품을 저장할 때마다 큰 파일을 다시 쓰지 않게). 백업에 함께 들어가고, 클라우드는 그림처럼 Storage 파일로 떼어 올린다.
        · 재생하면 그 시각에 걸린 소리를 함께 틀고, 재생 위치를 옮기면 소리도 따라간다. 컷보다 소리가 길면 소리 끝까지 재생. */
-  var TL_UI_KEY="epicrew_tl_ui", TL_DEF_DUR=3, TL_SCENE_DUR=4, TL_MEDIA_PREFIX="epicrew_media.", TL_SND_MAX=50*1024*1024;
+  var TL_UI_KEY="epicrew_tl_ui", TL_DEF_DUR=CUT_DEF_DUR, TL_SCENE_DUR=4, TL_MEDIA_PREFIX="epicrew_media.", TL_SND_MAX=50*1024*1024;
   var tlUI=null, tlT=0, tlPlaying=false, tlRaf=0, tlLast=0, tlSel=null, tlSegs=[], tlTotal=0, tlRenderRaf=0, tlDrag=null, tlCurSeg=-1;
   var tlEnd=0, tlSndSel=null, tlSndMove=null, tlAud={}, tlMediaURL={};
   function tlLoadUI(){ if(tlUI)return tlUI; let u=null; try{ u=JSON.parse(Store.getItem(TL_UI_KEY)||"null"); }catch(_){}
@@ -6854,7 +6866,8 @@
       "#"+a.timeline.map(it=>it.id).join(",");
   }
   var tlWatchLast="";
-  setInterval(()=>{ if(document.hidden)return; const a=(typeof active==="function")?active():null; if(!a||!a.tlAuto)return;
+  // 컷 길이·그림은 자동 맞춤이 꺼져 있어도 늘 타임라인에 반영한다(컷 카드 ↔ 타임라인 길이 연동)
+  setInterval(()=>{ if(document.hidden||tlSndMove||document.body.classList.contains("tl-trimming"))return; const a=(typeof active==="function")?active():null; if(!a)return;
     const sig=a.id+"@"+tlWatchSig(a); if(sig===tlWatchLast)return; tlWatchLast=sig; tlSoon(); },400);
   function tlSetAuto(on){
     const a=tlDoc(); if(!a)return; a.tlAuto=!!on;
@@ -6893,7 +6906,8 @@
         const pic=s.cut?tlPic(s.cut):"";
         h+='<div class="tl-clip'+sel+(pic?"":" nopic")+'" draggable="true" data-tli="'+idx+'" style="left:'+(s.start*pps)+'px;width:'+(s.dur*pps)+'px">'+
           (pic?'<img alt="" draggable="false" src="'+frameDataURI(pic)+'">':'')+
-          '<span class="tl-cl">'+(s.cut?tlCutNo(s.cut):"장면")+'</span><span class="tl-cd">'+s.dur+'초</span></div>';
+          '<span class="tl-cl">'+(s.cut?tlCutNo(s.cut):"장면")+'</span><span class="tl-cd">'+s.dur+'초</span>'+
+          (s.cut?'<i class="tl-trim" data-trim="'+tlSegs.indexOf(s)+'" title="끌어서 '+cutWord()+' 길이 바꾸기"></i>':'')+'</div>';
       });
     });
     const W=Math.max(tlEnd*pps+160, (track.parentElement.clientWidth||600));
@@ -6950,6 +6964,11 @@
   function tlStop(){ tlPlaying=false; if(tlRaf)cancelAnimationFrame(tlRaf); tlRaf=0; tlSndSync(); tlDraw(); }
   function tlToggle(open){ const u=tlLoadUI(); u.open=(open==null)?!u.open:!!open; if(!u.open)tlStop(); tlSaveUI(); tlRender(); }
   function tlSeekX(clientX){ const sc=$("#tl-scroll"), r=sc.getBoundingClientRect(); tlT=Math.max(0,Math.min(tlEnd,(clientX-r.left+sc.scrollLeft)/tlLoadUI().pps)); if(tlPlaying)tlSndSync(true); tlDraw(); }
+  // 타임라인에서 컷 길이를 바꾼 뒤 스토리보드·컷 목록 다시 그리기
+  function tlCutsChanged(){
+    try{ if(typeof swSceneId!=="undefined"&&swSceneId&&typeof renderSBBoard==="function")renderSBBoard(); }catch(_){}
+    try{ if(typeof renderCuts==="function")renderCuts(); }catch(_){}
+  }
   /* ----- 소리 줄 ----- */
   function tlMediaIdsIn(str){ const out=[], re=/"mid":"([^"\\]+)"/g; let m; while((m=re.exec(String(str||""))))out.push(m[1]); return out; }
   // 저장된 data:audio → 재생용 blob 주소(한 번만 만든다). 파일이 없으면 ""
@@ -7113,6 +7132,16 @@
     const sc=$("#tl-scroll");
     sc.addEventListener("mousedown",e=>{
       if(e.button!==0)return;
+      const tr=e.target.closest("[data-trim]");
+      if(tr){   // 컷 끝을 끌어 길이(초) 바꾸기 → 컷의 듀레이션에 바로 저장(스토리보드 카드도 같이 바뀜)
+        e.preventDefault(); e.stopPropagation(); const sg=tlSegs[+tr.dataset.trim]; if(!sg||!sg.cut)return;
+        const c=sg.cut, x0=e.clientX, d0=sg.dur, pps=tlLoadUI().pps; let last=d0;
+        document.body.classList.add("tl-trimming");
+        const mv=ev=>{ const d=Math.max(1,Math.min(99,Math.round(d0+(ev.clientX-x0)/pps))); if(d===last)return; last=d; c.duration=d; tlRender(); };
+        const up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); document.body.classList.remove("tl-trimming");
+          if(last!==d0){ persistLocal(); tlCutsChanged(); toast(tlCutNo(c)+" 길이를 "+last+"초로 바꿨어요."); } };
+        window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up); return;
+      }
       const sx=e.target.closest("[data-sndx]");
       if(sx){ e.preventDefault(); e.stopPropagation(); tlSndRemove(sx.dataset.sndx); return; }
       const sc0=e.target.closest("[data-snd]");
