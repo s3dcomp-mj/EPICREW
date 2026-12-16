@@ -9,6 +9,13 @@
   let projectCast={chars:[],rels:[],relpos:{}};
   let projectLocs={locs:[]};
   let projectFiles={folders:[],items:[]}, fpFolder=null, fpView=null, fpRen=null;   // 어셋(폴더·파일 보관함, 작품별)
+  // 룩 가이드(아래 '룩 가이드' 블록) — 작품을 불러올 때부터 쓰므로 위에 둔다
+  const FP_MEDIA="epicrew_media.", FP_MAX=50*1024*1024;
+  const fpURLs={};
+  let lkView=null, lkTimer=0, lkBefore=null;
+  const LK_MAX_REFS=12, LK_AI_REFS=4, LK_AI_PX=768;
+  const lkAiCache={};
+  const LK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>';
   const CUT_DEF_DUR=3;   // 길이를 정하지 않은 컷을 타임라인에서 몇 초로 칠지(컷 카드에도 흐리게 표시)
   let swSceneId=null, swMode="image", swSelCut=0, swRefs=[], swDragFrom=null, swGalMode="image", swGenCat="image", swDragRef=null;
   let swStage="storyboard";
@@ -57,13 +64,13 @@
       loc=assetMatch(ll,sc.location);
       if(!loc){ const cand=ll.filter(l=>(l.name||"").trim().length>=2&&sc.location.includes(l.name.trim())).sort((a,b)=>b.name.length-a.name.length); loc=cand[0]||null; }
     }
-    const style=String((typeof projectMeta!=="undefined"&&projectMeta&&projectMeta.seriesStyle)||"").trim();
+    const style=(typeof projectMeta!=="undefined"&&projectMeta)?lookPromptText():"";   // 룩 가이드에서 적용한 룩
     return {chars,missing,loc,style};
   }
   function assetSheetBlock(sc){
     const a=sceneAssets(sc), p=[];
     const fa=frameAspect(sc); p.push("[화면비] "+fa.raw+" — 모든 컷·이미지·영상의 구도를 이 비율 기준으로 잡을 것");
-    if(a.style)p.push("[시리즈 스타일 — 모든 에피소드·장면 공통, 반드시 지킬 것]\n"+a.style);
+    if(a.style)p.push("[룩 가이드 — 작품 공통 룩(그림 스타일·색감·조명·질감). 모든 장면·컷에 반드시 지킬 것. 장면 룩이 따로 있으면 이 위에 덧붙여 따른다]\n"+a.style);
     if(a.chars.length)p.push("[등장인물 시트 — 외형·의상·헤어를 모든 컷에서 똑같이 유지]\n"+a.chars.map(c=>"- "+c.name+": "+(String(c.prompt||"").trim()||"(묘사 없음)")).join("\n"));
     if(a.loc)p.push("[장소 시트 — 공간 구조·소품·분위기를 유지]\n- "+a.loc.name+": "+(String(a.loc.prompt||"").trim()||"(묘사 없음)"));
     return p.length?"\n\n"+p.join("\n\n"):"";
@@ -73,7 +80,7 @@
     const a=sceneAssets(sc), chips=[];
     a.chars.forEach(c=>chips.push('<span class="as-chip"><i class="as-th">'+(c.img?'<img src="'+c.img+'" alt="">':(c.svg||''))+'</i>'+esc(c.name)+'</span>'));
     if(a.loc)chips.push('<span class="as-chip loc"><i class="as-th">'+(a.loc.img?'<img src="'+a.loc.img+'" alt="">':(a.loc.svg||''))+'</i>'+esc(a.loc.name)+'</span>');
-    if(a.style)chips.push('<span class="as-chip sty">🎨 시리즈 스타일</span>');
+    if(a.style){ const cl=curLook(); chips.push('<span class="as-chip sty" title="룩 가이드에서 적용한 룩">룩 · '+esc((cl&&cl.name)||"룩")+'</span>'); }
     const miss=a.missing.length?'<span class="as-miss" data-goassets="1" title="눌러서 자산에 추가하면 이 장면 컷에 자동으로 붙어요">자산에 없음: '+esc(a.missing.join(", "))+'</span>':'';
     if(!chips.length&&!miss)return "";
     if(inline)return '<div class="as-row inline" title="이 장면 컷에 자동으로 붙는 인물·장소·스타일">'+chips.join("")+miss+'</div>';
@@ -255,10 +262,11 @@
   // 입력 토큰 추정: 한글은 대략 글자당 1토큰, 그 밖은 3.5글자당 1토큰. 실제 값과 비교해 보정 비율을 계속 맞춘다.
   function aiUsageStore(){ try{ const d=JSON.parse(Store.getItem(AI_USAGE_KEY)||"null"); if(d&&typeof d==="object")return d; }catch(_){} return {}; }
   function aiEstInTokens(body){
-    const t=JSON.stringify(body); let ko=0; for(let i=0;i<t.length;i++){ const c=t.charCodeAt(i); if(c>=0xAC00&&c<=0xD7A3)ko++; }
+    // 그림(base64)은 글자 수 대신 한 장에 약 1,600토큰으로 센다(룩 가이드 참고 이미지 등)
+    let imgs=0; const t=JSON.stringify(body).replace(/"data":"[A-Za-z0-9+\/=]{200,}"/g,()=>{ imgs++; return '""'; }); let ko=0; for(let i=0;i<t.length;i++){ const c=t.charCodeAt(i); if(c>=0xAC00&&c<=0xD7A3)ko++; }
     const raw=ko+(t.length-ko)/3.5;
     const r=Number(aiUsageStore().ratio)||1;
-    return Math.round(raw*Math.max(0.3,Math.min(3,r))+ (body.tools?body.tools.length*120:0));
+    return Math.round(raw*Math.max(0.3,Math.min(3,r))+ (body.tools?body.tools.length*120:0) + imgs*1600);
   }
   function aiRecordUsage(usd,estIn,realIn){
     const d=aiUsageStore(), today=new Date().toLocaleDateString("sv-SE");
@@ -1148,13 +1156,15 @@
       style:s.style||{size:14,align:"left"},sync:!!s.sync,gone:Array.isArray(s.gone)?s.gone:[],
       timeline:Array.isArray(s.timeline)?s.timeline:[],tlAuto:!!s.tlAuto,tlSeen:Array.isArray(s.tlSeen)?s.tlSeen:null,
       tlAudio:Array.isArray(s.tlAudio)?s.tlAudio.filter(x=>x&&x.mid):[],tlMix:Array.isArray(s.tlMix)?s.tlMix:[]}));
-    fixDupIds(); stampImgPrompts(scenarios);
+    fixDupIds();
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
     trash=Array.isArray(d.trash)?d.trash:[];
     projectTitle=d.projectTitle||"";
     projectMeta={genre:"",logline:"",cast:"",aspect:"",resolution:"",runtime:"",...((d.projectMeta&&typeof d.projectMeta==="object")?d.projectMeta:{})};
     delete projectMeta.crew; delete projectMeta.crewSel;   // 삭제된 크루 기능의 옛 데이터
+    lookNorm(); stampImgPrompts(scenarios); stampLookSig(scenarios); lkView=null;   // 룩 가이드(예전 시리즈 스타일은 '기본 룩'으로 옮김)
+    if($("#lookpage")&&$("#lookpage").classList.contains("show"))setTimeout(()=>renderLookPage(),0);
     const pc=(d.projectCast&&typeof d.projectCast==="object")?d.projectCast:{};
     projectCast={chars:Array.isArray(pc.chars)?pc.chars:[],rels:Array.isArray(pc.rels)?pc.rels:[],relpos:pc.relpos||{}};
     const pl=(d.projectLocs&&typeof d.projectLocs==="object")?d.projectLocs:{};
@@ -1224,7 +1234,7 @@
     treeOpen.add("grp-scn"); treeOpen.add(activeId);
     loadActiveIntoUI(); applyEdStyle(); fillProjectForm(); setTopTitle(); renderTree();
   }
-  function switchScenario(id){ if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage(); if(id===activeId)return; saveActiveFromUI(); activeId=id;
+  function switchScenario(id){ if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage(); if(id===activeId)return; saveActiveFromUI(); activeId=id;
     treeOpen.add("grp-scn"); treeOpen.add(id); loadActiveIntoUI(); }
   function addScenario(){ saveActiveFromUI(); const o=newScenarioObj(); scenarios.push(o); activeId=o.id;
     treeOpen.add("grp-scn"); treeOpen.add(o.id); loadActiveIntoUI(); renderTree(); toast(epLabel(o)+"을(를) 추가했습니다."); }
@@ -1290,6 +1300,8 @@
     h+='<div class="tdiv"></div>';
     { const onAs=$("#castpage")&&$("#castpage").classList.contains("show")&&castView==="assets";
       h+='<div class="tnode group'+(onAs?" active":"")+'" data-assets="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M17 21s4-3.6 4-6.3a4 4 0 1 0-8 0c0 2.7 4 6.3 4 6.3z"/></svg></span><span class="tlbl">자산 · 인물과 장소</span><span class="gcount">'+(projectCast.chars.length+projectLocs.locs.length)+'</span></div>'; }
+    { const onL=$("#lookpage")&&$("#lookpage").classList.contains("show"), cl=curLook();
+      h+='<div class="tnode group'+(onL?" active":"")+'" data-looks="1" style="padding-left:6px" title="'+(cl?"적용 중인 룩: "+esc(cl.name||"룩"):"적용한 룩 없음")+'"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg></span><span class="tlbl">룩 가이드</span><span class="gcount">'+((projectMeta.looks||[]).length)+'</span></div>'; }
     { const onF=$("#filepage")&&$("#filepage").classList.contains("show");
       h+='<div class="tdiv"></div>';
       h+='<div class="tnode group'+(onF?" active":"")+'" data-files="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="tlbl">어셋</span><span class="gcount">'+projectFiles.items.length+'</span></div>'; }
@@ -1451,7 +1463,7 @@
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
-    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     $("#trashpage").classList.add("show");
     tpReposition(); renderTrashPage();
   }
@@ -1530,6 +1542,7 @@
   }
   function tpCardBody(t){
     if(t.kind==="afile"||t.kind==="afolder")return fpTrashBody(t);
+    if(t.kind==="look")return lkTrashBody(t);
     const proj=(projectTitle||"").trim()||"이 작품";
     const fromEp=(t.from||"").split(" · S#")[0] || (()=>{const d=scenarios.find(x=>x.id===t.docId);return d?epLabel(d):"";})();
     const strip=(cuts)=>{ const list=(cuts||[]).slice(0,6); if(!list.length)return '<div class="tp-none">'+cutWord()+' 없음</div>';
@@ -1571,7 +1584,7 @@
     const v=$("#tp-view"); if(!v)return;
     const cnt=$("#tp-count"); if(cnt)cnt.textContent=trash.length;
     if(!trash.length){ v.innerHTML='<div class="trash-empty" style="padding:60px 20px;">휴지통이 비어 있습니다.<br>지운 장면·컷과 어셋 파일은 여기로 옮겨져요. ‘복원’을 누르면 원래 자리로 돌아갑니다.</div>'; return; }
-    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"어셋 파일",afolder:"어셋 폴더"};
+    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"어셋 파일",afolder:"어셋 폴더",look:"룩"};
     const sorted=trash.slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
     let h='<div class="tp-wrap"><div class="tp-inner">', lastDate=null;
     sorted.forEach(t=>{
@@ -1599,6 +1612,7 @@
   function restoreTrash(t,quiet){
     const drop=()=>{ trash=trash.filter(x=>x.tid!==t.tid); };
     const done=msg=>{ persistLocal(); renderTrashPage(); renderTree(); if(!quiet)toast(msg); };
+    if(t.kind==="look"){ lkRestore(t); drop(); done("룩을 룩 가이드에 복원했습니다."); return true; }
     if(t.kind==="afile"||t.kind==="afolder"){ fpRestore(t); drop(); done(t.kind==="afile"?"파일을 어셋에 복원했습니다.":"폴더를 어셋에 복원했습니다."); return true; }
     if(t.kind==="scenario"){
       saveActiveFromUI(); putBack(scenarios,t.data,t.pos); drop();
@@ -1688,6 +1702,7 @@
     if(e.target.closest("[data-index]")){openPlanPage();return;}
     if(e.target.closest("[data-assets]")){openCastPage("assets");renderTree();return;}
     if(e.target.closest("[data-files]")){openFilePage();return;}
+    if(e.target.closest("[data-looks]")){openLookPage();return;}
     if(e.target.closest("[data-trash]")){openTrashPage();return;}
     const cnav=e.target.closest("[data-castnav]"); if(cnav){openCastPage(cnav.dataset.castnav);return;}
     const lnav=e.target.closest("[data-locnav]"); if(lnav){openLocPage(lnav.dataset.locnav);return;}
@@ -1695,7 +1710,7 @@
     if(grp){tog(grp.dataset.toggle);return;}
     const doc=e.target.closest(".tnode.doc");
     if(doc){const id=doc.dataset.doc;
-      if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+      if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
       if($("#planpage").classList.contains("show"))closePlanPage();
       if($("#charpage").classList.contains("show"))closeCharPage();
       if($("#sw").classList.contains("show"))closeSceneWorkspace();
@@ -1748,7 +1763,7 @@
     "audio(사운드·효과음·음악·분위기 소리, 없으면 빈 문자열), "+
     "duration(예상 길이, 동작 호흡에 맞춰 보통 3~10초 사이 초 단위 정수), "+
     "prompt(Seedance 2.0 영상 생성용 한국어 프롬프트. 위 '공통 비주얼 룩'은 이 장면의 모든 컷에 이미 동일하게 적용되므로 조명·색온도·공간·날씨·질감을 새로 바꾸거나 룩과 모순되게 쓰지 말고, 그 룩을 전제로 이 컷에서만 달라지는 요소—샷 사이즈·카메라 움직임·인물의 표정과 미세한 몸짓·행동·감정선—을 2~4문장으로 구체적으로 묘사하라. 공통 룩과 어긋나는 새 조명·장소를 도입하지 마라. 해당 컷에 대사가 있으면 프롬프트 안에 '대사: \"…\"' 로 반드시 포함하라). "+
-    "입력에 [시리즈 스타일]·[등장인물 시트]·[장소 시트]가 있으면 그것이 이 작품의 고정 설정이다: prompt에 인물을 쓸 때는 시트의 외형·의상 핵심을 짧게 넣어 컷마다 같은 인물로 보이게 하고, 장소·스타일과 어긋나게 쓰지 마라. "+
+    "입력에 [룩 가이드]·[등장인물 시트]·[장소 시트]가 있으면 그것이 이 작품의 고정 설정이다: prompt에 인물을 쓸 때는 시트의 외형·의상 핵심을 짧게 넣어 컷마다 같은 인물로 보이게 하고, 장소·스타일과 어긋나게 쓰지 마라. "+
     "반드시 JSON 배열만 출력. 코드펜스·설명 금지.";
   const PANEL_SYS="너는 세로 스크롤 웹툰 콘티 작가다. 주어진 스토리 원문을 웹툰의 칸(panel) 단위로 분해하라. "+
     "원문의 대사·지문·행동·감정을 절대 누락하지 말고 각 칸에 정확히 배분하라. 한 칸에는 한 순간만 담는다. "+
@@ -1759,14 +1774,14 @@
     "dialogue(말풍선 대사를 원문 그대로 '인물명: 대사' 형식, 여러 개면 줄바꿈(\\n)으로 구분, 없으면 빈 문자열), "+
     "audio(효과음 글자·나레이션 박스·속마음, 없으면 빈 문자열), "+
     "duration(이 칸을 읽는 데 걸리는 대략 초, 2~6 사이 정수. 여백·긴 칸은 길게), "+
-    "prompt(이 칸 그림을 생성할 한국어 이미지 프롬프트. 그림체는 [시리즈 스타일]을 따르고, 구도·인물 표정·동작·배경을 2~3문장으로. 말풍선·글자는 그리지 않는다). "+
+    "prompt(이 칸 그림을 생성할 한국어 이미지 프롬프트. 그림체는 [룩 가이드]을 따르고, 구도·인물 표정·동작·배경을 2~3문장으로. 말풍선·글자는 그리지 않는다). "+
     "입력에 [등장인물 시트]·[장소 시트]가 있으면 인물 외형·의상과 장소를 그 시트대로 유지하라. "+
     "반드시 JSON 배열만 출력. 코드펜스·설명 금지.";
   function cutSys(){ return fmt().cut==="칸"?PANEL_SYS:CUT_SYS; }
   /* 장면 전체가 공유하는 고정 비주얼 룩(공간·조명·색감 등) — 모든 컷 생성에 공통 주입 */
   const LOOK_SYS="너는 영화 촬영감독이다. 주어진 '장면 설정값'을 중심으로, 이 장면의 모든 컷이 공유하는 비주얼 룩을 간결하게 한 줄로 정리하라. "+
     "설정값(장소·시간대·날씨·조명·카메라 등)을 그대로 살리고, 설정에 없는 내용은 최소한으로만 자연스럽게 보완하라. "+
-    "[시리즈 스타일]·[장소 시트]가 주어지면 그 화풍·톤·공간을 그대로 따르라. 컷마다 달라지는 샷 사이즈·카메라 움직임·인물 동작은 절대 쓰지 마라. 한국어 1~2문장(간결하게), 본문만 출력. 머리말·따옴표·코드펜스 금지.";
+    "[룩 가이드]·[장소 시트]가 주어지면 그 화풍·톤·공간을 그대로 따르라. 컷마다 달라지는 샷 사이즈·카메라 움직임·인물 동작은 절대 쓰지 마라. 한국어 1~2문장(간결하게), 본문만 출력. 머리말·따옴표·코드펜스 금지.";
   async function genSceneLook(sc,src){
     const s=ensureSceneSetup(sc);
     const fields=[
@@ -1913,7 +1928,7 @@
         NOTE_CUT_FIELDS.forEach(k=>{ if(x[k]==null)return;
           if(k==="duration"){ const v=Number(x[k]); if(v>0){ c.duration=v; ch=true; } return; }
           const v=String(x[k]).trim(); if(v||k==="dialogue"){ c[k]=v; ch=true; } });
-        if(x.imgPrompt!=null&&String(x.imgPrompt).trim())markImgPromptAuto(c);   // Claude가 지금 내용에 맞춰 쓴 프롬프트
+        if(x.imgPrompt!=null&&String(x.imgPrompt).trim())markImgPromptAuto(c,null,t.lookSig);   // Claude가 지금 내용에 맞춰 쓴 프롬프트
         if(ch)n++; });
       if(!n)throw new Error("넣을 컷 내용이 없어요(컷 번호가 바뀌었을 수 있어요). 답 글은 목록에 있어요.");
     });
@@ -1955,6 +1970,10 @@
   async function ctAdd(t,msg){
     t.v=1; t.id=ctNewId(); t.status="draft"; t.order=ctNextOrder(); t.createdAt=Date.now(); t.memo=t.memo||"";
     showBusy("할 일 목록에 담는 중…");
+    // 룩 가이드: 이 작품에 적용한 룩의 지문(나중에 룩이 바뀌었는지 알아챔)과, 그림 관련 일이면 참고 이미지(작은 JPEG)를 함께 담는다.
+    if(t.projectId===curProjectId){ t.lookSig=lookSig();
+      if(["cuts","frames","imgprompts"].includes(t.kind)){ let refs=[]; try{ refs=await lookRefsForAI(); }catch(_){}
+        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·질감·분위기만 참고한다. 내용·구도·인물은 따라 하지 않는다."; } } }
     try{ await ctSave(t); }catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return null; }
     hideBusy(); ctasks.push(t); if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
     toast(msg||"할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
@@ -2192,7 +2211,7 @@
     saveActiveFromUI(); persistLocal();
     const look=(sc.look||"").trim(), ep=epLabel(a), cw=cutWord(), lab=stageLabel(stage);
     const nums=items.map(x=>"C"+String(x.number).padStart(2,"0")), regen=items.filter(x=>x.regen);
-    const regenGuide=regen.length?("\n\n[그림 프롬프트 새로 쓰기] ‘프롬프트 새로 쓰기’ 표시가 있는 "+cw+"은 그림 프롬프트를 만든 뒤 "+cw+" 내용이 바뀌었다. "+
+    const regenGuide=regen.length?("\n\n[그림 프롬프트 새로 쓰기] ‘프롬프트 새로 쓰기’ 표시가 있는 "+cw+"은 그림 프롬프트를 만든 뒤 "+cw+" 내용이나 작품 룩(룩 가이드)이 바뀌었다. "+
       "예전 프롬프트는 쓰지 말고, 먼저 아래 지침대로 바뀐 "+cw+" 내용에 맞는 영어 그림 프롬프트를 새로 쓴 뒤 그 프롬프트로 그린다. 그 "+cw+" 결과에는 \"prompt\"(새 영어 그림 프롬프트)도 함께 넣는다.\n"+
       IMGPROMPT_SYS+"\n(화면비: "+frameAspect(sc).label.replace(" 세로","")+")"):"";
     const t=await ctAdd({kind:"frames",projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
@@ -2203,7 +2222,7 @@
         items.map(x=>"=== "+cw+" C"+String(x.number).padStart(2,"0")+(x.regen?" (프롬프트 새로 쓰기)":"")+" ===\n"+(x.base?x.base+"\n":"")+
           (x.regen?"바뀐 "+cw+" 내용:\n"+x.regen:"프롬프트: "+x.key)).join("\n\n"),
       output:"JSON 배열 [ {\"cut\": 컷 번호(정수), \"svg\": \"<svg …>…</svg>\""+(regen.length?", \"prompt\": \"새 영어 그림 프롬프트(‘프롬프트 새로 쓰기’ "+cw+"만)\"":"")+"}, … ]"},
-      regen.length?"할 일 목록에 담았어요. C"+regen.map(x=>String(x.number).padStart(2,"0")).join(", C")+"은 컷 내용이 바뀌어 그림 프롬프트부터 새로 만들어요.":undefined);
+      regen.length?"할 일 목록에 담았어요. C"+regen.map(x=>String(x.number).padStart(2,"0")).join(", C")+"은 컷 내용이나 룩이 바뀌어 그림 프롬프트부터 새로 만들어요.":undefined);
     if(t){ sbSel.clear(); renderSBBoard(); if(skip.length)toast("C"+skip.join(", C")+"은 앞 단계 그림이 없거나 설명이 없어 뺐어요."); }
   }
   function applyFramesTask(t){
@@ -2217,7 +2236,7 @@
         const st=ensureCutPipe(c)[t.stage]; if(!st)return;
         let used=it.key; const np=String(r.prompt||"").trim();
         // 프롬프트를 새로 쓴 컷: 그 사이 사용자가 프롬프트를 직접 고치지 않았을 때만 컷에 넣는다.
-        if(it.regen&&np){ used=np; if(cutGenText(c,t.stage)===it.key){ c.imgPrompt=np; markImgPromptAuto(c,it.sig); } }
+        if(it.regen&&np){ used=np; if(cutGenText(c,t.stage)===it.key){ c.imgPrompt=np; markImgPromptAuto(c,it.sig,t.lookSig); } }
         const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:used,ts:Date.now(),by:"claude"};
         st.versions.push(ver); st._view=st.versions.length-1; n++; });
       if(!n)throw new Error("넣을 그림이 없어요(컷이 그사이 바뀌었거나 SVG가 비어 있어요).");
@@ -2242,17 +2261,21 @@
     c.dialogue?"대사(참고만): "+c.dialogue:"",c.duration?"길이: "+c.duration+"초":""].filter(Boolean).join("\n"); }
   function ipHash(v){ v=String(v||"").trim(); let h=5381; for(let i=0;i<v.length;i++)h=((h<<5)+h+v.charCodeAt(i))|0; return (h>>>0).toString(36); }
   function cutSig(c){ return ipHash(["description","shot","camera","dialogue"].map(k=>String((c&&c[k])||"").trim()).join("\u0001")); }
-  function markImgPromptAuto(c,sig){ if(!c)return; if(String(c.imgPrompt||"").trim())c.imgPromptAuto={p:ipHash(c.imgPrompt),s:sig||cutSig(c)}; else delete c.imgPromptAuto; }
+  // l = 그때 적용 중이던 룩 지문(룩 가이드). 룩이 바뀌어도 낡은 프롬프트로 본다.
+  function markImgPromptAuto(c,sig,lsig){ if(!c)return; if(String(c.imgPrompt||"").trim())c.imgPromptAuto={p:ipHash(c.imgPrompt),s:sig||cutSig(c),l:lsig!=null?lsig:lookSig()}; else delete c.imgPromptAuto; }
   function markImgPromptManual(c){ if(!c)return; if(String(c.imgPrompt||"").trim())c.imgPromptAuto={manual:true}; else delete c.imgPromptAuto; }
   function imgPromptStale(c){ const ip=String((c&&c.imgPrompt)||"").trim(), a=c&&c.imgPromptAuto;
-    return !!(ip&&a&&!a.manual&&a.p===ipHash(ip)&&a.s!==cutSig(c)); }
+    return !!(ip&&a&&!a.manual&&a.p===ipHash(ip)&&(a.s!==cutSig(c)||(a.l!=null&&a.l!==lookSig()))); }
+  // 룩 지문이 없는 예전 기록: 지금 룩을 기준으로 한 번 남긴다(이후 룩이 바뀌면 알아챔).
+  function stampLookSig(list){ const sg=lookSig(); (list||[]).forEach(d=>Object.values((d&&d.cutsByScene)||{}).forEach(arr=>(Array.isArray(arr)?arr:[]).forEach(c=>{
+    const a=c&&c.imgPromptAuto; if(a&&!a.manual&&a.l==null)a.l=sg; }))); }
   // 이 기능 전에 만든 프롬프트는 기록이 없다 → 불러올 때 지금 내용 기준으로 한 번 남긴다(이후 바뀌면 알아챔).
   function stampImgPrompts(list){ (list||[]).forEach(d=>Object.values((d&&d.cutsByScene)||{}).forEach(arr=>(Array.isArray(arr)?arr:[]).forEach(c=>{
     if(c&&String(c.imgPrompt||"").trim()&&!c.imgPromptAuto)markImgPromptAuto(c); }))); }
   const IMGPROMPT_SYS="너는 영화 스토리보드 아티스트이자 이미지 생성 프롬프트 작가다. 아래 컷마다 스토리보드 그림 한 장을 만들 이미지 생성용 프롬프트를 영어로 쓴다. "+
     "사용자가 Higgsfield·Midjourney·Nano Banana 같은 이미지 생성 사이트에 그대로 붙여넣어 쓸 수 있어야 한다.\n"+
     "- 컷마다 영어 한 문단, 40~90단어. 순서: 샷 사이즈·카메라 앵글 → 인물(이름보다 외형 묘사 위주, [등장인물 시트]의 나이·외형·헤어·의상 핵심 단어를 넣는다) → 행동·표정·자세 → 장소·배경([장소 시트] 반영) → 조명·색감·분위기(장면 공통 룩) → 그림 스타일.\n"+
-    "- 그림 스타일: [시리즈 스타일]이 있으면 그 내용을 영어로 옮겨 반영하고, 없으면 'cinematic storyboard frame, film still' 느낌으로.\n"+
+    "- 그림 스타일: [룩 가이드]이 있으면 그 내용을 영어로 옮겨 반영하고, 없으면 'cinematic storyboard frame, film still' 느낌으로.\n"+
     "- 정지 그림 한 장이다. 카메라 무빙은 그 움직임이 시작되는 순간의 구도로만 표현한다.\n"+
     "- 대사는 표정·감정을 정하는 참고로만 쓰고, 글자·자막·말풍선·워터마크는 넣지 않는다(no text).\n"+
     "- 같은 장면의 컷끼리 인물 외형·의상·장소·조명은 똑같은 영어 표현으로 반복해 일관성을 지킨다.\n"+
@@ -2291,7 +2314,7 @@
     saveActiveFromUI(); persistLocal();
     showBusy("그림 프롬프트 생성하는 중입니다…");
     try{
-      const raw=await callClaude(j.prompt+"\n\n결과 형식: "+j.output, j.guide+"\n반드시 JSON 배열만 출력. 마크다운·코드펜스·여분 텍스트 금지.");
+      const raw=await callClaude(await lookContent(j.prompt+"\n\n결과 형식: "+j.output), j.guide+"\n반드시 JSON 배열만 출력. 마크다운·코드펜스·여분 텍스트 금지.");
       const msg=applyImgPromptsTask({projectId:curProjectId,docId:j.a.id,sceneId:j.sc.id,items:j.items,result:parseArray(raw)});
       sbSel.clear(); renderSBBoard(); toast(msg+"를 넣었습니다.");
     }catch(e){ toast("그림 프롬프트 생성 실패: "+e.message,true); }
@@ -2300,9 +2323,9 @@
   // API로 그림을 만들기 전에: 컷 내용이 바뀐 컷의 그림 프롬프트를 먼저 새로 쓴다. 실패하면 false(그림도 만들지 않음).
   async function apiRefreshImgPrompts(idxs){
     const j=imgPromptJob(idxs); if(!j)return true;
-    showBusy("컷 내용이 바뀌어 그림 프롬프트부터 새로 만드는 중입니다…");
+    showBusy("컷 내용이나 룩이 바뀌어 그림 프롬프트부터 새로 만드는 중입니다…");
     try{
-      const raw=await callClaude(j.prompt+"\n\n결과 형식: "+j.output, j.guide+"\n반드시 JSON 배열만 출력. 마크다운·코드펜스·여분 텍스트 금지.");
+      const raw=await callClaude(await lookContent(j.prompt+"\n\n결과 형식: "+j.output), j.guide+"\n반드시 JSON 배열만 출력. 마크다운·코드펜스·여분 텍스트 금지.");
       applyImgPromptsTask({projectId:curProjectId,docId:j.a.id,sceneId:j.sc.id,items:j.items,result:parseArray(raw)});
       return true;
     }catch(e){ toast("그림 프롬프트 새로 만들기 실패: "+e.message,true); return false; }
@@ -2316,7 +2339,7 @@
       res.forEach(r=>{ if(!r)return; const it=(t.items||[]).find(x=>String(x.number)===String(r.cut)); const p=String(r.prompt||"").trim(); if(!it||!p)return;
         const key=c=>String((c&&c.description)||"").trim();
         const c=key(arr[it.index])===it.key?arr[it.index]:arr.find(x=>key(x)===it.key); if(!c)return;
-        c.imgPrompt=p; markImgPromptAuto(c,it.sig); n++; });
+        c.imgPrompt=p; markImgPromptAuto(c,it.sig,t.lookSig); n++; });
       if(!n)throw new Error("넣을 프롬프트가 없어요(컷이 그사이 바뀌었을 수 있어요).");
     });
     if(t.projectId===curProjectId&&$("#sw")&&$("#sw").classList.contains("show")){ renderSBBoard(); if(sseIdx>=0)sseFillImgPrompt(); }
@@ -2564,7 +2587,7 @@
   function ctCloseOverlays(){
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
-    if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if($("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage").classList.contains("show"))closeCharPage();
   }
@@ -3047,7 +3070,7 @@
       const scen=editor.value.trim();
       if(scen) s+="\n\n[현재 작업 중인 스토리]\n"+scen.slice(0,4000);
       if(sc){ s+="\n\n[선택된 장면] "+sc.title; if(sc.summary)s+=" — "+sc.summary; s+=assetSheetBlock(sc); }
-      else if(String(projectMeta.seriesStyle||"").trim()) s+="\n\n[시리즈 스타일]\n"+String(projectMeta.seriesStyle).trim();
+      else if(lookPromptText()) s+="\n\n[룩 가이드]\n"+lookPromptText();
       return s;
     }
     function fmtTime(ts){
@@ -3541,6 +3564,7 @@
     if($("#locpage")&&$("#locpage").classList.contains("show"))locReposition();
     if($("#trashpage")&&$("#trashpage").classList.contains("show"))tpReposition();
     if($("#filepage")&&$("#filepage").classList.contains("show"))fpReposition();
+    if($("#lookpage")&&$("#lookpage").classList.contains("show"))lkReposition();
     tlReposition();
   }
   function applyLayout(){
@@ -3580,6 +3604,7 @@
     if(r==="settings"){openSettings();return;}
     if(r==="assets"){openCastPage("assets");renderTree();return;}
     if(r==="files"){openFilePage();return;}
+    if(r==="looks"){openLookPage();return;}
     if($("#charpage").classList.contains("show"))closeCharPage();
     collapsed.tree=false; normalize(); applyLayout();
     if($("#sw").classList.contains("show"))swReposition();
@@ -3949,14 +3974,14 @@
     $("#ne-name").addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();neStart();} });
   })();
   function enterWorkspace(title){
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if(title){projectTitle=title;}
     $("#index").classList.add("hidden");
     fillProjectForm(); setTopTitle();
     renderTree();
     requestAnimationFrame(()=>{normalize();applyLayout();});
   }
-  function goIndex(){if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage(); $("#index").classList.remove("hidden"); if(typeof closePlanPage==="function")closePlanPage(); persistLocal(); renderIndex();}
+  function goIndex(){if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage(); $("#index").classList.remove("hidden"); if(typeof closePlanPage==="function")closePlanPage(); persistLocal(); renderIndex();}
   function navLoad(cb,delay){
     const el=$("#navload");
     if(!el){cb();return;}
@@ -4006,7 +4031,7 @@
     set("#pp-title-in",projectTitle); set("#pp-logline",projectMeta.logline);
     set("#pp-genre",projectMeta.genre); set("#pp-runtime",projectMeta.runtime);
     fillAspectSelect($("#pp-aspect")); set("#pp-res",projectMeta.resolution);
-    set("#pp-style",projectMeta.seriesStyle);
+    renderPlanLook();
     { const pf=$("#pp-format"); if(pf&&document.activeElement!==pf){ pf.innerHTML=formatOptionsHTML(fmtKey()); } const tr=$("#pp-format-tree"); if(tr)tr.textContent=fmtKey()?FORMATS[fmtKey()].tree:"유형을 고르면 구조가 맞춰져요"; }
     renderPlanAssets();
     document.querySelectorAll("#planpage .pp-scope").forEach(e=>e.textContent=fmt().unit==="화"?"시리즈":"작품");
@@ -4138,7 +4163,7 @@
     pp.style.left=Math.max(0,Math.round(tree.getBoundingClientRect().right))+"px";
   }
   function openPlanPage(title,img){
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if(title)projectTitle=title;
     ppFallbackImg=img||null;
     if($("#charpage").classList.contains("show"))closeCharPage();
@@ -4199,7 +4224,6 @@
     bind("#pp-runtime",v=>{projectMeta.runtime=v; ppEyebrow();});
     { const pa=$("#pp-aspect"); if(pa)pa.addEventListener("change",()=>{ projectMeta.aspect=pa.value; ppEyebrow(); persistLocal(); afterFormatChange(); toast("화면비: "+pa.value+" — 앞으로 만드는 프레임에 적용돼요."); }); }
     bind("#pp-res",v=>{projectMeta.resolution=v;});
-    bind("#pp-style",v=>{projectMeta.seriesStyle=v;});
     { const pf=$("#pp-format"); if(pf)pf.addEventListener("change",()=>{ setProjectFormat(pf.value); persistLocal(); afterFormatChange(); toast(fmtKey()?("작품 유형: "+fmt().label):"작품 유형을 비웠습니다."); }); }
     const pa=$("#pp-assets");
     if(pa)pa.addEventListener("click",e=>{
@@ -4289,7 +4313,7 @@
   /* ===== Scene Workspace ===== */
   let swPrevTreeCol=null;
   function openSceneWorkspace(id){
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if($("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage").classList.contains("show"))closeCharPage();
     if(!sseBusy&&$("#sbshotedit").classList.contains("show"))closeSbShot(); // 목록에서 장면을 고르면 그 장면의 스토리보드를 보여 준다
@@ -4602,7 +4626,7 @@
     
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
-    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     document.querySelectorAll("#castpage .cst-tab").forEach(b=>b.classList.toggle("on",b.dataset.castview===castView));
     $("#castpage").classList.toggle("assets",castView==="assets");
     { const k=$("#castpage .cst-kind"); if(k)k.textContent=castView==="assets"?"자산":"인물"; }
@@ -4939,7 +4963,7 @@
     
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
     if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
-    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     document.querySelectorAll("#locpage .cst-tab").forEach(b=>b.classList.toggle("on",b.dataset.locview===locView));
     $("#locpage").classList.add("show");
     locReposition();
@@ -5471,7 +5495,8 @@
       let baseTxt="";
       if(swStage==="image"){const b=lockedVer(pipe,"storyboard"); if(b&&b.prompt)baseTxt="\n기준 스토리보드(구도 유지): "+b.prompt;}
       if(swStage==="video"){const b=lockedVer(pipe,"image"); if(b&&b.prompt)baseTxt="\n기준 스틸(이 프레임에서 시작): "+b.prompt;}
-      const raw=await callClaude("장면: "+sc.title+refBlock+lookTxt+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt, sys);
+      const utext="장면: "+sc.title+refBlock+lookTxt+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt;
+      const raw=await callClaude(swStage==="video"?utext:await lookContent(utext), sys);   // 룩 가이드 참고 이미지(있으면)
       const svg=extractSVG(raw);
       if(!svg){toast("생성에 실패했습니다. 다시 시도하세요.",true);return;}
       const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt,ts:Date.now()};
@@ -5482,7 +5507,10 @@
     finally{ if(gb){gb.disabled=false;gb.textContent=old;} hideBusy(); }
   }
   let sbLookBefore="";
-  { const ob=$("#sb-look"); if(ob)ob.addEventListener("click",()=>{ const a=active(),sc=a&&a.scenes.find(x=>x.id===swSceneId); const lk=$("#sw-look"); if(lk)lk.value=(sc&&sc.look)||""; sbLookBefore=String((sc&&sc.look)||"").trim(); $("#sblook").classList.add("show"); });
+  { const ob=$("#sb-look"); if(ob)ob.addEventListener("click",()=>{ const a=active(),sc=a&&a.scenes.find(x=>x.id===swSceneId); const lk=$("#sw-look"); if(lk)lk.value=(sc&&sc.look)||""; sbLookBefore=String((sc&&sc.look)||"").trim();
+      const bs=$("#sblook-base"); if(bs){ const cl=curLook(); bs.innerHTML=cl?'작품 룩 <button class="sblook-lk" data-golook="1">'+esc(cl.name||"룩")+'</button> 위에 <b>이 장면에만</b> 더할 룩을 적어요.':'작품 룩이 없어요. <button class="sblook-lk" data-golook="1">룩 가이드</button>에서 정하면 모든 장면에 함께 붙어요.'; }
+      $("#sblook").classList.add("show"); });
+    { const bs=$("#sblook-base"); if(bs)bs.addEventListener("click",e=>{ if(!e.target.closest("[data-golook]"))return; $("#sblook").classList.remove("show"); openLookPage(projectMeta.lookId||null); }); }
     const cc=$("#sblook-cancel"); if(cc)cc.addEventListener("click",()=>$("#sblook").classList.remove("show"));
     const sv=$("#sblook-save"); if(sv)sv.addEventListener("click",async()=>{ const a=active(),sc=a&&a.scenes.find(x=>x.id===swSceneId); const lk=$("#sw-look");
       let changed=false; if(sc&&lk){ const v=lk.value.trim(); changed=v!==sbLookBefore; sc.look=v; persistLocal(); }
@@ -6335,7 +6363,7 @@
       "[작품 구조]\n"+
       "- 작품 안에 시나리오 문서들이 있고, 각 문서는 장면(S#1, S#2…)으로, 장면은 컷(웹툰은 칸)으로 나뉜다. 문서는 작품 유형에 따라 화(드라마·애니 롱·웹툰), 시퀀스(장편 영화), 버전(광고)이라 부르고, 단편·숏 애니는 보통 문서 하나다. 도구의 episode 값은 목록 순서 번호(1부터)다. [현재 앱 상태]의 작품 유형·구조를 따라 사용자에게 그 이름으로 말하라.\n"+
       "- 작품 유형은 update_project_info의 format으로 바꿀 수 있다(데이터는 그대로).\n"+
-      "- 인물·장소·시리즈 스타일은 작품(시리즈)에 한 번 등록하면 모든 에피소드가 공유한다. 컷·룩·이미지를 만들 때 장면의 등장인물·장소 이름으로 등록된 시트를 앱이 자동으로 찾아 붙이므로, 사용자에게 시트를 첨부하라고 요구하지 마라.\n"+
+      "- 인물·장소·룩 가이드(작품 공통 룩)는 작품(시리즈)에 한 번 등록하면 모든 에피소드가 공유한다. 컷·룩·이미지를 만들 때 장면의 등장인물·장소 이름으로 등록된 시트를 앱이 자동으로 찾아 붙이므로, 사용자에게 시트를 첨부하라고 요구하지 마라.\n"+
       "- '2화 5장면 컷 만들어줘' 같은 요청은 generate_cuts(episode=2, scene_number=5)로 바로 실행한다. 그 화에 장면이 아직 없으면 open_episode 후 analyze_scenes를 먼저 한다.\n"+
       "- 장면의 인물이 등록되어 있지 않으면(결과의 '미등록') 등록을 제안하거나, 사용자가 원하면 add_characters로 등록하라.";
     const AI_TOOLS=[
@@ -6353,14 +6381,14 @@
         input_schema:{type:"object",properties:{name:{type:"string"}},required:["name"],additionalProperties:false}},
       {name:"open_episode",description:"순서 번호로 문서(화·시퀀스·버전)를 열어 시나리오 편집기에 띄운다. 예: 2화 → episode=2.",
         input_schema:{type:"object",properties:{episode:{type:"integer",minimum:1}},required:["episode"],additionalProperties:false}},
-      {name:"generate_cuts",description:"지정한 문서(화·시퀀스·버전)의 장면을 컷 리스트(웹툰이면 칸)로 분해한다(앱의 '컷 생성'과 같다). 시리즈 스타일과 장면의 등장인물·장소 시트가 자동으로 첨부된다. 이미 컷이 있으면 사용자에게 다시 만들지 확인 창이 뜬다. 끝나면 그 장면의 스토리보드 화면을 연다.",
+      {name:"generate_cuts",description:"지정한 문서(화·시퀀스·버전)의 장면을 컷 리스트(웹툰이면 칸)로 분해한다(앱의 '컷 생성'과 같다). 룩 가이드에서 적용한 룩과 장면의 등장인물·장소 시트가 자동으로 첨부된다. 이미 컷이 있으면 사용자에게 다시 만들지 확인 창이 뜬다. 끝나면 그 장면의 스토리보드 화면을 연다.",
         input_schema:{type:"object",properties:{
           episode:{type:"integer",minimum:1,description:"문서 순서 번호(2화=2, 시퀀스 3=3). 생략하면 지금 열린 문서"},
           scene_number:{type:"integer",minimum:1,description:"장면 번호(S#)"},
           count:{type:"integer",minimum:1,maximum:40,description:"컷 개수(선택)"},
           duration:{type:"integer",minimum:1,maximum:30,description:"컷당 길이 초(선택)"}},
           required:["scene_number"],additionalProperties:false}},
-      {name:"set_series_style",description:"시리즈 스타일(모든 에피소드에 공통 적용되는 화풍·톤·색감·조명·질감 규칙)을 바꾼다. 컷·룩·이미지 생성에 자동으로 붙는다.",
+      {name:"set_series_style",description:"룩 가이드에서 지금 적용 중인 룩의 설명(모든 에피소드에 공통 적용되는 화풍·톤·색감·조명·질감 규칙)을 바꾼다. 적용한 룩이 없으면 '기본 룩'을 만들어 적용한다. 컷·룩·이미지 생성에 자동으로 붙는다.",
         input_schema:{type:"object",properties:{style:{type:"string"}},required:["style"],additionalProperties:false}},
       {name:"rename_scenario_document",description:"현재 열린 시나리오 문서의 이름을 바꾼다.",
         input_schema:{type:"object",properties:{name:{type:"string"}},required:["name"],additionalProperties:false}},
@@ -6412,7 +6440,7 @@
       rename_scenario_document:"문서 이름 변경",analyze_scenes:"장면 분석",add_characters:"인물 추가",update_character:"인물 수정",
       delete_character:"인물 삭제",add_locations:"장소 추가",update_location:"장소 수정",delete_location:"장소 삭제",
       update_project_info:"기획 정보 수정",navigate:"화면 이동",
-      open_episode:"에피소드 열기",generate_cuts:"컷 생성",set_series_style:"시리즈 스타일 수정"};
+      open_episode:"에피소드 열기",generate_cuts:"컷 생성",set_series_style:"룩 수정"};
     const AI_READONLY_TOOLS=new Set(["navigate","open_scenario_document","open_episode"]);
     const CHAR_ROLE={lead:"주연",support:"조연",none:"미배정"}, LOC_ROLE={main:"주요",sub:"보조",none:"미배정"};
 
@@ -6424,7 +6452,7 @@
         .filter(x=>x[1]&&String(x[1]).trim()).map(x=>x[0]+": "+x[1]);
       parts.push("기획 정보: "+(pm.length?pm.join(" / "):"(비어 있음)"));
       parts.push("작품 유형: "+(fmtKey()?fmt().label:"(미지정 — 시리즈처럼 화 단위)")+" · 구조: "+fmt().tree+" · 문서 단계 이름: "+unitGroupLabel());
-      parts.push("시리즈 스타일: "+(String(projectMeta.seriesStyle||"").trim()||"(없음)"));
+      { const cl=curLook(); parts.push("룩 가이드(적용 룩): "+(cl?(cl.name||"룩")+" — "+(String(cl.desc||"").trim()||"(설명 없음)")+((cl.refs||[]).length?" · 참고 이미지 "+cl.refs.length+"장":""):"(없음)")); }
       parts.push(unitGroupLabel()+": "+scenarios.map(s=>(s.id===activeId?"▶":"")+epLabel(s)+"(장면 "+(s.scenes||[]).length+"개)").join(", "));
       const a=active();
       if(a){
@@ -6460,7 +6488,7 @@
     function aiCloseOverlays(){
       if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
       if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
-      if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+      if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
       if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
       if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
       if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
@@ -6645,13 +6673,13 @@
           persistLocal();
           openSceneWorkspace(sc.id); updateAiCtx();
           const as=sceneAssets(sc);
-          const att=[as.chars.length?("인물 "+as.chars.map(c=>c.name).join(", ")):"", as.loc?("장소 "+as.loc.name):"", as.style?"시리즈 스타일":""].filter(Boolean);
+          const att=[as.chars.length?("인물 "+as.chars.map(c=>c.name).join(", ")):"", as.loc?("장소 "+as.loc.name):"", as.style?"룩 가이드":""].filter(Boolean);
           return epLabel(d)+" "+scNo(n)+" "+stripSlug(sc.title)+": "+cutWord()+" "+after.length+"개를 만들었습니다. 자동 첨부: "+(att.join(" · ")||"없음")+
             (as.missing.length?". 미등록 인물(시트 없음): "+as.missing.join(", "):"")+". 스토리보드 화면을 열었습니다.";
         }
         case "set_series_style":{
-          projectMeta.seriesStyle=aiStr(inp.style).trim(); persistLocal(); aiRefreshViews();
-          return projectMeta.seriesStyle?"시리즈 스타일을 바꿨습니다: "+projectMeta.seriesStyle:"시리즈 스타일을 비웠습니다.";
+          setLookText(aiStr(inp.style)); aiRefreshViews(); renderPlanLook();
+          return projectMeta.seriesStyle?"룩 가이드의 적용 룩을 바꿨습니다: "+projectMeta.seriesStyle:"적용 룩 설명을 비웠습니다.";
         }
         case "navigate":{
           const pg=inp.page;
@@ -6774,8 +6802,7 @@
        백업에 함께 들어가고, 클라우드는 그림·소리처럼 Storage 버킷(epicrew)에 파일로 떼어 올린다. 파일당 50MB까지.
      - 지우면 작품 휴지통으로(kind afile / afolder). 휴지통에서 영구 삭제·비우기를 해야 파일 내용도 지운다(fpSweep).
      - 화면은 팝업이 아니라 본문 자리(#filepage)에 열린다. 할 일 목록을 가리지 않는다. */
-  const FP_MEDIA="epicrew_media.", FP_MAX=50*1024*1024;
-  const fpURLs={};
+  // FP_MEDIA·FP_MAX·fpURLs는 맨 위(룩 가이드도 씀)
   function fpNorm(d){
     d=(d&&typeof d==="object")?d:{};
     const folders=(Array.isArray(d.folders)?d.folders:[]).filter(x=>x&&x.id).map(x=>({id:x.id,name:String(x.name||"폴더"),parent:x.parent||null,ts:x.ts||0}));
@@ -6834,6 +6861,7 @@
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
     if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
+    if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     $("#filepage").classList.add("show"); fpView=null; fpRen=null;
     fpReposition(); renderFilePage(); renderTree();
   }
@@ -7007,7 +7035,8 @@
   function fpSweep(list){
     const mids=[]; (list||[]).forEach(t=>{ if(!t||!t.data)return;
       if(t.kind==="afile"&&t.data.item)mids.push(t.data.item.mid);
-      if(t.kind==="afolder")(t.data.items||[]).forEach(z=>mids.push(z.mid)); });
+      if(t.kind==="afolder")(t.data.items||[]).forEach(z=>mids.push(z.mid));
+      if(t.kind==="look")(((t.data.look||{}).refs)||[]).forEach(z=>mids.push(z.mid)); });
     if(!mids.length)return;
     const str=JSON.stringify(projectPayload());
     mids.forEach(m=>{ if(m&&str.indexOf('"mid":"'+m+'"')<0){ Store.removeItem(FP_MEDIA+m); if(fpURLs[m]){ URL.revokeObjectURL(fpURLs[m]); delete fpURLs[m]; } } });
@@ -7063,6 +7092,264 @@
       if(drag&&to!==undefined){ const d=drag; drag=null; fpMove(d,to); }
     });
   })();
+  /* ===== 룩 가이드 (2026-12-16) =====
+     그림·영상을 만들 때 작품 전체에 공통으로 붙는 '룩'을 등록해 두는 곳. 작품마다 따로(작품 데이터 안).
+     - 목록: projectMeta.looks = [{id,name,desc,refs:[{id,mid,name,type,size}],ts}], 적용 중인 룩: projectMeta.lookId ("" = 적용 안 함)
+     - 참고 이미지 내용은 어셋 파일과 같은 Store 키 "epicrew_media.<mid>"(data:image/…). 백업에 들어가고 클라우드는 Storage 파일로.
+     - 예전 '시리즈 스타일'(projectMeta.seriesStyle)은 처음 열 때 '기본 룩'으로 옮긴다(lookNorm).
+       이후 seriesStyle은 적용 중인 룩 설명의 복사본으로만 남긴다(예전 코드·Claude가 읽어도 같은 내용이 되게).
+     - 쓰임: 적용한 룩이 모든 장면의 컷 생성·그림 프롬프트·그림 생성(할 일·API) 입력에 [룩 가이드]로 들어간다(assetSheetBlock).
+       참고 이미지는 API 호출엔 그림으로 붙이고(lookContent), 할 일엔 lookRefs(작은 JPEG)로 담아 Claude가 받아 본다.
+       장면 룩(sc.look)은 그 위에 덧붙는 장면별 차이. 영상 프롬프트도 같은 [룩 가이드]를 읽는다.
+     - 룩이 바뀌면 AI가 쓴 그림 프롬프트는 '낡은 프롬프트'가 되어 다음에 그림을 맡길 때 새 룩으로 다시 쓴다(imgPromptAuto.l).
+     - 지우면 작품 휴지통으로(kind look). 화면은 본문 자리(#lookpage)에 열린다. */
+  function lookNorm(){
+    const m=projectMeta;
+    if(!Array.isArray(m.looks)){
+      m.looks=[];
+      const old=String(m.seriesStyle||"").trim();
+      if(old){ const id="lk_base"; m.looks.push({id,name:"기본 룩",desc:old,refs:[],ts:Date.now()}); m.lookId=id; }
+    }
+    m.looks=m.looks.filter(x=>x&&x.id).map(x=>({id:x.id,name:String(x.name||"룩"),desc:String(x.desc||""),refs:(Array.isArray(x.refs)?x.refs:[]).filter(r=>r&&r.mid),ts:x.ts||0}));
+    if(m.lookId&&!m.looks.some(x=>x.id===m.lookId))m.lookId="";
+    if(m.lookId==null)m.lookId="";
+    lookSync();
+  }
+  function curLook(){ const m=projectMeta; return (m&&Array.isArray(m.looks)&&m.lookId)?m.looks.find(x=>x.id===m.lookId)||null:null; }
+  function lookSync(){ const l=curLook(); projectMeta.seriesStyle=l?String(l.desc||"").trim():""; }
+  // 프롬프트에 넣을 룩 글(적용 룩이 없거나 설명이 비면 "")
+  function lookPromptText(){ const l=curLook(); if(!l)return "";
+    const d=String(l.desc||"").trim(), n=(l.refs||[]).length;
+    if(!d&&!n)return "";
+    return "룩 이름: "+(l.name||"룩")+(d?"\n"+d:"")+(n?"\n(참고 이미지 "+n+"장이 함께 있으면 색감·조명·질감·분위기만 참고하고, 내용·구도·인물은 따라 하지 않는다)":""); }
+  function lookSig(){ const l=curLook(); return ipHash(l?(String(l.desc||"").trim()+"\u0001"+(l.refs||[]).map(r=>r.mid).join(",")):""); }
+  // AI가 쓴 그림 프롬프트 중 지금 룩과 다른 룩으로 쓴 것(다음 그림 때 새로 씀)
+  function lookStaleCount(){ let n=0; const s=lookSig();
+    scenarios.forEach(d=>Object.values(d.cutsByScene||{}).forEach(arr=>(arr||[]).forEach(c=>{ const a=c&&c.imgPromptAuto; if(a&&!a.manual&&a.l!=null&&a.l!==s&&String(c.imgPrompt||"").trim())n++; })));
+    return n; }
+  // 룩이 바뀐 뒤 알림(그림 프롬프트는 다음에 그림을 맡길 때 새 룩으로 다시 씀)
+  function lookChanged(beforeSig,quiet){
+    lookSync(); persistLocal();
+    if(beforeSig===lookSig())return "";
+    const n=lookStaleCount(), msg=n?"이미 만든 그림 프롬프트 "+n+"개는 다음에 그림을 맡길 때 새 룩에 맞춰 다시 써요.":"";
+    if(n&&!quiet)toast("룩이 바뀌었어요. "+msg);
+    return msg;
+  }
+  // 참고 이미지를 AI에 보낼 작은 JPEG로(최대 LK_AI_PX). 캐시.
+  function lkSmall(mid){
+    if(lkAiCache[mid])return Promise.resolve(lkAiCache[mid]);
+    const u=fpURL(mid); if(!u)return Promise.resolve("");
+    return new Promise(res=>{ const im=new Image();
+      im.onload=()=>{ try{ const k=Math.min(1,LK_AI_PX/Math.max(im.naturalWidth||1,im.naturalHeight||1)), w=Math.max(1,Math.round(im.naturalWidth*k)), h=Math.max(1,Math.round(im.naturalHeight*k));
+        const cv=document.createElement("canvas"); cv.width=w; cv.height=h; const g=cv.getContext("2d"); g.fillStyle="#000"; g.fillRect(0,0,w,h); g.drawImage(im,0,0,w,h);
+        res(lkAiCache[mid]=cv.toDataURL("image/jpeg",0.85)); }catch(_){ res(""); } };
+      im.onerror=()=>res(""); im.src=u; });
+  }
+  async function lookRefsForAI(){ const l=curLook(); if(!l||!(l.refs||[]).length)return [];
+    const out=[]; for(const r of l.refs.slice(0,LK_AI_REFS)){ const d=await lkSmall(r.mid); if(d)out.push(d); } return out; }
+  // API 호출용 내용: 적용 룩에 참고 이미지가 있으면 그림 + 글, 없으면 글 그대로
+  async function lookContent(text){
+    let imgs=[]; try{ imgs=await lookRefsForAI(); }catch(_){}
+    if(!imgs.length)return text;
+    return imgs.map(d=>({type:"image",source:{type:"base64",media_type:"image/jpeg",data:d.slice(d.indexOf(",")+1)}}))
+      .concat([{type:"text",text:"[룩 가이드 참고 이미지 "+imgs.length+"장 — 위 그림들의 색감·조명·질감·분위기만 참고하고 내용·구도·인물은 따라 하지 않는다]\n\n"+text}]);
+  }
+  // AI 도구·예전 입력칸에서 스타일 글을 바꿀 때: 적용 룩 설명을 바꾼다(없으면 '기본 룩'을 만들어 적용).
+  function setLookText(v){
+    v=String(v||"").trim(); const before=lookSig();
+    let l=curLook();
+    if(!l){ if(!v){ lookSync(); return; } l={id:nid("lk"),name:"기본 룩",desc:"",refs:[],ts:Date.now()}; projectMeta.looks.push(l); projectMeta.lookId=l.id; }
+    l.desc=v; lookChanged(before);
+    if($("#lookpage")&&$("#lookpage").classList.contains("show"))renderLookPage();
+  }
+  /* --- 페이지 열기·닫기 --- */
+  function openLookPage(id){
+    if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
+    if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
+    if($("#charpage")&&$("#charpage").classList.contains("show"))closeCharPage();
+    if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();
+    if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
+    if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
+    if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
+    $("#lookpage").classList.add("show"); lkView=(id&&projectMeta.looks.some(x=>x.id===id))?id:null;
+    lkReposition(); renderLookPage(); renderTree();
+  }
+  function closeLookPage(){ const p=$("#lookpage"); if(!p)return; lkFlush(); p.classList.remove("show"); p.style.left=""; lkView=null; setTimeout(()=>renderTree(),0); }
+  function lkReposition(){
+    const p=$("#lookpage"); if(!p)return;
+    if(!p.classList.contains("show")){p.style.left="";return;}
+    const tree=$("#p-tree"); p.style.left=tree?Math.max(0,Math.round(tree.getBoundingClientRect().right)+8)+"px":"0px";
+  }
+  function lkThumb(l){ const r=(l.refs||[])[0], u=r?fpURL(r.mid):"";
+    return u?'<img src="'+u+'" alt="" loading="lazy">':'<span class="lk-noimg">'+LK_ICON+'</span>'; }
+  /* --- 그리기 --- */
+  function renderLookPage(){
+    const v=$("#lk-view"), cr=$("#lk-crumb"); if(!v||!cr)return;
+    const looks=projectMeta.looks||[];
+    const view=lkView&&looks.find(x=>x.id===lkView); if(lkView&&!view)lkView=null;
+    cr.innerHTML='<button class="fp-cr'+(view?'':' cur')+'" data-lkgo="1">룩 가이드</button>'+(view?'<i>›</i><span class="fp-cr cur">'+esc(view.name||"룩")+'</span>':'');
+    $("#lk-tools").hidden=!!view;
+    if(view){ v.innerHTML=lkEditorHTML(view); lkBefore=lookSig(); return; }
+    const intro='<div class="lk-intro">그림·영상을 만들 때 작품 전체에 공통으로 붙는 룩이에요. <b>적용</b>한 룩 하나가 모든 장면의 그림 프롬프트·그림 생성에 들어가요.<br>장면마다 다른 점은 스토리보드의 ‘장면 룩’에 적으면 그 위에 덧붙어요.</div>';
+    if(!looks.length){
+      v.innerHTML=intro+'<div class="fp-empty"><div class="fp-empty-ic">'+LK_ICON+'</div>아직 등록한 룩이 없어요.<br>‘＋ 새 룩’을 눌러 색감·조명·질감을 적고 참고 이미지를 올려 보세요.</div>';
+      return; }
+    let h=intro+'<div class="fp-grid lk-grid">';
+    looks.forEach(l=>{ const on=l.id===projectMeta.lookId, d=String(l.desc||"").trim();
+      h+='<div class="fp-card lk-card'+(on?' on':'')+'" data-lkopen="'+l.id+'"><div class="fp-th">'+lkThumb(l)+(on?'<span class="lk-on">적용 중</span>':'')+'</div>'+
+        '<div class="fp-meta"><span class="fp-name" title="'+fpA(l.name)+'">'+esc(l.name||"룩")+'</span><span class="fp-sub lk-desc">'+(d?esc(d):'설명 없음')+'</span></div></div>'; });
+    v.innerHTML=h+'</div>';
+  }
+  function lkEditorHTML(l){
+    const on=l.id===projectMeta.lookId, refs=l.refs||[];
+    return '<div class="lk-edit"><div class="fp-vbar"><button class="fp-btn" data-lkback="1">‹ 목록으로</button>'+
+      (on?'<span class="lk-state">✓ 이 작품에 적용 중</span><button class="fp-btn" data-lkoff="1">적용 끄기</button>':'<button class="fp-btn main" data-lkapply="1">이 작품에 적용</button>')+
+      '<span class="grow"></span><button class="fp-btn" data-lkexport="1" title="이 룩을 파일로 저장(다른 작품·다른 사람과 나누기)">파일로 내보내기</button><button class="fp-btn del" data-lkdel="1">지우기</button></div>'+
+      '<div class="lk-body">'+
+        '<label class="lk-lbl" for="lk-name">이름</label><input class="lk-in" id="lk-name" value="'+fpA(l.name)+'" autocomplete="off" spellcheck="false" placeholder="예: 비 오는 밤 네온">'+
+        '<label class="lk-lbl" for="lk-desc">룩 설명 <span>색감 · 조명 · 질감 · 렌즈 · 분위기 (영어로 적어도 돼요)</span></label>'+
+        '<textarea class="lk-in lk-ta" id="lk-desc" rows="6" placeholder="예: 저채도 청록과 주황 대비, 낮은 키 조명과 강한 역광, 35mm 필름 그레인, 얕은 심도, 비에 젖은 축축한 질감, 쓸쓸하고 조용한 분위기">'+esc(l.desc||"")+'</textarea>'+
+        '<div class="lk-lbl">참고 이미지 <span>'+refs.length+'/'+LK_MAX_REFS+' · 끌어다 놓아도 돼요</span></div>'+
+        '<div class="lk-refs">'+refs.map(r=>{ const u=fpURL(r.mid);
+          return '<div class="lk-ref" data-lkref="'+r.id+'">'+(u?'<img src="'+u+'" alt="">':'<span class="lk-miss">받는 중…</span>')+
+            '<button class="fp-ab del" data-lkrefdel="'+r.id+'" title="이 이미지 빼기">×</button></div>'; }).join("")+
+          (refs.length<LK_MAX_REFS?'<button class="lk-add" data-lkadd="1"><b>＋</b>이미지 올리기</button>':'')+'</div>'+
+      '</div></div>';
+  }
+  // 이름·설명 입력은 바로 저장(잠깐 쉬면 저장, 나갈 때도 저장)
+  function lkFlush(){
+    if(lkTimer){ clearTimeout(lkTimer); lkTimer=0; }
+    const l=lkView&&projectMeta.looks.find(x=>x.id===lkView); if(!l)return;
+    const n=$("#lk-name"), d=$("#lk-desc"); let ch=false;
+    if(n){ const v=n.value.replace(/\s+/g," ").trim()||"룩"; if(v!==l.name){ l.name=v; ch=true; } }
+    if(d&&d.value!==l.desc){ l.desc=d.value; ch=true; }
+    if(ch){ l.ts=Date.now(); lookSync(); persistLocal(); renderTree(); }
+  }
+  function lkFinishEdit(){ lkFlush(); const b=lkBefore; lkBefore=lookSig(); if(b!=null&&lkView===projectMeta.lookId)lookChanged(b); }
+  function lkNew(){
+    const before=lookSig(), n=projectMeta.looks.length;
+    const l={id:nid("lk"),name:n?"새 룩 "+(n+1):"기본 룩",desc:"",refs:[],ts:Date.now()};
+    projectMeta.looks.push(l);
+    if(!projectMeta.lookId)projectMeta.lookId=l.id;   // 첫 룩은 바로 적용
+    lookChanged(before); lkView=l.id; renderLookPage(); renderTree();
+    setTimeout(()=>{ const d=$("#lk-desc"); if(d)d.focus(); },30);
+  }
+  function lkApply(id){ const before=lookSig(); lkFlush(); projectMeta.lookId=id||""; const more=lookChanged(before,true); renderLookPage(); renderPlanLook(); renderTree();
+    toast((id?"이 룩을 작품에 적용했어요.":"룩 적용을 껐어요.")+(more?" "+more:(id?" 앞으로 만드는 그림 프롬프트·그림에 들어가요.":""))); }
+  async function lkAddRefs(files){
+    const l=lkView&&projectMeta.looks.find(x=>x.id===lkView); if(!l)return;
+    files=[...(files||[])].filter(f=>f&&/^image\//.test(f.type||fpType(f)));
+    if(!files.length){ toast("이미지 파일만 올릴 수 있어요.",true); return; }
+    lkFlush(); const before=lookSig(); let added=0;
+    showBusy("참고 이미지 올리는 중…");
+    try{
+      for(const f of files){
+        if((l.refs||[]).length>=LK_MAX_REFS){ toast("참고 이미지는 "+LK_MAX_REFS+"장까지예요.",true); break; }
+        if(f.size>FP_MAX){ toast("‘"+f.name+"’은 50MB보다 커서 올리지 않았어요.",true); continue; }
+        try{ const type=f.type||fpType(f), data=await tlReadData(f.type?f:new Blob([f],{type})), mid=nid("m");
+          Store.setItem(FP_MEDIA+mid,data);
+          if(Store.getItem(FP_MEDIA+mid)!==data){ toast("저장 공간이 부족해서 ‘"+f.name+"’을 저장하지 못했어요.",true); continue; }
+          l.refs.push({id:nid("lr"),mid,name:f.name||"image",type,size:f.size}); added++;
+        }catch(e){ console.warn(e); toast("‘"+f.name+"’을 올리지 못했어요.",true); }
+      }
+    } finally { hideBusy(); }
+    if(added){ l.ts=Date.now(); renderLookPage(); if(l.id===projectMeta.lookId)lookChanged(before); else persistLocal(); renderPlanLook(); }
+  }
+  function lkRefDel(rid){
+    const l=lkView&&projectMeta.looks.find(x=>x.id===lkView); if(!l)return;
+    lkFlush(); const before=lookSig(), r=l.refs.find(x=>x.id===rid); if(!r)return;
+    l.refs=l.refs.filter(x=>x.id!==rid); l.ts=Date.now();
+    // 다른 곳에서 안 쓰면 이미지 내용도 지운다(룩 이미지는 하나씩 빼는 것이라 휴지통을 거치지 않음)
+    persistLocal(); fpSweep([{kind:"look",data:{look:{refs:[r]}}}]);
+    renderLookPage(); renderPlanLook(); if(l.id===projectMeta.lookId)lookChanged(before);
+  }
+  async function lkDelete(id){
+    const l=projectMeta.looks.find(x=>x.id===id); if(!l)return;
+    lkFlush();
+    const on=id===projectMeta.lookId;
+    if(!(await confirmDialog("‘"+(l.name||"룩")+"’을 지울까요?"+(on?"\n지금 작품에 적용 중인 룩이라, 지우면 룩 없이 그림을 만들어요.":"")+"\n휴지통에서 되살릴 수 있어요.","지우기")))return;
+    const before=lookSig(), pos=projectMeta.looks.indexOf(l);
+    trash.unshift({tid:nid("t"),kind:"look",label:l.name||"룩",ts:Date.now(),from:"룩 가이드",pos,data:{look:l,on}});
+    projectMeta.looks=projectMeta.looks.filter(x=>x.id!==id); if(on)projectMeta.lookId="";
+    lkView=null; lookChanged(before); renderLookPage(); renderTree(); renderPlanLook();
+    toast("휴지통으로 옮겼어요. 휴지통에서 복원할 수 있어요.");
+  }
+  function lkRestore(t){
+    const l=t.data&&t.data.look; if(!l)return;
+    if(projectMeta.looks.some(x=>x.id===l.id))l.id=nid("lk");
+    const before=lookSig();
+    putBack(projectMeta.looks,l,t.pos);
+    if(t.data.on&&!projectMeta.lookId)projectMeta.lookId=l.id;
+    lookChanged(before);
+    if($("#lookpage").classList.contains("show"))renderLookPage(); renderPlanLook();
+  }
+  function lkTrashBody(t){
+    const l=(t.data&&t.data.look)||{}, r=(l.refs||[])[0], u=r?fpURL(r.mid):"";
+    return { pic:'<div class="tp-thumb'+(u?'" data-tplight="1"':' empty"')+'>'+(u?'<img src="'+u+'" alt="">':'<span>룩</span>')+'</div>',
+      main:tpPath([(projectTitle||"").trim()||"이 작품","룩 가이드"])+'<div class="tp-desc">'+esc(l.name||"룩")+'</div>'+
+        '<div class="tp-meta">'+esc(String(l.desc||"").trim().slice(0,120)||"설명 없음")+((l.refs||[]).length?' · 참고 이미지 '+l.refs.length+'장':'')+'</div>' };
+  }
+  // 파일로 내보내기·가져오기: {kind:"epicrew-look",version:1,name,desc,refs:[{name,type,data}]}
+  function lkExport(id){
+    const l=projectMeta.looks.find(x=>x.id===id); if(!l)return; lkFlush();
+    const obj={kind:"epicrew-look",version:1,app:"EPICREW",name:l.name,desc:l.desc,
+      refs:(l.refs||[]).map(r=>({name:r.name,type:r.type,data:Store.getItem(FP_MEDIA+r.mid)||""})).filter(r=>r.data)};
+    const blob=new Blob([JSON.stringify(obj)],{type:"application/json"}), a=document.createElement("a");
+    const d=new Date(), ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
+    a.href=URL.createObjectURL(blob); a.download="epicrew-look-"+ymd+".json"; document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+    toast("룩을 파일로 저장했어요. 다른 작품의 룩 가이드에서 ‘가져오기’로 넣을 수 있어요.");
+  }
+  async function lkImport(file){
+    let o=null; try{ o=JSON.parse(await file.text()); }catch(_){}
+    if(!o||o.kind!=="epicrew-look"){ toast("EPICREW 룩 파일이 아니에요.",true); return; }
+    const before=lookSig(), l={id:nid("lk"),name:String(o.name||"가져온 룩").slice(0,80),desc:String(o.desc||""),refs:[],ts:Date.now()};
+    (Array.isArray(o.refs)?o.refs:[]).slice(0,LK_MAX_REFS).forEach(r=>{ const data=String((r&&r.data)||""); if(!/^data:image\//.test(data))return;
+      const mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data)return;
+      l.refs.push({id:nid("lr"),mid,name:String(r.name||"image"),type:data.slice(5,data.indexOf(";")),size:Math.round((data.length-data.indexOf(",")-1)*0.75)}); });
+    projectMeta.looks.push(l); if(!projectMeta.lookId)projectMeta.lookId=l.id;
+    lookChanged(before); lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
+    toast("‘"+l.name+"’ 룩을 가져왔어요."+(l.id===projectMeta.lookId?" 작품에 적용했어요.":" ‘이 작품에 적용’을 누르면 써요."));
+  }
+  // 작품 홈의 '룩 가이드' 칸: 적용 중인 룩 요약 + 누르면 룩 가이드로
+  function renderPlanLook(){
+    const el=$("#pp-look"); if(!el)return;
+    const l=curLook(), n=(projectMeta.looks||[]).length;
+    if(!l){ el.innerHTML='<button class="pp-look-card empty" data-pplook="1"><span class="pp-look-th">'+LK_ICON+'</span><span class="pp-look-t"><b>'+(n?'적용한 룩이 없어요':'아직 룩이 없어요')+'</b><span>'+(n?'룩 가이드에서 룩 하나를 골라 적용해 주세요':'룩 가이드에서 작품의 색감·조명·질감을 정해 두세요')+'</span></span><span class="pp-look-go">룩 가이드 ›</span></button>'; return; }
+    const d=String(l.desc||"").trim();
+    el.innerHTML='<button class="pp-look-card" data-pplook="'+l.id+'"><span class="pp-look-th">'+lkThumb(l)+'</span><span class="pp-look-t"><b>'+esc(l.name||"룩")+'</b><span>'+(d?esc(d):'설명 없음')+'</span></span><span class="pp-look-go">룩 가이드 ›</span></button>';
+  }
+  /* --- 이벤트 --- */
+  (function(){
+    const page=$("#lookpage"), v=$("#lk-view"), fi=$("#lk-file"), imp=$("#lk-impfile"); if(!page||!v)return;
+    $("#lk-close").addEventListener("click",closeLookPage);
+    $("#lk-new").addEventListener("click",lkNew);
+    $("#lk-import").addEventListener("click",()=>imp.click());
+    imp.addEventListener("change",()=>{ const f=imp.files&&imp.files[0]; imp.value=""; if(f)lkImport(f); });
+    fi.addEventListener("change",()=>{ const l=[...(fi.files||[])]; fi.value=""; lkAddRefs(l); });
+    $("#lk-crumb").addEventListener("click",e=>{ if(e.target.closest("[data-lkgo]")&&lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } });
+    v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,#lk-desc"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600);
+      if(e.target.id==="lk-name"){ const c=page.querySelector("#lk-crumb .cur"); if(c)c.textContent=e.target.value||"룩"; } });
+    v.addEventListener("focusout",e=>{ if(e.target.closest("#lk-name,#lk-desc"))lkFinishEdit(); });
+    v.addEventListener("click",e=>{
+      const op=e.target.closest("[data-lkopen]"); if(op){ lkView=op.dataset.lkopen; renderLookPage(); return; }
+      if(e.target.closest("[data-lkback]")){ lkFinishEdit(); lkView=null; renderLookPage(); return; }
+      if(e.target.closest("[data-lkapply]")){ lkApply(lkView); return; }
+      if(e.target.closest("[data-lkoff]")){ lkApply(""); return; }
+      if(e.target.closest("[data-lkexport]")){ lkExport(lkView); return; }
+      if(e.target.closest("[data-lkdel]")){ lkDelete(lkView); return; }
+      if(e.target.closest("[data-lkadd]")){ fi.click(); return; }
+      const rd=e.target.closest("[data-lkrefdel]"); if(rd){ e.stopPropagation(); lkRefDel(rd.dataset.lkrefdel); return; }
+      const rf=e.target.closest("[data-lkref]"); if(rf){ const im=rf.querySelector("img"); if(im)openLightbox('<img src="'+im.src+'" alt="" style="max-width:100%;max-height:100%;object-fit:contain">'); return; }
+    });
+    const isFiles=e=>{ const t=e.dataTransfer&&e.dataTransfer.types; return !!(t&&[...t].includes("Files")); };
+    page.addEventListener("dragover",e=>{ if(!isFiles(e)||!lkView)return; e.preventDefault(); e.dataTransfer.dropEffect="copy"; page.classList.add("fp-drop"); });
+    page.addEventListener("dragleave",e=>{ if(!page.contains(e.relatedTarget))page.classList.remove("fp-drop"); });
+    page.addEventListener("drop",e=>{ if(!isFiles(e))return; e.preventDefault(); page.classList.remove("fp-drop");
+      if(!lkView){ toast("룩을 먼저 열고 이미지를 놓아 주세요.",true); return; }
+      lkAddRefs([...(e.dataTransfer.files||[])]); });
+    const pl=$("#pp-look"); if(pl)pl.addEventListener("click",e=>{ const b=e.target.closest("[data-pplook]"); if(!b)return; openLookPage(b.dataset.pplook!=="1"?b.dataset.pplook:null); });
+  })();
   /* ===== 새로고침해도 보던 화면 그대로 =====
      떠나기 직전 지금 화면(작품·화·페이지·장면)을 이 탭의 sessionStorage에 적어 두고, 다시 열리면 그 화면으로 돌아간다. */
   (function(){
@@ -7076,6 +7363,7 @@
         else if(shown("#locpage")){ r.pg="loc"; r.v=locView; }
         else if(shown("#trashpage")) r.pg="trash";
         else if(shown("#filepage")){ r.pg="files"; r.f=fpFolder; }
+        else if(shown("#lookpage")){ r.pg="looks"; r.l=lkView; }
         else if(shown("#sw")){ r.pg="sw"; r.sc=swSceneId; }
         else if(shown("#planpage")) r.pg="plan";
         else r.pg="ws";
@@ -7097,6 +7385,7 @@
       if(r.pg==="cast")openCastPage(["casting","board","relations"].includes(r.v)?r.v:"casting");
       else if(r.pg==="loc")openLocPage(["gen","board"].includes(r.v)?r.v:"gen");
       else if(r.pg==="trash")openTrashPage();
+      else if(r.pg==="looks")openLookPage(r.l);
       else if(r.pg==="files"){ openFilePage(); if(r.f&&projectFiles.folders.some(x=>x.id===r.f)){ fpFolder=r.f; renderFilePage(); } }
       else if(r.pg==="sw"&&r.sc&&a&&a.scenes.some(x=>x.id===r.sc))openSceneWorkspace(r.sc);
       updateAiCtx();
