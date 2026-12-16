@@ -8,6 +8,7 @@
   let scenarios=[], activeId=null, renamingDocId=null, highlightOn=false, trash=[];
   let projectCast={chars:[],rels:[],relpos:{}};
   let projectLocs={locs:[]};
+  const CUT_DEF_DUR=3;   // 길이를 정하지 않은 컷을 타임라인에서 몇 초로 칠지(컷 카드에도 흐리게 표시)
   let swSceneId=null, swMode="image", swSelCut=0, swRefs=[], swDragFrom=null, swGalMode="image", swGenCat="image", swDragRef=null;
   let swStage="storyboard";
   const SW_STAGE_LABEL={storyboard:"스토리보드",image:"이미지",video:"영상"};
@@ -1144,7 +1145,8 @@
     scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",nameFull:!!s.nameFull,text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
       style:s.style||{size:14,align:"left"},sync:!!s.sync,gone:Array.isArray(s.gone)?s.gone:[],
-      timeline:Array.isArray(s.timeline)?s.timeline:[],tlAuto:!!s.tlAuto,tlSeen:Array.isArray(s.tlSeen)?s.tlSeen:null}));
+      timeline:Array.isArray(s.timeline)?s.timeline:[],tlAuto:!!s.tlAuto,tlSeen:Array.isArray(s.tlSeen)?s.tlSeen:null,
+      tlAudio:Array.isArray(s.tlAudio)?s.tlAudio.filter(x=>x&&x.mid):[]}));
     fixDupIds(); stampImgPrompts(scenarios);
     if(!scenarios.length) scenarios.push(newScenarioObj());
     activeId=(d.activeId&&scenarios.some(s=>s.id===d.activeId))?d.activeId:scenarios[0].id;
@@ -1202,6 +1204,7 @@
   function deleteProject(id){
     const idx=loadIdx()||{active:null,items:[]};
     idx.items=idx.items.filter(x=>x.id!==id);
+    try{ tlMediaIdsIn(Store.getItem(PDATA_PREFIX+id)).forEach(m=>Store.removeItem(TL_MEDIA_PREFIX+m)); }catch(_){}   // 이 작품 타임라인에 올린 소리 파일
     try{ Store.removeItem(PDATA_PREFIX+id); }catch(_){}
     const tt=ttStore(); if(tt[id]){ delete tt[id]; ttSaveStore(tt); }
     if(id===curProjectId){
@@ -2865,7 +2868,7 @@
       el.innerHTML=
         '<div class="row"><span class="grip" title="드래그하여 순서 변경">⠿</span>'+
           '<span class="no">C'+String(c.number).padStart(2,"0")+'</span>'+
-          (c.duration?'<span class="cdur">'+c.duration+'초</span>':'')+
+          cutDurHTML(c)+
           (c.shot?'<span class="shot">'+esc(c.shot)+'</span>':'')+
           pipeDotsHTML(c)+
           '<span class="rowsp"></span>'+
@@ -4446,7 +4449,9 @@
            (cur&&cur.by==="upload"?'<span class="sb-src" title="밖에서 만들어 올린 그림">'+esc(upSrcLabel(cur))+'</span>':'')+
            (total>1?'<div class="sb-pager"><button data-pg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-pg="1">→</button></div>':'')+
          '</div>'+
-         '<div class="sb-meta"><div class="sb-label">'+cutNo(c.number)+'</div>'+
+         '<div class="sb-meta"><div class="sb-label">'+cutNo(c.number)+
+           '<label class="sb-dur" title="이 '+cutWord()+'의 길이(초). 비워 두면 '+CUT_DEF_DUR+'초로 계산해요. 타임라인에서 '+cutWord()+' 끝을 끌어도 바뀌어요.">'+
+           '<input type="number" min="1" max="99" step="1" data-dur="'+i+'" value="'+(normSec(c.duration)||"")+'" placeholder="'+CUT_DEF_DUR+'">초</label></div>'+
            '<div class="sb-desc" data-desc>'+esc(c.description||c.prompt||"—")+'</div>'+
            '</div>'+
          '<div class="sb-foot"><button class="sb-fbtn" data-act="edit">편집</button><button class="sb-fbtn" data-act="gen">'+(total?"재생성":"생성")+'</button><button class="sb-fbtn ic" data-act="up" title="밖에서 만든 그림 올리기 (그림 파일을 이 카드에 끌어놓아도 돼요)">'+UP_ICON+'</button><button class="sb-fbtn ic del" data-act="trash" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
@@ -4464,6 +4469,11 @@
       const tb=card.querySelector('[data-act="trash"]'); if(tb)tb.addEventListener("click",()=>sbTrashCut(i));
       const zm=card.querySelector('[data-act="zoom"]'); if(zm)zm.addEventListener("click",()=>sbLightbox(i));
       const ub=card.querySelector('[data-act="up"]'); if(ub)ub.addEventListener("click",()=>sbUpPick([i]));
+      // 길이(초): 바꾸면 바로 저장하고 타임라인도 따라 바뀐다
+      const du=card.querySelector('[data-dur]');
+      if(du){ ["click","mousedown","dblclick","keydown"].forEach(t=>du.addEventListener(t,e=>{ e.stopPropagation(); if(t==="keydown"&&e.key==="Enter")du.blur(); }));
+        du.addEventListener("change",()=>{ const c=cuts[i]; if(!c)return; c.duration=normSec(du.value); du.value=c.duration||""; persistLocal(); tlSoon();
+          if(selectedSceneId===swSceneId&&typeof renderCuts==="function")renderCuts(); }); }
       upDropZone(card,()=>[i]);
     });
     upDropZone(grid,()=>null);
@@ -4495,7 +4505,7 @@
       const el=document.createElement("div"); el.className="cut card";
       el.innerHTML=
         '<div class="row"><span class="no">C'+String(c.number).padStart(2,"0")+'</span>'+
-          (c.duration?'<span class="cdur">'+c.duration+'초</span>':'')+
+          cutDurHTML(c)+
           (c.shot?'<span class="shot">'+esc(c.shot)+'</span>':'')+
           '<span class="rowsp"></span>'+
           '<button class="iconbtn del" title="컷 삭제">✕</button></div>'+
@@ -6183,6 +6193,8 @@
   function esc(s){return String(s==null?"":s).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]));}
   function extractSVG(t){const m=t.match(/<svg[\s\S]*?<\/svg>/i);return m?m[0].replace(/<script[\s\S]*?<\/script>/gi,""):null;}
   function renderRich(t){return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>");}
+  // 컷 카드의 길이 표시. 정하지 않은 컷은 타임라인이 쓰는 기본 길이를 흐리게
+  function cutDurHTML(c){ const d=normSec(c.duration); return d?'<span class="cdur">'+d+'초</span>':'<span class="cdur dim" title="길이를 정하지 않아 '+CUT_DEF_DUR+'초로 계산해요">'+CUT_DEF_DUR+'초</span>'; }
   function normSec(v){const n=parseInt(String(v==null?"":v).replace(/[^0-9]/g,""),10);return isFinite(n)&&n>0?n:null;}
 
   /* ===== AI 어시스턴트 패널 ===== */
@@ -6791,19 +6803,28 @@
      - 자동 맞춤(doc.tlAuto): 켜 두면 스토리보드의 장면·컷 순서대로 클립을 늘 다시 정렬하고,
        컷 순서·길이·그림·추가·삭제를 바로(약 0.4초 안에) 반영한다. 사용자가 고른 클립(어떤 장면·컷을 올렸는지)은 그대로 둔다.
        · 장면을 모두 올려 둔 상태라면 새로 생긴 장면도 자동으로 끼운다(doc.tlSeen = 지난번에 본 장면 id 목록).
-       · 타임라인에서 클립을 직접 끌어 순서를 바꾸면 자동 맞춤은 꺼진다. */
-  var TL_UI_KEY="epicrew_tl_ui", TL_DEF_DUR=3, TL_SCENE_DUR=4;
+       · 타임라인에서 클립을 직접 끌어 순서를 바꾸면 자동 맞춤은 꺼진다.
+     - 컷 길이 연동: 타임라인에서 컷 오른쪽 끝을 끌면 그 컷의 duration(초, 정수)이 바뀐다(자동 맞춤과 상관없이).
+       스토리보드 카드·컷 목록에서 길이를 바꾸면 타임라인도 바로 따라 바뀐다. 뒤 컷은 밀리지만 소리는 놓은 시간 그대로.
+     - 줄 이름표: 컷 그림 줄 = V1, 소리 줄 = A1, A2 … (다빈치 리졸브·프리미어처럼). 소리는 끌어서 줄을 옮길 수 있다.
+     - 소리(노래·대사): doc.tlAudio = [{id, mid, name, start, dur, lane}] (start·dur는 초, lane 0=A1).
+       · 컷 줄 아래 소리 줄에 놓인다. 위치는 시간(초)으로 저장하므로 컷 클립이 다시 배치돼도(자동 맞춤) 소리는 놓은 자리 그대로.
+       · 파일 내용은 작품 데이터와 따로 Store 키 "epicrew_media.<mid>"에 data:audio/… 로 저장
+         (작품을 저장할 때마다 큰 파일을 다시 쓰지 않게). 백업에 함께 들어가고, 클라우드는 그림처럼 Storage 파일로 떼어 올린다.
+       · 재생하면 그 시각에 걸린 소리를 함께 틀고, 재생 위치를 옮기면 소리도 따라간다. 컷보다 소리가 길면 소리 끝까지 재생. */
+  var TL_UI_KEY="epicrew_tl_ui", TL_DEF_DUR=CUT_DEF_DUR, TL_SCENE_DUR=4, TL_MEDIA_PREFIX="epicrew_media.", TL_SND_MAX=50*1024*1024;
   var tlUI=null, tlT=0, tlPlaying=false, tlRaf=0, tlLast=0, tlSel=null, tlSegs=[], tlTotal=0, tlRenderRaf=0, tlDrag=null, tlCurSeg=-1;
+  var tlEnd=0, tlSndSel=null, tlSndMove=null, tlAud={}, tlMediaURL={};
   function tlLoadUI(){ if(tlUI)return tlUI; let u=null; try{ u=JSON.parse(Store.getItem(TL_UI_KEY)||"null"); }catch(_){}
     tlUI={open:!!(u&&u.open),h:(u&&u.h>=180)?u.h:290,pps:(u&&u.pps>=6)?u.pps:22}; return tlUI; }
   function tlSaveUI(){ try{ Store.setItem(TL_UI_KEY,JSON.stringify(tlUI)); }catch(_){} }
-  function tlDoc(){ const a=(typeof active==="function")?active():null; if(a&&!Array.isArray(a.timeline))a.timeline=[]; return a; }
+  function tlDoc(){ const a=(typeof active==="function")?active():null; if(a&&!Array.isArray(a.timeline))a.timeline=[]; if(a&&!Array.isArray(a.tlAudio))a.tlAudio=[]; return a; }
   function tlFmt(t){ t=Math.max(0,Math.floor(t+1e-6)); return Math.floor(t/60)+":"+String(t%60).padStart(2,"0"); }
   function tlPic(c){ const p=c&&c.pipe; if(!p)return ""; for(const k of ["image","storyboard"]){ const v=repVer(p[k]); if(v&&v.svg)return v.svg; } return ""; }
   function tlCutNo(c){ return cutNo(c.number||0); }
   // 타임라인 항목 → 재생 조각(컷 하나씩)으로 펼친다
   function tlBuild(){
-    const a=tlDoc(); tlSegs=[]; tlTotal=0; if(!a)return;
+    const a=tlDoc(); tlSegs=[]; tlTotal=0; tlEnd=0; if(!a)return;
     const keep=[];
     a.timeline.forEach(it=>{
       const sc=a.scenes.find(x=>x.id===it.sid); if(!sc)return;
@@ -6816,7 +6837,8 @@
       list.forEach(([c,i])=>{ const d=normSec(c.duration)||TL_DEF_DUR; tlSegs.push({it,sc,cut:c,ci:i,start:tlTotal,dur:d}); tlTotal+=d; });
     });
     if(keep.length!==a.timeline.length)a.timeline=keep;   // 지워진 장면·컷을 가리키던 클립은 뺀다
-    if(a.tlAuto&&tlAutoFix(a))tlBuild();
+    if(a.tlAuto&&tlAutoFix(a)){ tlBuild(); return; }
+    tlEnd=Math.max(tlTotal,...a.tlAudio.map(x=>(+x.start||0)+(+x.dur||0)));
   }
   // 자동 맞춤: 새 장면 끼우기 + 스토리보드 순서대로 정렬. 바뀐 게 있으면 true
   function tlAutoFix(a){
@@ -6844,7 +6866,8 @@
       "#"+a.timeline.map(it=>it.id).join(",");
   }
   var tlWatchLast="";
-  setInterval(()=>{ if(document.hidden)return; const a=(typeof active==="function")?active():null; if(!a||!a.tlAuto)return;
+  // 컷 길이·그림은 자동 맞춤이 꺼져 있어도 늘 타임라인에 반영한다(컷 카드 ↔ 타임라인 길이 연동)
+  setInterval(()=>{ if(document.hidden||tlSndMove||document.body.classList.contains("tl-trimming"))return; const a=(typeof active==="function")?active():null; if(!a)return;
     const sig=a.id+"@"+tlWatchSig(a); if(sig===tlWatchLast)return; tlWatchLast=sig; tlSoon(); },400);
   function tlSetAuto(on){
     const a=tlDoc(); if(!a)return; a.tlAuto=!!on;
@@ -6865,9 +6888,9 @@
     const tl=$("#tl"); if(!tl)return; const u=tlLoadUI();
     tlBuild();
     tl.classList.toggle("open",u.open);
-    const n=tlSegs.length;
-    $("#tl-sum").textContent=n?(n+"개 "+cutWord()+" · "+tlFmt(tlTotal)):"비어 있음";
-    if(tlT>tlTotal)tlT=tlTotal;
+    const n=tlSegs.length, an=(tlDoc()||{tlAudio:[]}).tlAudio.length;
+    $("#tl-sum").textContent=(n||an)?((n?n+"개 "+cutWord():"")+(an?(n?" · ":"")+"소리 "+an+"개":"")+" · "+tlFmt(tlEnd)):"비어 있음";
+    if(tlT>tlEnd)tlT=tlEnd;
     if(!u.open){ tlReposition(); return; }
     const pps=u.pps, track=$("#tl-track");
     let h='', band='';
@@ -6883,10 +6906,11 @@
         const pic=s.cut?tlPic(s.cut):"";
         h+='<div class="tl-clip'+sel+(pic?"":" nopic")+'" draggable="true" data-tli="'+idx+'" style="left:'+(s.start*pps)+'px;width:'+(s.dur*pps)+'px">'+
           (pic?'<img alt="" draggable="false" src="'+frameDataURI(pic)+'">':'')+
-          '<span class="tl-cl">'+(s.cut?tlCutNo(s.cut):"장면")+'</span><span class="tl-cd">'+s.dur+'초</span></div>';
+          '<span class="tl-cl">'+(s.cut?tlCutNo(s.cut):"장면")+'</span><span class="tl-cd">'+s.dur+'초</span>'+
+          (s.cut?'<i class="tl-trim" data-trim="'+tlSegs.indexOf(s)+'" title="끌어서 '+cutWord()+' 길이 바꾸기"></i>':'')+'</div>';
       });
     });
-    const W=Math.max(tlTotal*pps+160, (track.parentElement.clientWidth||600));
+    const W=Math.max(tlEnd*pps+160, (track.parentElement.clientWidth||600));
     // 눈금: 1초마다 작은 눈금, 5초(확대가 작으면 10·30초)마다 숫자
     const step=pps>=20?5:pps>=10?10:30; let r='';
     for(let t=0;t*pps<=W;t+=1){ const big=t%step===0; if(!big&&pps<10)continue;
@@ -6894,22 +6918,29 @@
     $("#tl-ruler").innerHTML=r; $("#tl-ruler").style.width=W+"px";
     $("#tl-bands").innerHTML=band; $("#tl-bands").style.width=W+"px";
     track.innerHTML=h; track.style.width=W+"px";
+    const lanes=tlSndRender(a,pps,W), sh=lanes*24+(lanes-1)*3+10;
+    track.style.bottom=(sh+6)+"px"; $("#tl-empty").style.bottom=(sh+6)+"px";
+    // 왼쪽 줄 이름표: 컷 그림 줄 = V1, 소리 줄 = A1, A2 … (편집 프로그램처럼)
+    let hd='<b class="tl-hd v" style="top:52px;bottom:'+(sh+6)+'px">V1</b>';
+    for(let l=0;l<lanes;l++)hd+='<b class="tl-hd a" style="bottom:'+(6+(lanes-1-l)*27)+'px">A'+(l+1)+'</b>';
+    $("#tl-heads").innerHTML=hd;
     $("#tl-empty").hidden=!!n;
-    $("#tl-play").disabled=!n; $("#tl-clear").hidden=!n;
+    $("#tl-play").disabled=!(n||an); $("#tl-clear").hidden=!n;
     const ab=$("#tl-auto"); if(ab){ const on=!!(a&&a.tlAuto); ab.classList.toggle("on",on); ab.setAttribute("aria-pressed",on?"true":"false"); }
     tlReposition(); tlDraw(true);
   }
   // 재생 위치(빨간 선)와 미리보기 화면만 다시 그린다
   function tlDraw(force){
     const u=tlLoadUI(); if(!u.open)return;
-    const ph=$("#tl-ph"); ph.style.left=(tlT*u.pps)+"px"; ph.hidden=!tlSegs.length;
-    $("#tl-time").textContent=tlFmt(tlT)+" / "+tlFmt(tlTotal);
+    const ph=$("#tl-ph"); ph.style.left=(tlT*u.pps)+"px"; ph.hidden=!tlEnd;
+    $("#tl-time").textContent=tlFmt(tlT)+" / "+tlFmt(tlEnd);
     $("#tl-play").innerHTML=tlPlaying?'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>':'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
-    const si=tlSegs.length?tlSegAt(tlT):-1;
+    const si=!tlSegs.length?-1:(tlT>=tlTotal&&tlEnd>tlTotal)?-2:tlSegAt(tlT);   // -2 = 컷은 끝났고 소리만 남은 구간
     if(si===tlCurSeg&&!force)return; tlCurSeg=si;
     const mon=$("#tl-scr"), s=tlSegs[si];
     document.querySelectorAll("#tl-track .tl-clip.now").forEach(x=>x.classList.remove("now"));
-    if(!s){ mon.innerHTML='<div class="tl-mtxt muted">장면이나 '+cutWord()+'을 올리면 여기서 재생돼요.</div>'; return; }
+    if(si===-2){ mon.innerHTML='<div class="tl-mtxt muted">'+cutWord()+' 없음 (소리만)</div>'; return; }
+    if(!s){ mon.innerHTML='<div class="tl-mtxt muted">'+(tlEnd?cutWord()+' 없음 (소리만)':'장면이나 '+cutWord()+'을 올리면 여기서 재생돼요.')+'</div>'; return; }
     const clips=document.querySelectorAll("#tl-track .tl-clip"); if(clips[si])clips[si].classList.add("now");
     const pic=s.cut?tlPic(s.cut):"";
     const lbl=scNo(s.sc.number)+(s.cut?" · "+tlCutNo(s.cut):"");
@@ -6922,14 +6953,139 @@
   function tlFollow(){ const sc=$("#tl-scroll"), x=tlT*tlLoadUI().pps; if(x<sc.scrollLeft+20||x>sc.scrollLeft+sc.clientWidth-40)sc.scrollLeft=Math.max(0,x-60); }
   function tlTick(now){
     if(!tlPlaying)return;
-    tlT+=(now-tlLast)/1000; tlLast=now;
-    if(tlT>=tlTotal){ tlT=tlTotal; tlStop(); tlDraw(); return; }
-    tlDraw(); tlFollow(); tlRaf=requestAnimationFrame(tlTick);
+    // 소리가 나고 있으면 그 소리의 재생 위치를 시계로 삼는다(그림과 소리가 어긋나지 않게). 없으면 경과 시간.
+    const m=tlSndClock();
+    if(m!=null) tlT=m; else tlT+=(now-tlLast)/1000;
+    tlLast=now;
+    if(tlT>=tlEnd){ tlT=tlEnd; tlStop(); tlDraw(); return; }
+    tlSndSync(); tlDraw(); tlFollow(); tlRaf=requestAnimationFrame(tlTick);
   }
-  function tlPlay(){ if(!tlSegs.length)return; if(tlT>=tlTotal-0.01)tlT=0; tlPlaying=true; tlLast=performance.now(); tlRaf=requestAnimationFrame(tlTick); tlDraw(); }
-  function tlStop(){ tlPlaying=false; if(tlRaf)cancelAnimationFrame(tlRaf); tlRaf=0; tlDraw(); }
+  function tlPlay(){ if(!tlEnd)return; if(tlT>=tlEnd-0.01)tlT=0; tlPlaying=true; tlLast=performance.now(); tlSndSync(true); tlRaf=requestAnimationFrame(tlTick); tlDraw(); }
+  function tlStop(){ tlPlaying=false; if(tlRaf)cancelAnimationFrame(tlRaf); tlRaf=0; tlSndSync(); tlDraw(); }
   function tlToggle(open){ const u=tlLoadUI(); u.open=(open==null)?!u.open:!!open; if(!u.open)tlStop(); tlSaveUI(); tlRender(); }
-  function tlSeekX(clientX){ const sc=$("#tl-scroll"), r=sc.getBoundingClientRect(); tlT=Math.max(0,Math.min(tlTotal,(clientX-r.left+sc.scrollLeft)/tlLoadUI().pps)); tlDraw(); }
+  function tlSeekX(clientX){ const sc=$("#tl-scroll"), r=sc.getBoundingClientRect(); tlT=Math.max(0,Math.min(tlEnd,(clientX-r.left+sc.scrollLeft)/tlLoadUI().pps)); if(tlPlaying)tlSndSync(true); tlDraw(); }
+  // 타임라인에서 컷 길이를 바꾼 뒤 스토리보드·컷 목록 다시 그리기
+  function tlCutsChanged(){
+    try{ if(typeof swSceneId!=="undefined"&&swSceneId&&typeof renderSBBoard==="function")renderSBBoard(); }catch(_){}
+    try{ if(typeof renderCuts==="function")renderCuts(); }catch(_){}
+  }
+  /* ----- 소리 줄 ----- */
+  function tlMediaIdsIn(str){ const out=[], re=/"mid":"([^"\\]+)"/g; let m; while((m=re.exec(String(str||""))))out.push(m[1]); return out; }
+  // 저장된 data:audio → 재생용 blob 주소(한 번만 만든다). 파일이 없으면 ""
+  function tlSndURL(mid){
+    if(tlMediaURL[mid]!=null)return tlMediaURL[mid];
+    const d=Store.getItem(TL_MEDIA_PREFIX+mid)||""; let url="";
+    const m=/^data:([^;,]+);base64,/.exec(d);
+    if(m){ try{ const bin=atob(d.slice(m[0].length)), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      url=URL.createObjectURL(new Blob([u8],{type:m[1]})); }catch(e){ console.warn("[타임라인] 소리 읽기 실패",e); } }
+    if(url)tlMediaURL[mid]=url; return url;
+  }
+  function tlSndEl(x){
+    let el=tlAud[x.id]; if(el&&el._mid===x.mid)return el;
+    if(el){ try{ el.pause(); }catch(_){} }
+    const url=tlSndURL(x.mid); if(!url){ delete tlAud[x.id]; return null; }
+    el=new Audio(); el.preload="auto"; el.src=url; el._mid=x.mid; tlAud[x.id]=el; return el;
+  }
+  // 지금 시각(tlT)에 맞춰 소리를 틀거나 멈춘다. jump=true면 위치를 바로 맞춘다(재생 시작·위치 옮김)
+  function tlSndSync(jump){
+    const a=tlDoc(), list=a?a.tlAudio:[], live=new Set();
+    list.forEach(x=>{
+      const rel=tlT-(+x.start||0), on=tlPlaying&&rel>=0&&rel<(+x.dur||0);
+      const el=on?tlSndEl(x):tlAud[x.id]; if(!el)return; live.add(x.id);
+      if(!on){ if(!el.paused)el.pause(); return; }
+      if(el.paused){ try{ el.currentTime=rel; }catch(_){} const p=el.play(); if(p&&p.catch)p.catch(()=>{}); }
+      else if(jump||Math.abs(el.currentTime-rel)>0.3){ try{ el.currentTime=rel; }catch(_){} }
+    });
+    Object.keys(tlAud).forEach(id=>{ if(!live.has(id)){ const el=tlAud[id]; if(el&&!el.paused)el.pause(); } });
+  }
+  // 재생 중인 소리 하나를 시계로: 그 소리의 시작 + 재생 위치
+  function tlSndClock(){
+    const a=tlDoc(); if(!a)return null;
+    for(const x of a.tlAudio){ const el=tlAud[x.id];
+      if(el&&!el.paused&&!el.seeking&&el.readyState>=2){ const t=(+x.start||0)+el.currentTime; if(Math.abs(t-tlT)<0.5)return t; } }
+    return null;
+  }
+  // 소리 줄(A1, A2 …): 소리마다 x.lane(0=A1)에 저장. 사용자가 끌어서 줄을 고른다.
+  // 줄은 늘 A1·A2를 보여 주고, 아래 줄을 쓰면 빈 줄을 하나 더 보여 준다(최대 A4).
+  var TL_SND_MAXLANE=4;
+  function tlSndFree(list,lane,st,dur,skip){ return !list.some(o=>o!==skip&&(o.lane|0)===lane&&(+o.start||0)<st+dur-0.001&&st<(+o.start||0)+(+o.dur||0)-0.001); }
+  function tlSndPickLane(list,from,st,dur,skip){ for(let l=from;l<TL_SND_MAXLANE;l++)if(tlSndFree(list,l,st,dur,skip))return l; for(let l=from-1;l>=0;l--)if(tlSndFree(list,l,st,dur,skip))return l; return from; }
+  function tlSndLanes(list){
+    list.forEach(x=>{ if(!Number.isInteger(x.lane)||x.lane<0)x.lane=tlSndPickLane(list.filter(o=>Number.isInteger(o.lane)),0,+x.start||0,+x.dur||0,x); });
+    const top=list.reduce((m,x)=>Math.max(m,x.lane),-1);
+    return Math.min(TL_SND_MAXLANE,Math.max(2,top+2));
+  }
+  function tlSndRender(a,pps,W){
+    const box=$("#tl-snd"); if(!box)return 1;
+    const list=a?a.tlAudio:[], n=tlSndLanes(list);
+    let h='';
+    if(!list.length) h='<div class="tl-snd-empty">♪ 노래·대사 같은 소리 파일을 여기로 끌어다 놓으세요</div>';
+    list.forEach((x,i)=>{
+      const miss=!Store.getItem(TL_MEDIA_PREFIX+x.mid), li=x.lane|0;
+      h+='<div class="tl-sc'+(i%2?" alt":"")+(miss?" miss":"")+(tlSndSel===x.id?" sel":"")+'" data-snd="'+esc(x.id)+'" style="left:'+((+x.start||0)*pps)+'px;width:'+Math.max(6,(+x.dur||0)*pps)+'px;top:'+(li*27)+'px" title="'+esc(x.name||"소리")+' · '+tlFmt(+x.start||0)+'부터 '+(Math.round((+x.dur||0)*10)/10)+'초'+(miss?" (파일을 찾을 수 없어요)":"")+'">'+
+        '<em>♪</em><span>'+esc(x.name||"소리")+(miss?" (파일 없음)":"")+'</span>'+
+        '<button class="tl-x" data-sndx="'+esc(x.id)+'" title="소리 빼기">×</button></div>';
+    });
+    for(let l=0;l<n;l++)h='<div class="tl-lane" style="top:'+(l*27)+'px"></div>'+h;
+    box.innerHTML=h; box.style.width=W+"px"; box.style.height=(n*24+(n-1)*3)+"px";
+    return n;
+  }
+  function tlSndKind(f){
+    const t=(f.type||"").toLowerCase(), ext=(/\.([a-z0-9]+)$/i.exec(f.name||"")||[])[1]; const e=(ext||"").toLowerCase();
+    const byExt={mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",aac:"audio/aac",ogg:"audio/ogg",oga:"audio/ogg",opus:"audio/ogg",flac:"audio/flac",weba:"audio/webm"};
+    if(t.indexOf("audio/")===0)return t;
+    return byExt[e]||"";
+  }
+  function tlReadDur(url){ return new Promise(res=>{ const el=new Audio(); let done=false; const fin=v=>{ if(done)return; done=true; res(v); };
+    el.preload="metadata"; el.onloadedmetadata=()=>fin(isFinite(el.duration)?el.duration:0); el.onerror=()=>fin(0); setTimeout(()=>fin(0),15000); el.src=url; }); }
+  function tlReadData(blob){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(blob); }); }
+  // 소리 파일 올리기: at(초) 자리부터 차례로 놓는다
+  async function tlSndAdd(files,at,lane0){
+    const a=tlDoc(); if(!a)return;
+    files=[...files]; if(!files.length)return;
+    let t=Math.max(0,at==null?tlT:at), added=0;
+    for(const f of files){
+      const type=tlSndKind(f);
+      if(!type){ toast("'"+f.name+"'은 소리 파일이 아니에요. mp3·wav·m4a 같은 파일을 올려 주세요.",true); continue; }
+      if(f.size>TL_SND_MAX){ toast("'"+f.name+"'은 50MB보다 커요. mp3로 바꿔서 올려 주세요.",true); continue; }
+      showBusy("소리 파일 올리는 중…");
+      try{
+        const blob=f.type===type?f:new Blob([f],{type});
+        const url=URL.createObjectURL(blob), dur=await tlReadDur(url);
+        if(!(dur>0)){ URL.revokeObjectURL(url); toast("'"+f.name+"'의 길이를 읽을 수 없어요. 다른 형식(mp3)으로 올려 주세요.",true); continue; }
+        const data=await tlReadData(blob), mid=nid("m");
+        Store.setItem(TL_MEDIA_PREFIX+mid,data);
+        if(Store.getItem(TL_MEDIA_PREFIX+mid)!==data){ URL.revokeObjectURL(url); toast("저장 공간이 부족해서 소리를 저장하지 못했어요.",true); continue; }
+        tlMediaURL[mid]=url;
+        const x={id:nid("snd"),mid,name:(f.name||"소리").replace(/\.[a-z0-9]+$/i,""),start:Math.round(t*100)/100,dur:Math.round(dur*100)/100};
+        tlSndLanes(a.tlAudio); x.lane=tlSndPickLane(a.tlAudio,lane0==null?0:lane0,x.start,x.dur,x);
+        a.tlAudio.push(x); tlSndSel=x.id; t+=x.dur; added++;
+      }catch(e){ console.warn(e); toast("'"+f.name+"'을 올리지 못했어요.",true); }
+      finally{ hideBusy(); }
+    }
+    if(added){ if(!tlLoadUI().open)tlToggle(true); persistLocal(); tlRender(); toast(added>1?"소리 "+added+"개를 올렸어요.":"소리를 올렸어요. 끌어서 위치를 옮길 수 있어요."); }
+  }
+  async function tlSndRemove(id){
+    const a=tlDoc(); if(!a)return; const i=a.tlAudio.findIndex(x=>x.id===id); if(i<0)return;
+    const x=a.tlAudio[i];
+    if(!(await confirmDialog("소리 '"+(x.name||"소리")+"'를 타임라인에서 뺄까요? 올린 파일도 함께 지워져요.","빼기")))return;
+    a.tlAudio.splice(i,1); if(tlSndSel===id)tlSndSel=null;
+    const el=tlAud[id]; if(el){ try{ el.pause(); }catch(_){} delete tlAud[id]; }
+    persistLocal();
+    // 다른 곳(다른 이야기·휴지통)에서 같은 파일을 쓰지 않으면 파일도 지운다
+    if(!tlMediaIdsIn(JSON.stringify(projectPayload())).includes(x.mid)){
+      Store.removeItem(TL_MEDIA_PREFIX+x.mid);
+      if(tlMediaURL[x.mid]){ URL.revokeObjectURL(tlMediaURL[x.mid]); delete tlMediaURL[x.mid]; }
+    }
+    tlRender();
+  }
+  // 소리 끌어 옮기기: 컷 경계·재생 위치·0초 근처(8px)면 딱 붙는다(Alt 누르면 안 붙음)
+  function tlSndSnap(t,dur,alt){
+    if(alt)return t; const px=8/tlLoadUI().pps; let best=t, bd=px;
+    const pts=[0,tlT,tlTotal]; tlSegs.forEach(s=>pts.push(s.start));
+    pts.forEach(p=>{ [[t,p],[t+dur,p]].forEach(([v,q],k)=>{ const d=Math.abs(v-q); if(d<bd){ bd=d; best=k?q-dur:q; } }); });
+    return Math.max(0,best);
+  }
   // 끌어 놓을 자리: 마우스 x보다 가운데가 오른쪽인 첫 항목 앞
   function tlInsertIdx(clientX){
     const a=tlDoc(); if(!a)return 0; const sc=$("#tl-scroll"), r=sc.getBoundingClientRect(), t=(clientX-r.left+sc.scrollLeft)/tlLoadUI().pps;
@@ -6957,7 +7113,10 @@
     $("#tl-toggle").addEventListener("click",()=>tlToggle());
     $("#tl-bar").addEventListener("dblclick",e=>{ if(!e.target.closest("button"))tlToggle(); });
     $("#tl-play").addEventListener("click",()=>{ tlPlaying?tlStop():tlPlay(); });
-    $("#tl-start").addEventListener("click",()=>{ tlT=0; tlDraw(); $("#tl-scroll").scrollLeft=0; });
+    $("#tl-start").addEventListener("click",()=>{ tlT=0; if(tlPlaying)tlSndSync(true); tlDraw(); $("#tl-scroll").scrollLeft=0; });
+    // 소리 올리기: 버튼 → 파일 고르기 (재생 위치에 놓임)
+    $("#tl-snd-add").addEventListener("click",()=>{ if(!tlDoc())return; $("#tl-snd-file").click(); });
+    $("#tl-snd-file").addEventListener("change",e=>{ const fs=[...(e.target.files||[])]; e.target.value=""; tlSndAdd(fs,null); });
     $("#tl-all").addEventListener("click",()=>{
       const a=tlDoc(); if(!a)return; if(!a.scenes.length){ toast("아직 장면이 없어요. 이야기에서 장면을 먼저 나눠 주세요."); return; }
       tlAdd(a.scenes.map(sc=>({id:nid("tl"),sid:sc.id})),a.timeline.length); toast("장면 "+a.scenes.length+"개를 올렸어요.");
@@ -6973,6 +7132,34 @@
     const sc=$("#tl-scroll");
     sc.addEventListener("mousedown",e=>{
       if(e.button!==0)return;
+      const tr=e.target.closest("[data-trim]");
+      if(tr){   // 컷 끝을 끌어 길이(초) 바꾸기 → 컷의 듀레이션에 바로 저장(스토리보드 카드도 같이 바뀜)
+        e.preventDefault(); e.stopPropagation(); const sg=tlSegs[+tr.dataset.trim]; if(!sg||!sg.cut)return;
+        const c=sg.cut, x0=e.clientX, d0=sg.dur, pps=tlLoadUI().pps; let last=d0;
+        document.body.classList.add("tl-trimming");
+        const mv=ev=>{ const d=Math.max(1,Math.min(99,Math.round(d0+(ev.clientX-x0)/pps))); if(d===last)return; last=d; c.duration=d; tlRender(); };
+        const up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); document.body.classList.remove("tl-trimming");
+          if(last!==d0){ persistLocal(); tlCutsChanged(); toast(tlCutNo(c)+" 길이를 "+last+"초로 바꿨어요."); } };
+        window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up); return;
+      }
+      const sx=e.target.closest("[data-sndx]");
+      if(sx){ e.preventDefault(); e.stopPropagation(); tlSndRemove(sx.dataset.sndx); return; }
+      const sc0=e.target.closest("[data-snd]");
+      if(sc0){   // 소리 클립: 고르기 + 끌어서 옮기기 (안 움직이고 놓으면 그 자리로 재생 위치 이동)
+        e.preventDefault(); const a=tlDoc(), x=a&&a.tlAudio.find(z=>z.id===sc0.dataset.snd); if(!x)return;
+        tlSndSel=x.id; tlSel=null;
+        document.querySelectorAll("#tl .sel").forEach(el=>el.classList.remove("sel")); sc0.classList.add("sel");
+        const x0=e.clientX, y0=e.clientY, s0=+x.start||0, l0=x.lane|0, pps=tlLoadUI().pps, nl=tlSndLanes(a.tlAudio); let moved=false;
+        // 옆으로 끌면 시간, 위아래로 끌면 줄(A1, A2 …)이 바뀐다
+        const mv=ev=>{ if(!moved&&Math.abs(ev.clientX-x0)<4&&Math.abs(ev.clientY-y0)<8)return; moved=true; sc0.classList.add("moving");
+          x.start=Math.round(tlSndSnap(s0+(ev.clientX-x0)/pps,+x.dur||0,ev.altKey)*100)/100; sc0.style.left=(x.start*pps)+"px";
+          x.lane=Math.max(0,Math.min(nl-1,l0+Math.round((ev.clientY-y0)/27))); sc0.style.top=(x.lane*27)+"px"; };
+        const up=ev=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); sc0.classList.remove("moving");
+          if(moved){ x.lane=tlSndPickLane(a.tlAudio,x.lane,+x.start||0,+x.dur||0,x);   // 놓은 줄에 다른 소리가 겹치면 빈 줄로
+            persistLocal(); tlRender(); if(tlPlaying)tlSndSync(true); } else tlSeekX(ev.clientX); };
+        window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up); return;
+      }
+      tlSndSel=null;
       const x=e.target.closest("[data-tlx]");
       if(x){ e.preventDefault(); const a=tlDoc(), i=+x.dataset.tlx; if(a&&a.timeline[i]){ a.timeline.splice(i,1); tlSel=null; persistLocal(); tlRender(); } return; }
       const c=e.target.closest("[data-tli]"); const a=tlDoc();
@@ -6996,6 +7183,15 @@
       tlDrag={from:+c.dataset.tli}; e.dataTransfer.effectAllowed="move"; try{ e.dataTransfer.setData("text/plain","tl"); }catch(_){} });
     sc.addEventListener("dragend",()=>{ tlDrag=null; tlDropEnd(); });
     // 장면·컷 카드를 끌어 오면: 접혀 있으면 펼치고, 놓을 자리를 세로선으로 보여 준다
+    // 컴퓨터의 소리 파일을 끌어 오면: 놓은 자리(시간)에 소리 올리기
+    const isFiles=e=>!ctDrag&&!tlDrag&&e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");
+    tl.addEventListener("dragenter",e=>{ if(!isFiles(e))return; e.preventDefault(); if(!tlLoadUI().open)tlToggle(true); },true);
+    tl.addEventListener("dragover",e=>{ if(!isFiles(e))return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect="copy"; tl.classList.add("drop-file"); },true);
+    tl.addEventListener("dragleave",e=>{ if(!tl.contains(e.relatedTarget))tl.classList.remove("drop-file"); });
+    tl.addEventListener("drop",e=>{ if(!isFiles(e))return; e.preventDefault(); e.stopPropagation(); tl.classList.remove("drop-file");
+      let at=null, ln=null; if(tlLoadUI().open){ const r=sc.getBoundingClientRect(); if(e.clientX>=r.left)at=Math.max(0,(e.clientX-r.left+sc.scrollLeft)/tlLoadUI().pps);
+        const br=$("#tl-snd").getBoundingClientRect(); if(e.clientY>=br.top-4)ln=Math.max(0,Math.min(TL_SND_MAXLANE-1,Math.floor((e.clientY-br.top)/27))); }
+      tlSndAdd(e.dataTransfer.files||[],at,ln); },true);
     tl.addEventListener("dragenter",e=>{ if(!ctDrag&&!tlDrag)return; e.preventDefault(); if(!tlLoadUI().open)tlToggle(true); });
     tl.addEventListener("dragover",e=>{ if(!ctDrag&&!tlDrag)return; e.preventDefault();
       e.dataTransfer.dropEffect=tlDrag?"move":(e.dataTransfer.effectAllowed==="move"?"move":"copy");
@@ -7025,7 +7221,8 @@
       if(!tlLoadUI().open||e.isComposing)return;
       const t=e.target; if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
       if(!$("#index").classList.contains("hidden"))return;
-      if(e.code==="Space"&&tlSegs.length){ e.preventDefault(); tlPlaying?tlStop():tlPlay(); }
+      if(e.code==="Space"&&tlEnd){ e.preventDefault(); tlPlaying?tlStop():tlPlay(); }
+      else if((e.key==="Delete"||e.key==="Backspace")&&tlSndSel){ e.preventDefault(); tlSndRemove(tlSndSel); }
       else if((e.key==="Delete"||e.key==="Backspace")&&tlSel){ const a=tlDoc(); const i=a?a.timeline.findIndex(x=>x.id===tlSel):-1;
         if(i>=0){ e.preventDefault(); a.timeline.splice(i,1); tlSel=null; persistLocal(); tlRender(); } }
     });

@@ -1,7 +1,8 @@
 /* ===== 클라우드 저장 (Supabase) =====
    이 브라우저의 데이터(Store)를 사용자 본인의 Supabase 프로젝트에 자동으로 올리고 내려받는다.
    - 글·장면·설정 같은 데이터는 DB 표(epicrew_kv)에, 이미지는 Storage 버킷(epicrew)에 따로 저장한다.
-     (데이터 속 이미지(data:image/...)를 파일로 떼어 올리고, 표에는 "epicrew-img:해시" 표시만 남긴다.)
+     (데이터 속 이미지(data:image/...)와 소리(data:audio/..., 타임라인의 노래·대사)를 파일로 떼어 올리고,
+      표에는 "epicrew-img:해시" 표시만 남긴다. 이름은 img지만 소리 파일도 같은 방식.)
    - 기본 창고(EPICREW 공용 Supabase)의 주소와 publishable 키는 아래 DEFAULT_* 로 코드에 들어 있다.
      publishable 키는 브라우저에 공개돼도 되는 키이고, 데이터는 로그인 + RLS로 본인만 볼 수 있다.
      그래서 새 PC·새 브라우저에서는 이메일과 비밀번호만 넣으면 된다.
@@ -96,9 +97,11 @@
     var h1 = 0x811c9dc5, h2 = 0x01000193; for (var i = 0; i < s.length; i++) { h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619); h2 = Math.imul(h2 ^ s.charCodeAt(i), 2246822519); }
     return Promise.resolve(("0000000" + (h1 >>> 0).toString(16)).slice(-8) + ("0000000" + (h2 >>> 0).toString(16)).slice(-8) + s.length.toString(16));
   }
-  var IMG_RE = /data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+\/=]+)/g;
+  var IMG_RE = /data:((?:image|audio)\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+\/=]+)/g;
   function b64ToBlob(b64, type) { var bin = atob(b64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: type }); }
-  function extFor(type) { return ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg" })[type] || "bin"; }
+  function extFor(type) { return ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg",
+    "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/mp4": "m4a", "audio/x-m4a": "m4a",
+    "audio/aac": "aac", "audio/ogg": "ogg", "audio/flac": "flac", "audio/x-flac": "flac", "audio/webm": "weba" })[type] || "bin"; }
   // 값 속 이미지를 Storage로 올리고 참조로 바꾼 문자열을 돌려준다.
   function externalize(c, value, st) {
     var found = [], m; IMG_RE.lastIndex = 0;
@@ -120,7 +123,7 @@
     }, Promise.resolve()).then(function () { return value.replace(IMG_RE, function (full) { return map[full] || full; }); });
   }
   var kvImgSt = { uploaded: {} };   // 할 일(kv) 그림: 이번 실행 중 이미 올린 파일
-  var REF_RE = /epicrew-img:([A-Za-z0-9_\-]+\/[A-Za-z0-9]+\.[a-z]+)/g;
+  var REF_RE = /epicrew-img:([A-Za-z0-9_\-]+\/[A-Za-z0-9]+\.[a-z0-9]+)/g;
   function internalize(c, value, st) {
     var paths = {}, m; REF_RE.lastIndex = 0;
     while ((m = REF_RE.exec(value))) paths[m[1]] = 1;
