@@ -44,6 +44,10 @@
   refs=[{url,title,yt,note}] 이고 prompt의 [대상]에도 적혀 있다. 볼 수 있으면 링크를 보고, 아니면 제목·메모로 처리한다(결과 형식은 note와 같음).
   룩 가이드 참고 이미지(cuts·frames·imgprompts, lookRefs): 작품에 적용한 룩의 참고 이미지. /tmp/epicrew-shots/<id>-look-N.jpg 로 받아
   경로를 출력하니 Read로 먼저 보고 색감·조명·질감·분위기만 참고한다(내용·구도는 따라 하지 않음). 룩 글은 prompt의 [룩 가이드]에 있다.
+  룩의 [피할 것(네거티브)]: 그림 모델에 네거티브 프롬프트 칸이 있으면 거기에, 없으면 프롬프트에 "이런 것은 피할 것" 문장으로 섞는다.
+  영어 그림 프롬프트(imgPrompt)를 쓸 때는 끝에 영어 "Avoid: …" 한 문장을 붙인다(밖의 생성 사이트에 복사해도 같이 가게).
+  lookdesc(룩 가이드 '참고 이미지로 설명 써 줘'): lookRefs(그 룩의 참고 이미지)를 Read로 다 본 뒤
+  결과={"desc": "룩 설명(색감·조명·질감·렌즈·분위기, 한국어 2~4문장, 무엇이 나오는지는 쓰지 않음)", "avoid": "피할 것(쉼표로 이음)"} — 앱이 그 룩의 두 칸에 넣음.
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -230,6 +234,10 @@ def check_result(t, res):
     if t.get("kind") == "asset":
         if not isinstance(res, dict) or not str(res.get("prompt") or "").strip():
             sys.exit('자산 묘사 결과는 {"prompt": "묘사"} 객체여야 합니다.')
+        return None
+    if t.get("kind") == "lookdesc":
+        if not isinstance(res, dict) or not (str(res.get("desc") or "").strip() or str(res.get("avoid") or "").strip()):
+            sys.exit('룩 설명 결과는 {"desc": "룩 설명", "avoid": "피할 것"} 객체여야 합니다.')
         return None
     if t.get("kind") == "note":
         if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
