@@ -20,7 +20,7 @@
   // 룩의 '피할 것'을 그림 만들 때 쓰는 법(프롬프트 블록에 함께 들어감)
   const LK_AVOID_RULE="그림을 만드는 모델에 네거티브 프롬프트 칸이 있으면 이 내용을 거기에 넣는다. 칸이 없으면 프롬프트에 '이런 것은 피할 것'이라는 문장으로 섞는다. 영어 그림 프롬프트(imgPrompt)를 쓸 때는 끝에 영어로 'Avoid: …' 한 문장을 붙인다";
   // 룩 가이드가 다루는 범위: 톤앤매너·질감·심도·조명·필름 그레인만. 화면비·해상도는 작품 설정에서 정하므로 룩에서는 참고하지도 적지도 않는다.
-  const LK_SCOPE="룩 가이드는 톤앤매너, 조명, 카메라·렌즈(심도), 색 처리(로그·필름 스톡 느낌·계조), 질감(필름 그레인), 인물 표현(피부·실사 정도·분장·연기 톤)만 다룬다. 화면비·해상도·프레임 크기(예: 2.39:1, 시네마스코프, 16:9, 4K, 1080p)는 작품 설정을 따르므로 룩에서는 참고하지도 적지도 않는다";
+  const LK_SCOPE="룩 가이드는 톤앤매너, 조명, 카메라·렌즈, 심도·초점거리, 색 처리(로그·필름 스톡 느낌·계조), 질감(필름 그레인), 인물 표현(피부·실사 정도·분장·연기 톤)만 다룬다. 화면비·해상도·프레임 크기(예: 2.39:1, 시네마스코프, 16:9, 4K, 1080p)는 작품 설정을 따르므로 룩에서는 참고하지도 적지도 않는다";
   // 룩 글에서 화면비·해상도 말을 걷어 낸다(예전에 적힌 글이나 AI가 실수로 넣은 말도 그림 프롬프트에 섞이지 않게).
   function lkClean(t){ t=String(t||"");
     const spec=[/(?<![\d.:])(?:\d(?:\.\d{1,2})?|16|21|32)\s*[:：]\s*(?:1|2|3|4|5|9|16)(?![\d.:]|\s*(?:조명|키|라이팅|명암|대비|light|contrast))/g, /(?:아나모픽\s*)?시네마\s*스코프|cinema\s*scope|와이드\s*스크린|wide\s*screen|레터\s*박스|letter\s*box(?:ing)?|필러\s*박스|세로\s*(?:화면|영상)|가로\s*(?:화면|영상)/gi,
@@ -29,19 +29,37 @@
     spec.forEach(r=>{ t=t.replace(new RegExp("(?:"+r.source+")"+tail,r.flags),""); });
     return t.replace(/\(\s*\)/g,"").replace(/\s*([,，、])\s*(?=[,，、.。]|$)/gm,"").replace(/^[\s,，、]+/gm,"").replace(/[ \t]{2,}/g," ").replace(/\s+([,.。])/g,"$1").trim(); }
   // 룩 항목(사용자 정리, 2026-12-17). 칸마다 비워 둬도 된다. 'etc'(그 밖에)는 예전 한 칸 설명을 옮겨 둔 곳이라 글이 있을 때만 보인다.
+  // 두 묶음(사용자 결정, 2026-12-17): fix=항상 같게(영문 고정 문장 l.en으로 모든 컷 프롬프트 끝에 글자 그대로 붙음) / 아니면 컷에 맞게(기본 방향만, 컷마다 다시 씀).
   const LK_PARTS=[
-    {k:"tone",label:"톤앤매너",hint:"색 팔레트 · 채도 · 색온도 · 분위기",ph:"예: 저채도 청록과 주황 대비, 차가운 색온도, 쓸쓸하고 조용한 분위기"},
-    {k:"light",label:"조명",hint:"빛의 부드러움 · 세기 · 방향 · 대비",ph:"예: 낮은 키 조명, 강한 역광, 그림자 없는 확산광"},
-    {k:"camera",label:"카메라 · 렌즈",hint:"카메라·필름 종류 · 렌즈 성격 · 심도",ph:"예: 35mm 필름 카메라 느낌, 아나모픽 렌즈의 타원 보케, 얕은 심도"},
-    {k:"color",label:"색 처리",hint:"로그·필름 스톡 느낌 · 계조 · 하이라이트",ph:"예: 로그로 찍어 보정한 듯한 넓은 계조, 필름 프린트 느낌, 부드럽게 넘어가는 하이라이트"},
-    {k:"texture",label:"질감",hint:"필름 그레인 · 선명도 · 빛 번짐",ph:"예: 고운 필름 그레인, 살짝 무른 선명도, 약한 할레이션"},
-    {k:"people",label:"인물 표현",hint:"피부 질감·톤 · 실사 정도 · 분장 · 연기 톤",ph:"예: 모공이 보이는 사실적인 피부, 옅은 분장, 절제된 표정 연기"}];
+    {k:"camera",fix:true,label:"카메라 · 렌즈",hint:"카메라·필름 종류 · 렌즈 성격(아나모픽, 보케, 왜곡)",ph:"예: 35mm 필름 카메라 느낌, 아나모픽 렌즈의 타원 보케, 가장자리 약한 왜곡"},
+    {k:"color",fix:true,label:"색 처리",hint:"로그·필름 스톡 느낌 · 계조 · 하이라이트",ph:"예: 로그로 찍어 보정한 듯한 넓은 계조, 필름 프린트 느낌, 부드럽게 넘어가는 하이라이트"},
+    {k:"texture",fix:true,label:"질감",hint:"필름 그레인 · 선명도 · 빛 번짐",ph:"예: 고운 필름 그레인, 살짝 무른 선명도, 약한 할레이션"},
+    {k:"people",fix:true,label:"인물 표현",hint:"피부 질감·톤 · 실사 정도 · 분장 · 연기 톤",ph:"예: 모공이 보이는 사실적인 피부, 옅은 분장, 절제된 표정 연기"},
+    {k:"tone",label:"톤앤매너",hint:"기본 팔레트 · 채도 · 색온도 · 분위기",ph:"예: 저채도 청록과 주황 대비, 차가운 색온도, 쓸쓸하고 조용한 분위기"},
+    {k:"light",label:"조명",hint:"기본 방향 · 시간대·장소는 컷마다",ph:"예: 대체로 부드럽고 대비 낮은 빛, 그림자는 검게 뭉개지지 않게"},
+    {k:"dof",label:"심도 · 초점거리",hint:"기본 경향 · 컷의 사이즈를 따라가요",ph:"예: 대체로 얕은 심도, 클로즈업은 망원 느낌, 풀샷은 표준 렌즈 느낌"}];
+  const LK_FIX=LK_PARTS.filter(x=>x.fix), LK_FLEX=LK_PARTS.filter(x=>!x.fix);
   const LK_ETC={k:"etc",label:"그 밖에",hint:"예전 설명 · 위 칸으로 옮겨도 돼요"};
   function lkParts(l){ const p=(l&&l.parts&&typeof l.parts==="object")?l.parts:{}; const o={}; LK_PARTS.concat([LK_ETC]).forEach(x=>{ o[x.k]=String(p[x.k]||""); }); return o; }
   // 항목 글을 프롬프트용 한 덩어리(desc)로 합친다: "톤앤매너: …" 줄들.
   function lkCompose(p){ return LK_PARTS.map(x=>{ const v=String(p[x.k]||"").trim(); return v?x.label.replace(" · ","·")+": "+v:""; }).filter(Boolean)
     .concat(String(p.etc||"").trim()?[String(p.etc).trim()]:[]).join("\n"); }
+  // parts 없이 desc만 남은 룩(예전 앱이 저장하며 parts를 빠뜨린 경우 포함): "톤앤매너: …" 줄을 항목으로 되살린다.
+  function lkPartsFromDesc(desc){ const o={}, rest=[], lab=t=>String(t).replace(/\s/g,"");
+    String(desc||"").split("\n").forEach(line=>{ const m=line.match(/^\s*([^:：]{2,12})\s*[:：]\s*(.*)$/), x=m&&LK_PARTS.find(y=>lab(y.label)===lab(m[1]));
+      if(x&&!o[x.k])o[x.k]=m[2].trim(); else if(line.trim())rest.push(line.trim()); });
+    if(rest.length)o.etc=rest.join("\n"); return o; }
   function lkSetParts(l,p){ l.parts=lkParts({parts:p}); l.desc=lkCompose(l.parts); }
+  // '항상 같게' 묶음: 한국어 글(+피할 것), 그 지문, 영문 고정 문장이 한국어보다 뒤처졌는지
+  function lkFixedKo(l){ const p=lkParts(l);
+    return LK_FIX.map(x=>{ const v=lkClean(p[x.k]); return v?x.label.replace(" · ","·")+": "+v:""; }).filter(Boolean)
+      .concat(lkClean(l&&l.avoid)?["피할 것: "+lkClean(l.avoid)]:[]).join("\n"); }
+  function lkFixSig(l){ return ipHash(lkFixedKo(l)); }
+  function lkEnStale(l){ return !!(l&&String(l.en||"").trim()&&l.enSig!==lkFixSig(l)); }
+  // 적용 룩의 영문 고정 문장(없으면 "")
+  function lookFixedEn(){ const l=curLook(); return l?lkClean(l.en):""; }
+  // 컷의 그림 프롬프트 + 룩 고정 문장(복사·밖의 생성 사이트용 전체 프롬프트)
+  function imgPromptFull(ip){ ip=String(ip||"").trim(); const en=lookFixedEn(); return ip&&en&&!ip.includes(en)?ip+"\n\n"+en:ip; }
   const lkAiCache={};
   const LK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>';
   const CUT_DEF_DUR=3;   // 길이를 정하지 않은 컷을 타임라인에서 몇 초로 칠지(컷 카드에도 흐리게 표시)
@@ -98,7 +116,7 @@
   function assetSheetBlock(sc){
     const a=sceneAssets(sc), p=[];
     const fa=frameAspect(sc); p.push("[화면비] "+fa.raw+" — 모든 컷·이미지·영상의 구도를 이 비율 기준으로 잡을 것");
-    if(a.style)p.push("[룩 가이드 — 작품 공통 룩(톤앤매너·조명·카메라·렌즈·색 처리·질감·인물 표현). 모든 장면·컷에 반드시 지킬 것. 장면 룩이 따로 있으면 이 위에 덧붙여 따른다. 화면비는 위 [화면비]만 따르고 룩에서 가져오지 않는다]\n"+a.style);
+    if(a.style)p.push("[룩 가이드 — 작품 공통 룩. '항상 같게'는 모든 컷에 똑같이, '컷에 맞게'는 그 방향 안에서 컷마다 맞춰 반드시 지킬 것. 장면 룩이 따로 있으면 이 위에 덧붙여 따른다. 화면비는 위 [화면비]만 따르고 룩에서 가져오지 않는다]\n"+a.style);
     if(a.chars.length)p.push("[등장인물 시트 — 외형·의상·헤어를 모든 컷에서 똑같이 유지]\n"+a.chars.map(c=>"- "+c.name+": "+(String(c.prompt||"").trim()||"(묘사 없음)")).join("\n"));
     if(a.loc)p.push("[장소 시트 — 공간 구조·소품·분위기를 유지]\n- "+a.loc.name+": "+(String(a.loc.prompt||"").trim()||"(묘사 없음)"));
     return p.length?"\n\n"+p.join("\n\n"):"";
@@ -1944,7 +1962,7 @@
   const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
   const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 나누기", apply:applyScenesTask},
     split:{label:"컷 나누기", apply:applySplitTask}, frames:{label:"그림 생성", apply:applyFramesTask},
-    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"그림 프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask}, asset:{label:"자산 묘사", apply:applyAssetTask}, lookdesc:{label:"룩 설명", apply:applyLookDescTask} };
+    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"그림 프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask}, asset:{label:"자산 묘사", apply:applyAssetTask}, lookdesc:{label:"룩 설명", apply:applyLookDescTask}, looken:{label:"룩 영문", apply:applyLookEnTask} };
   const NOTE_GUIDE="사용자가 EPICREW 앱에서 남긴 자유 요청이다. 아래 [앱 위치]의 작품·장면을 대상으로 요청을 처리하라. "+
     "필요하면 `python3 tools/epicrew_cloud.py project <작품 id>`로 작품 내용을 읽어 참고한다. 작품 데이터는 직접 고치지 말고, "+
     "사용자가 바로 읽을 결과(다듬은 글·아이디어·목록 등)를 한국어로 reply에 적는다. "+
@@ -2188,6 +2206,11 @@
       pick(d.projectCast,d.projectLocs); Store.setItem(PDATA_PREFIX+t.projectId, JSON.stringify(d)); }
     return (t.assetName||"")+" 묘사";
   }
+  // 영문 고정 문장 쓰는 법(lookdesc·looken 공용)
+  const LK_EN_RULE="en(영문 프롬프트): '항상 같게' 항목(카메라·렌즈, 색 처리, 질감, 인물 표현)과 피할 것을 이미지 생성 프롬프트용 영어로 옮긴 문장. "+
+    "모든 컷의 영어 그림 프롬프트 끝에 글자 그대로 붙으므로, 어느 컷에 붙어도 맞게 특정 장면·시간대·인물·사물·구도는 쓰지 않는다. "+
+    "한국어의 뜻을 더하거나 빼지 않고 옮긴다. 짧은 구를 쉼표로 이은 한 문단(25~70단어) + 피할 것이 있으면 줄을 바꿔 'Avoid: …' 한 문장. "+
+    "화면비·해상도·'aspect ratio'는 쓰지 않는다. 비어 있는 항목은 넣지 않는다";
   // 룩 설명 담기: 룩의 참고 이미지를 보고 룩 설명·피할 것을 써 달라고 한다. 결과 {"desc": "룩 설명", "avoid": "피할 것"}
   function lkDescBusy(id){ return ctasks.some(t=>(t.status==="pending"||t.status==="draft"||t.status==="done")&&t.kind==="lookdesc"&&t.lookId===id&&t.projectId===curProjectId); }
   async function delegateLookDesc(id){
@@ -2197,7 +2220,7 @@
     if(!(await ctNeedCloud()))return;
     if(lkDescBusy(id)){ openTodo(); toast("이 룩 설명은 이미 할 일 목록에 있어요."); return; }
     const had=String(l.desc||"").trim()||String(l.avoid||"").trim();
-    if(had&&!(await confirmDialog("Claude가 써 오면 지금 적힌 룩 항목과 피할 것은 새 글로 바뀌어요. 할 일 목록에 담을까요?","담기")))return;
+    if(had&&!(await confirmDialog("Claude가 써 오면 지금 적힌 룩 항목·피할 것·영문 프롬프트는 새 글로 바뀌어요. 할 일 목록에 담을까요?","담기")))return;
     showBusy("참고 이미지 준비 중…");
     const refs=[]; try{ for(const r of l.refs.slice(0,LK_AI_REFS)){ const d=await lkSmall(r.mid); if(d)refs.push(d); } }catch(_){}
     hideBusy();
@@ -2207,26 +2230,29 @@
       guide:"이 할 일에 붙은 룩 참고 이미지(lookRefs) "+refs.length+"장을 먼저 모두 열어 보고, 이 작품의 그림·영상에 공통으로 쓸 '룩'을 글로 정리한다. "+
         "그림에 무엇이 나오는지(인물·장소·사물·이야기)는 적지 않고, 어떻게 보이는지만 적는다.\n"+
         "항목마다 한국어 1~2문장(또는 쉼표로 이은 짧은 말)으로, 그림 프롬프트에 그대로 붙여도 되게 구체적으로 쓴다. 여러 장이 서로 다르면 공통점을 중심으로 쓴다. 이미지에서 알 수 없는 항목은 빈 문자열로 둔다.\n"+
-        LK_PARTS.map(x=>"- "+x.k+"("+x.label+"): "+x.hint).join("\n")+"\n"+
+        "항목은 두 묶음이다. [항상 같게]는 작품 내내 같은 것(모든 컷에 같은 문장으로 붙음), [컷에 맞게]는 기본 방향만(컷마다 시간대·장소·사이즈에 맞춰 다시 씀). "+
+        "그래서 [컷에 맞게]에는 특정 시간대·장소가 아니라 이 룩의 경향(예: '대체로 부드럽고 대비 낮은 빛')을 쓴다.\n"+
+        "[항상 같게]\n"+LK_FIX.map(x=>"- "+x.k+"("+x.label+"): "+x.hint).join("\n")+"\n[컷에 맞게]\n"+LK_FLEX.map(x=>"- "+x.k+"("+x.label+"): "+x.hint).join("\n")+"\n"+
         "  · color(색 처리)의 로그·필름 스톡·계조는 실제 파일 규격이 아니라 '로그로 찍어 보정한 듯한 넓은 계조'처럼 보이는 느낌으로 쓴다.\n"+
         "  · people(인물 표현)은 특정 인물의 생김새·의상이 아니라 사람이 어떻게 그려지는지(피부 질감·톤, 실사 정도, 분장, 표정·연기 톤)만 쓴다. 사람이 없으면 빈 문자열.\n"+
         "avoid(피할 것): 이 룩을 깨뜨리는 것을 쉼표로 이어 짧게(예: 만화풍, 과한 채도, 글자, 워터마크). 5~10개.\n"+
+        LK_EN_RULE+".\n"+
         "★ "+LK_SCOPE+". 참고 이미지의 가로세로 비율·레터박스(검은 띠)·크기를 보고 화면비나 해상도를 어느 칸에도 쓰지 않는다.\n"+
         "사용자의 memo가 있으면 그것을 우선한다.",
       prompt:"[작품] "+((projectTitle||"").trim()||"(제목 없음)")+(projectMeta.logline?"\n로그라인: "+projectMeta.logline:"")+(projectMeta.genre?"\n장르: "+projectMeta.genre:"")+
         "\n\n[룩] "+(l.name||"룩")+(String(l.desc||"").trim()?"\n지금 룩 설명:\n"+String(l.desc).trim():"")+(String(l.avoid||"").trim()?"\n지금 피할 것: "+String(l.avoid).trim():""),
-      output:"JSON 객체 {"+LK_PARTS.map(x=>"\""+x.k+"\": \""+x.label+"\"").join(", ")+", \"avoid\": \"피할 것(쉼표로 이음)\"}"},
-      "할 일 목록에 담았어요. ‘전달하기’를 누르면 Claude가 참고 이미지를 보고 써 줘요.");
+      output:"JSON 객체 {"+LK_PARTS.map(x=>"\""+x.k+"\": \""+x.label+"\"").join(", ")+", \"avoid\": \"피할 것(쉼표로 이음)\", \"en\": \"영문 프롬프트(항상 같게 + Avoid)\"}"},
+      "할 일 목록에 담았어요. ‘전달하기’를 누르면 Claude가 참고 이미지를 보고 항목과 영문 프롬프트를 써 줘요.");
     if($("#lookpage").classList.contains("show"))renderLookPage();
   }
   function applyLookDescTask(t){
-    const r=t.result||{}, a=lkClean(r.avoid), np={};
+    const r=t.result||{}, a=lkClean(r.avoid), en=lkClean(r.en), np={};
     LK_PARTS.forEach(x=>{ np[x.k]=lkClean(r[x.k]); });
     if(!LK_PARTS.some(x=>np[x.k])&&lkClean(r.desc))np.etc=lkClean(r.desc);   // 옛 형식 {"desc"}도 받음
     const has=Object.values(np).some(Boolean);
     if(!has&&!a)throw new Error("Claude가 보낸 룩 설명이 비어 있어요.");
     const put=meta=>{ const l=meta&&Array.isArray(meta.looks)&&meta.looks.find(x=>x.id===t.lookId);
-      if(!l)throw new Error("그 룩을 찾을 수 없어요(지워졌을 수 있어요)."); if(has)lkSetParts(l,np); if(a)l.avoid=a; l.ts=Date.now(); return l; };
+      if(!l)throw new Error("그 룩을 찾을 수 없어요(지워졌을 수 있어요)."); if(has)lkSetParts(l,np); if(a)l.avoid=a; if(en){ l.en=en; l.enSig=lkFixSig(l); } l.ts=Date.now(); return l; };
     if(t.projectId===curProjectId){
       if(lkView===t.lookId)lkFlush();
       const before=lookSig(); put(projectMeta);
@@ -2235,7 +2261,36 @@
     } else { const pd=readProjectData(t.projectId); if(!pd)throw new Error("작품을 찾을 수 없어요.");
       const l=put(pd.projectMeta); if(pd.projectMeta.lookId===l.id)pd.projectMeta.seriesStyle=String(l.desc||"").trim();
       Store.setItem(PDATA_PREFIX+t.projectId, JSON.stringify(pd)); }
-    return "룩 ‘"+(t.lookName||"룩")+"’ 설명"+(a?"·피할 것":"");
+    return "룩 ‘"+(t.lookName||"룩")+"’ 설명"+(a?"·피할 것":"")+(en?"·영문":"");
+  }
+  // 영문 고정 문장 담기: '항상 같게' 한글 항목과 피할 것을 영어 한 문단으로. 결과 {"en": "…"}
+  async function delegateLookEn(id){
+    const l=(projectMeta.looks||[]).find(x=>x.id===id); if(!l)return;
+    lkFlush();
+    const ko=lkFixedKo(l); if(!ko){ toast("‘항상 같게’ 칸을 먼저 채워 주세요.",true); return; }
+    if(!(await ctNeedCloud()))return;
+    if(lkEnBusy(id)){ openTodo(); toast("이 룩 영문은 이미 할 일 목록에 있어요."); return; }
+    if(String(l.en||"").trim()&&!lkEnStale(l)&&!(await confirmDialog("지금 영문 프롬프트는 Claude가 새로 쓴 글로 바뀌어요. 할 일 목록에 담을까요?","담기")))return;
+    const title=((projectTitle||"").trim()||"작품")+" · 룩 ‘"+(l.name||"룩")+"’ 영문 프롬프트";
+    await ctAdd({kind:"looken",lookId:l.id,lookName:l.name||"룩",fixSig:lkFixSig(l),projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",title,
+      guide:"룩 가이드의 '항상 같게' 묶음(한국어)을 영어 고정 문장 하나로 옮긴다. 이 문장은 이 작품 모든 컷의 영어 그림 프롬프트 끝에 글자 그대로 붙는다.\n"+LK_EN_RULE+".\n"+
+        (String(l.en||"").trim()?"지금 영문이 있으면 바뀐 한국어에 맞게 고치되, 한국어와 맞는 부분의 표현은 되도록 그대로 둔다.\n":"")+"사용자의 memo가 있으면 그것을 우선한다.",
+      prompt:"[룩] "+(l.name||"룩")+"\n[항상 같게 — 한국어]\n"+ko+(String(l.en||"").trim()?"\n\n[지금 영문]\n"+String(l.en).trim():""),
+      output:"JSON 객체 {\"en\": \"영문 프롬프트(한 문단 + 줄 바꿔 Avoid: …)\"}"},
+      "할 일 목록에 담았어요. ‘전달하기’를 누르면 Claude가 영문 프롬프트를 써 줘요.");
+    lkEnPaint();
+  }
+  function applyLookEnTask(t){
+    const en=lkClean((t.result||{}).en); if(!en)throw new Error("Claude가 보낸 영문이 비어 있어요.");
+    const put=meta=>{ const l=meta&&Array.isArray(meta.looks)&&meta.looks.find(x=>x.id===t.lookId);
+      if(!l)throw new Error("그 룩을 찾을 수 없어요(지워졌을 수 있어요)."); l.en=en; l.enSig=t.fixSig||lkFixSig(l); l.ts=Date.now(); return l; };
+    if(t.projectId===curProjectId){
+      if(lkView===t.lookId)lkFlush();
+      put(projectMeta); persistLocal();
+      if($("#lookpage").classList.contains("show"))renderLookPage(); renderPlanLook();
+    } else { const pd=readProjectData(t.projectId); if(!pd)throw new Error("작품을 찾을 수 없어요.");
+      put(pd.projectMeta); Store.setItem(PDATA_PREFIX+t.projectId, JSON.stringify(pd)); }
+    return "룩 ‘"+(t.lookName||"룩")+"’ 영문 프롬프트";
   }
   // 장면 분석 담기: 앱의 '장면 분석'과 같은 지침·입력(지금 스토리 전체)을 담는다.
   async function delegateScenes(){
@@ -2400,7 +2455,8 @@
   const IMGPROMPT_SYS="너는 영화 스토리보드 아티스트이자 이미지 생성 프롬프트 작가다. 아래 컷마다 스토리보드 그림 한 장을 만들 이미지 생성용 프롬프트를 영어로 쓴다. "+
     "사용자가 Higgsfield·Midjourney·Nano Banana 같은 이미지 생성 사이트에 그대로 붙여넣어 쓸 수 있어야 한다.\n"+
     "- 컷마다 영어 한 문단, 40~90단어. 순서: 샷 사이즈·카메라 앵글 → 인물(이름보다 외형 묘사 위주, [등장인물 시트]의 나이·외형·헤어·의상 핵심 단어를 넣는다) → 행동·표정·자세 → 장소·배경([장소 시트] 반영) → 조명·색감·분위기(장면 공통 룩) → 그림 스타일.\n"+
-    "- 그림 스타일: [룩 가이드]이 있으면 그 내용을 영어로 옮겨 반영하고, 없으면 'cinematic storyboard frame, film still' 느낌으로.\n"+
+    "- 그림 스타일: [룩 가이드]의 [컷에 맞게] 항목(톤앤매너·조명·심도·초점거리)을 이 컷의 시간대·장소·사이즈에 맞춰 그 방향 안에서 영어로 써 넣는다. "+
+      "[항상 같게]에 영문 고정 문장이 있으면 그 내용은 프롬프트에 쓰지 않는다(앱이 끝에 글자 그대로 붙임). 영문 고정 문장이 없으면 [항상 같게] 한국어를 뜻 그대로 영어로 옮겨 넣는다. 룩이 없으면 'cinematic storyboard frame, film still' 느낌으로.\n"+
     "- 정지 그림 한 장이다. 카메라 무빙은 그 움직임이 시작되는 순간의 구도로만 표현한다.\n"+
     "- 대사는 표정·감정을 정하는 참고로만 쓰고, 글자·자막·말풍선·워터마크는 넣지 않는다(no text).\n"+
     "- 같은 장면의 컷끼리 인물 외형·의상·장소·조명은 똑같은 영어 표현으로 반복해 일관성을 지킨다.\n"+
@@ -2637,7 +2693,7 @@
     sel.hidden=!show||$("#ai-pane-todo").hidden;
   }
   function ctPaint(){
-    ctMarkSoon(); if(typeof lkAiPaint==="function")lkAiPaint();
+    ctMarkSoon(); if(typeof lkAiPaint==="function"){ lkAiPaint(); lkEnPaint(); }
     const drafts=ctDrafts(), pend=ctasks.filter(t=>t.status==="pending"), rest=ctasks.filter(t=>t.status!=="draft"&&t.status!=="pending").sort((a,b)=>(b.doneAt||b.createdAt||0)-(a.doneAt||a.createdAt||0));
     const n=$("#ai-todo-n"); if(n){ const c=drafts.length+pend.length; n.hidden=!c; n.textContent=c; }
     const pill=$("#ctask-pill"); if(pill){ pill.hidden=!pend.length; $("#ctask-pill-t").textContent="Claude 작업 대기 "+pend.length+"개"; }
@@ -2675,7 +2731,7 @@
     const g={editor:false,allScenes:false,scenes:[],sceneCuts:[],cuts:[],assets:[]};
     if(t.projectId!==curProjectId||t.target==="shot"||t.target==="files"||t.target==="refs")return g;
     if(t.kind==="asset"){ g.assets.push(t.assetId); return g; }
-    if(t.kind==="lookdesc"){ if(lkView===t.lookId)g.look=true; return g; }
+    if(t.kind==="lookdesc"||t.kind==="looken"){ if(lkView===t.lookId)g.look=true; return g; }
     if(t.docId&&t.docId!==activeId)return g;
     const d=active(), arr=t.sceneId&&d&&d.cutsByScene?d.cutsByScene[t.sceneId]:null;
     switch(t.kind){
@@ -2735,7 +2791,7 @@
     if(t.target==="shot"){ if(/^data:image\//.test(t.shot||""))openLightbox('<img alt="" src="'+t.shot+'" style="max-width:100%;max-height:100%;display:block;margin:auto">'); return; }
     if(t.projectId!==curProjectId){ toast("다른 작품("+(t.projectTitle||"")+")의 할 일이에요. 그 작품을 열면 보여 드릴게요."); return; }
     if(t.kind==="asset"){ openCastPage("assets"); renderTree(); }
-    else if(t.kind==="lookdesc"){ if(!(projectMeta.looks||[]).some(x=>x.id===t.lookId)){ toast("그 룩을 찾을 수 없어요(지워졌을 수 있어요).",true); return; } openLookPage(t.lookId); }
+    else if(t.kind==="lookdesc"||t.kind==="looken"){ if(!(projectMeta.looks||[]).some(x=>x.id===t.lookId)){ toast("그 룩을 찾을 수 없어요(지워졌을 수 있어요).",true); return; } openLookPage(t.lookId); }
     else {
       if(t.docId&&t.docId!==activeId){ if(!scenarios.some(d=>d.id===t.docId)){ toast("그 에피소드를 찾을 수 없어요(지워졌을 수 있어요).",true); return; } switchScenario(t.docId); }
       const sc=t.sceneId&&scenes.find(s=>s.id===t.sceneId);
@@ -5341,6 +5397,9 @@
     box.innerHTML=h;
     const ub=$("#sse-up"); if(ub)ub.addEventListener("click",()=>{ if(sseIdx>=0)sbUpPick([sseIdx]); });
   }
+  // 그림 프롬프트 아래 '룩 고정 문장' 안내(적용 룩에 영문 고정 문장이 있을 때만)
+  function sseFixPaint(){ const b=$("#sse-imgp-fix"); if(!b)return; const en=lookFixedEn(), l=curLook();
+    b.hidden=!en; b.innerHTML=en?'<span class="k">＋ 룩 고정 문장</span> <span class="v" title="'+fpA(en)+'">'+esc(en)+'</span><span class="s">룩 ‘'+esc((l&&l.name)||"룩")+'’ · 그림을 만들거나 복사할 때 끝에 그대로 붙어요</span>':""; }
   function sseFillImgPrompt(){ const {c}=sseCtx(); const b=$("#sse-imgp"); if(c&&b){ b.value=c.imgPrompt||""; if(sseCur&&sseCur.cut===c&&sseCur.orig)sseCur.orig.imgp=c.imgPrompt||""; renderSseTabs(); } }
   /* 컷 편집 탭: 브라우저처럼 컷을 여러 개 열어 두고 오간다.
      - 탭은 컷 "객체"를 기억한다(번호가 아니라) → 순서가 바뀌어도 같은 컷, 지워지면 탭도 사라진다. 이름(S01 C03)은 그때그때 새로 읽는다.
@@ -5391,7 +5450,7 @@
       $("#sse-desc").value=v.desc; $("#sse-shot").value=v.shot; $("#sse-camera").value=v.camera; $("#sse-dur").value=v.dur;
       $("#sse-dialogue").value=v.dialogue; $("#sse-notes").value=v.notes;
       const ip=$("#sse-imgp"); if(ip)ip.value=v.imgp;
-      sseRenderPreview();
+      sseFixPaint(); sseRenderPreview();
       renderCamDiagram();
       ssePromptMode=v.promptMode==="manual"?"manual":"auto";
       const pb=$("#sse-prompt"); if(pb)pb.value=(ssePromptMode==="manual")?v.prompt:"";
@@ -5475,7 +5534,7 @@
       as.addEventListener("drop",e=>{ as.classList.remove("drop"); const f=e.dataTransfer&&e.dataTransfer.files; if(!f||!f.length||sseIdx<0)return; e.preventDefault(); e.stopPropagation(); sbUpOpen(f,[sseIdx]); });
     }
     const cam=$("#sse-camera"); if(cam)cam.addEventListener("input",renderCamDiagram);
-    const ipc=$("#sse-imgp-copy"); if(ipc)ipc.addEventListener("click",async()=>{ const v=($("#sse-imgp").value||"").trim(); if(!v){toast("복사할 프롬프트가 없어요.",true);return;} const ok=await copyText(v); toast(ok?"그림 프롬프트를 복사했어요.":"복사하지 못했어요.",!ok); });
+    const ipc=$("#sse-imgp-copy"); if(ipc)ipc.addEventListener("click",async()=>{ const v=($("#sse-imgp").value||"").trim(); if(!v){toast("복사할 프롬프트가 없어요.",true);return;} const full=imgPromptFull(v), ok=await copyText(full); toast(ok?(full!==v?"그림 프롬프트를 룩 고정 문장까지 함께 복사했어요.":"그림 프롬프트를 복사했어요."):"복사하지 못했어요.",!ok); });
     const ipm=$("#sse-imgp-make"); if(ipm)ipm.addEventListener("click",e=>{ const i=sseIdx; if(i<0)return; const c=swCutArr()[i]; if(!c)return;
       // 지금 고친 설명·컷을 먼저 반영해야 그 내용으로 프롬프트를 만든다
       c.description=$("#sse-desc").value.trim(); c.shot=$("#sse-shot").value.trim(); c.camera=$("#sse-camera").value.trim(); c.dialogue=$("#sse-dialogue").value.trim(); persistLocal();
@@ -8076,7 +8135,8 @@
       if(old){ const id="lk_base"; m.looks.push({id,name:"기본 룩",parts:{etc:old},avoid:"",refs:[],ts:Date.now()}); m.lookId=id; }
     }
     m.looks=m.looks.filter(x=>x&&x.id).map(x=>{ const l={id:x.id,name:String(x.name||"룩"),desc:"",avoid:String(x.avoid||""),refs:(Array.isArray(x.refs)?x.refs:[]).filter(r=>r&&r.mid),ts:x.ts||0};
-      lkSetParts(l,(x.parts&&typeof x.parts==="object")?x.parts:{etc:String(x.desc||"")});   // 예전 한 칸 설명은 '그 밖에'로
+      if(String(x.en||"").trim()){ l.en=String(x.en); l.enSig=String(x.enSig||""); }   // 영문 고정 문장('항상 같게')과 그때의 한국어 지문
+      lkSetParts(l,(x.parts&&typeof x.parts==="object")?x.parts:lkPartsFromDesc(x.desc));   // parts가 없으면 desc의 "항목: …" 줄에서 되살리고, 나머지는 '그 밖에'로
       return l; });
     if(m.lookId&&!m.looks.some(x=>x.id===m.lookId))m.lookId="";
     if(m.lookId==null)m.lookId="";
@@ -8085,11 +8145,25 @@
   function curLook(){ const m=projectMeta; return (m&&Array.isArray(m.looks)&&m.lookId)?m.looks.find(x=>x.id===m.lookId)||null:null; }
   function lookSync(){ const l=curLook(); projectMeta.seriesStyle=l?String(l.desc||"").trim():""; }
   // 프롬프트에 넣을 룩 글(적용 룩이 없거나 설명이 비면 "")
+  /* 프롬프트에 넣을 룩 글(적용 룩이 없거나 비면 "").
+     - 항상 같게: 영문 고정 문장(l.en)이 있으면 그 문장을 영어 그림 프롬프트 끝에 글자 그대로 붙인다(컷 프롬프트 본문엔 다시 쓰지 않음).
+       없으면 한국어 항목을 뜻 그대로 영어로 옮겨 쓴다(예전 방식).
+     - 컷에 맞게: 톤앤매너·조명·심도·초점거리는 기본 방향만. 컷마다 시간대·장소·사이즈에 맞춰 그 방향 안에서 영어로 다시 쓴다. */
   function lookPromptText(){ const l=curLook(); if(!l)return "";
-    const d=lkClean(l.desc), a=lkClean(l.avoid), n=(l.refs||[]).length;
-    if(!d&&!a&&!n)return "";
-    return "룩 이름: "+(l.name||"룩")+(d?"\n"+d:"")+(a?"\n[피할 것(네거티브)] "+a+"\n("+LK_AVOID_RULE+")":"")+(n?"\n(참고 이미지 "+n+"장이 함께 있으면 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고하고, 내용·구도·인물의 생김새·화면비·해상도는 따라 하지 않는다)":"")+"\n("+LK_SCOPE+")"; }
-  function lookSig(){ const l=curLook(); return ipHash(l?(String(l.desc||"").trim()+(String(l.avoid||"").trim()?"\u0002"+String(l.avoid).trim():"")+"\u0001"+(l.refs||[]).map(r=>r.mid).join(",")):""); }
+    const p=lkParts(l), en=lkClean(l.en), fixKo=lkFixedKo(l), n=(l.refs||[]).length;
+    const flex=LK_FLEX.map(x=>{ const v=lkClean(p[x.k]); return v?x.label.replace(" · ","·")+": "+v:""; }).filter(Boolean).concat(lkClean(p.etc)?[lkClean(p.etc)]:[]).join("\n");
+    if(!en&&!fixKo&&!flex&&!n)return "";
+    let out="룩 이름: "+(l.name||"룩");
+    if(en) out+="\n[항상 같게 — 영문 고정 문장. 영어 그림 프롬프트(imgPrompt)를 쓸 때는 이 내용을 본문에 다시 쓰지 않는다. 앱이 복사·생성 때 프롬프트 끝에 글자 그대로 붙인다. "+
+      "그림을 직접 만들 때(SVG·밖의 생성 사이트)는 컷 프롬프트 끝에 이 문장을 한 글자도 바꾸지 않고 그대로 붙여 쓴다. 'Avoid:' 부분은 모델에 네거티브 칸이 있으면 거기에 넣어도 된다]\n"+en;
+    else if(fixKo) out+="\n[항상 같게 — 모든 컷에 똑같이. 영어로는 뜻 그대로 옮기고 컷마다 표현을 바꾸지 않는다]\n"+fixKo+(lkClean(l.avoid)?"\n("+LK_AVOID_RULE+")":"");
+    if(flex) out+="\n[컷에 맞게 — 기본 방향. 컷마다 시간대·장소·컷 사이즈에 맞춰 이 방향 안에서 영어로 다시 써서 프롬프트 본문(조명·색감·렌즈 부분)에 넣는다]\n"+flex;
+    if(n) out+="\n(참고 이미지 "+n+"장이 함께 있으면 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고하고, 내용·구도·인물의 생김새·화면비·해상도는 따라 하지 않는다)";
+    return out+"\n("+LK_SCOPE+")"; }
+  // 룩 지문: 컷 프롬프트 본문에 들어가는 것만(컷에 맞게 항목·참고 이미지, 영문 고정 문장이 없으면 '항상 같게' 한국어도). 영문 고정 문장은 끝에 붙기만 하니 바뀌어도 컷 프롬프트를 다시 쓰지 않는다.
+  function lookSig(){ const l=curLook(); if(!l)return ipHash("");
+    const p=lkParts(l), flex=LK_FLEX.concat([LK_ETC]).map(x=>String(p[x.k]||"").trim()).join("\u0003");
+    return ipHash(flex+"\u0001"+(l.refs||[]).map(r=>r.mid).join(",")+(String(l.en||"").trim()?"\u0004en":"\u0002"+lkFixedKo(l))); }
   // AI가 쓴 그림 프롬프트 중 지금 룩과 다른 룩으로 쓴 것(다음 그림 때 새로 씀)
   function lookStaleCount(){ let n=0; const s=lookSig();
     scenarios.forEach(d=>Object.values(d.cutsByScene||{}).forEach(arr=>(arr||[]).forEach(c=>{ const a=c&&c.imgPromptAuto; if(a&&!a.manual&&a.l!=null&&a.l!==s&&String(c.imgPrompt||"").trim())n++; })));
@@ -8169,12 +8243,21 @@
   }
   // '참고 이미지로 설명 써 줘' 줄: 할 일에 담겨 있으면 안내 글로 바뀐다(할 일 목록이 바뀌면 이 줄만 다시 그림)
   function lkAiHTML(id){ return lkDescBusy(id)?'<span class="lk-ai-on">✦ 할 일 목록에 담겨 있어요. Claude가 처리하면 아래 칸이 채워져요.</span>'
-    :'<button class="fp-btn" data-lkaidesc="1">✦ 참고 이미지로 설명 써 줘</button><span>Claude가 그림을 보고 아래 항목과 피할 것을 채워 줘요</span>'; }
+    :'<button class="fp-btn" data-lkaidesc="1">✦ 참고 이미지로 설명 써 줘</button><span>Claude가 그림을 보고 아래 항목·피할 것·영문 프롬프트를 채워 줘요</span>'; }
   function lkAiPaint(){ const b=lkView&&document.querySelector("#lk-view .lk-ai"); if(!b)return; const h=lkAiHTML(lkView); if(b.innerHTML!==h)b.innerHTML=h; }
-  function lkPartsHTML(l){ const p=lkParts(l);
-    return '<div class="lk-parts">'+LK_PARTS.concat(String(p.etc||"").trim()?[LK_ETC]:[]).map(x=>
+  function lkPartsHTML(l,list){ const p=lkParts(l);
+    return '<div class="lk-parts">'+list.map(x=>
       '<div class="lk-part"><label class="lk-plbl" for="lk-p-'+x.k+'">'+esc(x.label)+'<span>'+esc(x.hint)+'</span></label>'+
       '<textarea class="lk-in lk-ta xs" id="lk-p-'+x.k+'" data-lkpart="'+x.k+'" rows="2"'+(x.ph?' placeholder="'+fpA(x.ph)+'"':'')+'>'+esc(p[x.k]||"")+'</textarea></div>').join("")+'</div>'; }
+  // 영문 고정 문장 줄: 다시 쓰기 버튼·상태 안내(할 일 목록이 바뀌거나 한글을 고치면 이 줄만 다시 그림)
+  function lkEnBusy(id){ return ctasks.some(t=>(t.status==="pending"||t.status==="draft"||t.status==="done")&&t.kind==="looken"&&t.lookId===id&&t.projectId===curProjectId); }
+  function lkEnHTML(l){
+    if(lkEnBusy(l.id))return '<span class="lk-ai-on">✦ 할 일 목록에 담겨 있어요. Claude가 처리하면 영문이 채워져요.</span>';
+    const has=!!String(l.en||"").trim(), stale=lkEnStale(l), ko=!!lkFixedKo(l);
+    if(!has&&!ko)return '<span>위 칸을 채우면 영어 문장으로 옮겨 저장할 수 있어요.</span>';
+    return '<button class="fp-btn" data-lken="1">✦ '+(has?'영문 다시 써 줘':'영문으로 써 줘')+'</button>'+
+      (stale?'<span class="lk-en-stale">한글 항목이 바뀌었어요. 다시 쓰면 영문도 맞춰져요.</span>':'<span>'+(has?'모든 컷의 그림 프롬프트 끝에 이 문장이 그대로 붙어요. 직접 고쳐도 돼요.':'Claude가 위 한글 항목을 영어 문장으로 옮겨 저장해요.')+'</span>'); }
+  function lkEnPaint(){ const l=lkView&&projectMeta.looks.find(x=>x.id===lkView), b=l&&document.querySelector("#lk-view .lk-en-row"); if(!b)return; const h=lkEnHTML(l); if(b.innerHTML!==h)b.innerHTML=h; }
   function lkEditorHTML(l){
     const on=l.id===projectMeta.lookId, refs=l.refs||[];
     return '<div class="lk-edit"><div class="fp-vbar"><button class="fp-btn" data-lkback="1">‹ 목록으로</button>'+
@@ -8188,10 +8271,16 @@
             '<button class="fp-ab del" data-lkrefdel="'+r.id+'" title="이 이미지 빼기">×</button></div>'; }).join("")+
           (refs.length<LK_MAX_REFS?'<button class="lk-add" data-lkadd="1"><b>＋</b>이미지 올리기</button>':'')+'</div>'+
         (refs.length?'<div class="lk-ai">'+lkAiHTML(l.id)+'</div>':'')+
-        '<div class="lk-lbl lk-sec">룩 설명 <span>칸마다 비워 둬도 돼요 · 화면비·해상도는 작품 정보에서 정해요</span></div>'+
-        lkPartsHTML(l)+
+        '<div class="lk-group"><div class="lk-gh">항상 같게 <span>모든 컷에 똑같은 영어 문장으로 붙어요</span></div>'+
+        lkPartsHTML(l,LK_FIX)+
         '<label class="lk-lbl" for="lk-avoid">피할 것 <span>그림에 나오면 안 되는 것</span></label>'+
         '<textarea class="lk-in lk-ta sm" id="lk-avoid" rows="2" placeholder="예: 만화풍, 과한 채도, 글자, 워터마크">'+esc(l.avoid||"")+'</textarea>'+
+        '<label class="lk-lbl" for="lk-en">영문 프롬프트 <span>실제로 그림 프롬프트에 붙는 문장</span></label>'+
+        '<textarea class="lk-in lk-ta sm lk-en" id="lk-en" rows="3" spellcheck="false" placeholder="아직 없어요. 아래 ‘영문으로 써 줘’를 누르거나 직접 적어 주세요.">'+esc(l.en||"")+'</textarea>'+
+        '<div class="lk-ai lk-en-row">'+lkEnHTML(l)+'</div></div>'+
+        '<div class="lk-group"><div class="lk-gh">컷에 맞게 <span>기본 방향만 적어요 · 컷마다 시간대·장소·사이즈에 맞춰 다시 써요</span></div>'+
+        lkPartsHTML(l,LK_FLEX.concat(String(lkParts(l).etc||"").trim()?[LK_ETC]:[]))+'</div>'+
+        '<div class="lk-foot">칸마다 비워 둬도 돼요 · 화면비·해상도는 작품 정보에서 정해요</div>'+
       '</div></div>';
   }
   // 이름·설명 입력은 바로 저장(잠깐 쉬면 저장, 나갈 때도 저장)
@@ -8203,16 +8292,18 @@
     const p=lkParts(l); document.querySelectorAll("#lk-view [data-lkpart]").forEach(t=>{ if(t.value!==p[t.dataset.lkpart]){ p[t.dataset.lkpart]=t.value; ch=true; } });
     if(ch)lkSetParts(l,p);
     if(av&&av.value!==(l.avoid||"")){ l.avoid=av.value; ch=true; }
+    const en=$("#lk-en");   // 영문을 직접 고치면 그 글이 그대로 쓰인다(지금 한글과 맞는 것으로 봄)
+    if(en&&en.value!==(l.en||"")){ if(en.value.trim()){ l.en=en.value; l.enSig=lkFixSig(l); } else { delete l.en; delete l.enSig; } ch=true; }
     if(ch){ l.ts=Date.now(); lookSync(); persistLocal(); renderTree(); }
   }
-  function lkFinishEdit(){ lkFlush(); const b=lkBefore; lkBefore=lookSig(); if(b!=null&&lkView===projectMeta.lookId)lookChanged(b); }
+  function lkFinishEdit(){ lkFlush(); lkEnPaint(); const b=lkBefore; lkBefore=lookSig(); if(b!=null&&lkView===projectMeta.lookId)lookChanged(b); }
   function lkNew(){
     const before=lookSig(), n=projectMeta.looks.length;
     const l={id:nid("lk"),name:n?"새 룩 "+(n+1):"기본 룩",desc:"",parts:lkParts(null),avoid:"",refs:[],ts:Date.now()};
     projectMeta.looks.push(l);
     if(!projectMeta.lookId)projectMeta.lookId=l.id;   // 첫 룩은 바로 적용
     lookChanged(before); lkView=l.id; renderLookPage(); renderTree();
-    setTimeout(()=>{ const d=$("#lk-p-tone"); if(d)d.focus(); },30);
+    setTimeout(()=>{ const d=$("#lk-p-camera"); if(d)d.focus(); },30);
   }
   function lkApply(id){ const before=lookSig(); lkFlush(); projectMeta.lookId=id||""; const more=lookChanged(before,true); renderLookPage(); renderPlanLook(); renderTree();
     toast((id?"이 룩을 작품에 적용했어요.":"룩 적용을 껐어요.")+(more?" "+more:(id?" 앞으로 만드는 그림 프롬프트·그림에 들어가요.":""))); }
@@ -8269,10 +8360,10 @@
       main:tpPath([(projectTitle||"").trim()||"이 작품","룩 가이드"])+'<div class="tp-desc">'+esc(l.name||"룩")+'</div>'+
         '<div class="tp-meta">'+esc(String(l.desc||"").trim().slice(0,120)||"설명 없음")+(String(l.avoid||"").trim()?' · 피할 것: '+esc(String(l.avoid).trim().slice(0,60)):'')+((l.refs||[]).length?' · 참고 이미지 '+l.refs.length+'장':'')+'</div>' };
   }
-  // 파일로 내보내기·가져오기: {kind:"epicrew-look",version:1,name,desc,parts:{tone,light,camera,color,texture,people,etc},avoid,refs:[{name,type,data}]} (parts 없는 옛 파일은 desc를 '그 밖에'로)  (avoid가 없는 옛 파일도 그대로 읽힘)
+  // 파일로 내보내기·가져오기: {kind:"epicrew-look",version:1,name,desc,parts:{camera,color,texture,people,tone,light,dof,etc},avoid,en(영문 고정 문장),refs:[{name,type,data}]} (parts 없는 옛 파일은 desc를 '그 밖에'로)  (avoid가 없는 옛 파일도 그대로 읽힘)
   function lkExport(id){
     const l=projectMeta.looks.find(x=>x.id===id); if(!l)return; lkFlush();
-    const obj={kind:"epicrew-look",version:1,app:"EPICREW",name:l.name,desc:l.desc,parts:lkParts(l),avoid:l.avoid||"",
+    const obj={kind:"epicrew-look",version:1,app:"EPICREW",name:l.name,desc:l.desc,parts:lkParts(l),avoid:l.avoid||"",en:String(l.en||""),
       refs:(l.refs||[]).map(r=>({name:r.name,type:r.type,data:Store.getItem(FP_MEDIA+r.mid)||""})).filter(r=>r.data)};
     const blob=new Blob([JSON.stringify(obj)],{type:"application/json"}), a=document.createElement("a");
     const d=new Date(), ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
@@ -8285,6 +8376,7 @@
     if(!o||o.kind!=="epicrew-look"){ toast("EPICREW 룩 파일이 아니에요.",true); return; }
     const before=lookSig(), l={id:nid("lk"),name:String(o.name||"가져온 룩").slice(0,80),desc:"",avoid:String(o.avoid||""),refs:[],ts:Date.now()};
     lkSetParts(l,(o.parts&&typeof o.parts==="object")?o.parts:{etc:String(o.desc||"")});
+    if(String(o.en||"").trim()){ l.en=String(o.en); l.enSig=lkFixSig(l); }
     (Array.isArray(o.refs)?o.refs:[]).slice(0,LK_MAX_REFS).forEach(r=>{ const data=String((r&&r.data)||""); if(!/^data:image\//.test(data))return;
       const mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data)return;
       l.refs.push({id:nid("lr"),mid,name:String(r.name||"image"),type:data.slice(5,data.indexOf(";")),size:Math.round((data.length-data.indexOf(",")-1)*0.75)}); });
@@ -8309,9 +8401,9 @@
     imp.addEventListener("change",()=>{ const f=imp.files&&imp.files[0]; imp.value=""; if(f)lkImport(f); });
     fi.addEventListener("change",()=>{ const l=[...(fi.files||[])]; fi.value=""; lkAddRefs(l); });
     $("#lk-crumb").addEventListener("click",e=>{ if(e.target.closest("[data-lkgo]")&&lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } });
-    v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,[data-lkpart],#lk-avoid"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600);
+    v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600);
       if(e.target.id==="lk-name"){ const c=page.querySelector("#lk-crumb .cur"); if(c)c.textContent=e.target.value||"룩"; } });
-    v.addEventListener("focusout",e=>{ if(e.target.closest("#lk-name,[data-lkpart],#lk-avoid"))lkFinishEdit(); });
+    v.addEventListener("focusout",e=>{ if(e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))lkFinishEdit(); });
     v.addEventListener("click",e=>{
       const op=e.target.closest("[data-lkopen]"); if(op){ lkView=op.dataset.lkopen; renderLookPage(); return; }
       if(e.target.closest("[data-lkback]")){ lkFinishEdit(); lkView=null; renderLookPage(); return; }
@@ -8321,6 +8413,7 @@
       if(e.target.closest("[data-lkdel]")){ lkDelete(lkView); return; }
       if(e.target.closest("[data-lkadd]")){ pickFiles(fi); return; }
       if(e.target.closest("[data-lkaidesc]")){ delegateLookDesc(lkView); return; }
+      if(e.target.closest("[data-lken]")){ delegateLookEn(lkView); return; }
       const rd=e.target.closest("[data-lkrefdel]"); if(rd){ e.stopPropagation(); lkRefDel(rd.dataset.lkrefdel); return; }
       const rf=e.target.closest("[data-lkref]"); if(rf){ const im=rf.querySelector("img"); if(im)openLightbox('<img src="'+im.src+'" alt="" style="max-width:100%;max-height:100%;object-fit:contain">'); return; }
     });

@@ -45,13 +45,20 @@
   refs=[{url,title,yt,note}] 이고 prompt의 [대상]에도 적혀 있다. 볼 수 있으면 링크를 보고, 아니면 제목·메모로 처리한다(결과 형식은 note와 같음).
   룩 가이드 참고 이미지(cuts·frames·imgprompts, lookRefs): 작품에 적용한 룩의 참고 이미지. /tmp/epicrew-shots/<id>-look-N.jpg 로 받아
   경로를 출력하니 Read로 먼저 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다(내용·구도·인물 생김새·화면비·해상도는 따라 하지 않음). 룩 글은 prompt의 [룩 가이드]에 있다.
-  ★ 룩 가이드 항목: 톤앤매너·조명·카메라·렌즈(심도)·색 처리(로그·필름 스톡 느낌)·질감(필름 그레인)·인물 표현. 화면비·해상도는 작품 설정([화면비])을 따르고 룩에서 참고하지도 적지도 않는다.
-  룩의 [피할 것(네거티브)]: 그림 모델에 네거티브 프롬프트 칸이 있으면 거기에, 없으면 프롬프트에 "이런 것은 피할 것" 문장으로 섞는다.
-  영어 그림 프롬프트(imgPrompt)를 쓸 때는 끝에 영어 "Avoid: …" 한 문장을 붙인다(밖의 생성 사이트에 복사해도 같이 가게).
+  ★ 룩 가이드는 두 묶음(2026-12-17 사용자 결정). 화면비·해상도는 작품 설정([화면비])을 따르고 룩에서 참고하지도 적지도 않는다.
+    [항상 같게] 카메라·렌즈(카메라·필름 종류, 아나모픽·구면, 보케, 왜곡)·색 처리·질감·인물 표현·피할 것 → 영문 고정 문장(looks[].en)으로 저장됨.
+      영문 고정 문장이 있으면 영어 imgPrompt 본문엔 그 내용을 쓰지 않는다(앱이 복사·생성 때 끝에 글자 그대로 붙임).
+      그림을 직접 만들 때(frames SVG, 대화에서 Higgsfield 등)는 컷 imgPrompt 끝에 그 문장을 한 글자도 바꾸지 않고 붙여서 보낸다.
+      (작품 JSON: projectMeta.lookId = 적용 룩, projectMeta.looks[].en). 영문이 없으면 한국어를 뜻 그대로 옮긴다.
+    [컷에 맞게] 톤앤매너·조명·심도·초점거리 = 기본 방향만. 컷마다 시간대·장소·사이즈에 맞춰 그 방향 안에서 영어로 다시 써 imgPrompt 본문에 넣는다.
+  룩의 피할 것: 영문 고정 문장 끝 "Avoid: …" 줄에 들어 있음. 그림 모델에 네거티브 칸이 있으면 그 줄을 거기에 넣어도 됨.
   lookdesc(룩 가이드 '참고 이미지로 설명 써 줘'): lookRefs(그 룩의 참고 이미지)를 Read로 다 본 뒤
-  결과={"tone": 톤앤매너, "light": 조명, "camera": 카메라·렌즈(심도 포함), "color": 색 처리(로그·필름 스톡 느낌·계조),
-  "texture": 질감(필름 그레인·선명도·빛 번짐), "people": 인물 표현(피부·실사 정도·분장·연기 톤, 사람 없으면 ""), "avoid": "피할 것(쉼표로 이음)"}
-  — 항목마다 한국어 1~2문장, 무엇이 나오는지·화면비·해상도는 쓰지 않음. 앱이 그 룩의 항목 칸에 넣음(옛 형식 {"desc"}도 받음).
+  결과={"camera": 카메라·렌즈, "color": 색 처리(로그·필름 스톡 느낌·계조), "texture": 질감(필름 그레인·선명도·빛 번짐),
+  "people": 인물 표현(피부·실사 정도·분장·연기 톤, 사람 없으면 ""), "tone": 톤앤매너(기본 팔레트), "light": 조명(기본 방향),
+  "dof": 심도·초점거리(기본 경향), "avoid": "피할 것(쉼표로 이음)", "en": "영문 고정 문장"}
+  — 항목마다 한국어 1~2문장, 무엇이 나오는지·화면비·해상도는 쓰지 않음. 앱이 그 룩의 칸에 넣음(옛 형식 {"desc"}도 받음).
+  looken(룩 '영문으로 써 줘'): prompt의 '항상 같게' 한국어를 영어 한 문단(25~70단어, 쉼표로 이은 구) + 줄 바꿔 "Avoid: …"로.
+  특정 장면·시간대·인물·구도·화면비는 쓰지 않음, 뜻을 더하거나 빼지 않음. 결과={"en": "..."}.
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -240,9 +247,13 @@ def check_result(t, res):
             sys.exit('자산 묘사 결과는 {"prompt": "묘사"} 객체여야 합니다.')
         return None
     if t.get("kind") == "lookdesc":
-        keys = ("tone", "light", "camera", "color", "texture", "people", "desc", "avoid")
+        keys = ("tone", "light", "dof", "camera", "color", "texture", "people", "desc", "avoid", "en")
         if not isinstance(res, dict) or not any(str(res.get(k) or "").strip() for k in keys):
-            sys.exit('룩 설명 결과는 {"tone", "light", "camera", "color", "texture", "people", "avoid"} 객체여야 합니다.')
+            sys.exit('룩 설명 결과는 {"camera", "color", "texture", "people", "tone", "light", "dof", "avoid", "en"} 객체여야 합니다.')
+        return None
+    if t.get("kind") == "looken":
+        if not isinstance(res, dict) or not str(res.get("en") or "").strip():
+            sys.exit('룩 영문 결과는 {"en": "영문 고정 문장"} 객체여야 합니다.')
         return None
     if t.get("kind") == "note":
         if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
