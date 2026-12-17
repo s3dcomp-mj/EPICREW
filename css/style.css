@@ -2721,3 +2721,15 @@
   .td-ask button{padding:3px 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text);cursor:pointer;font-size:13px;}
   .td-ask button.on{border-color:var(--claude-mark,#c96236);color:var(--claude-mark,#c96236);}
   .td-ask button:hover{background:#262626;}
+/* 파일 고르기: 내 PC / 어셋 (2026-12-17) */
+#pickpop{position:fixed;z-index:420;display:flex;flex-direction:column;min-width:180px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.5);}
+#pickpop button{display:flex;align-items:center;gap:9px;height:34px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--text);font-family:inherit;font-size:14px;font-weight:400;text-align:left;cursor:pointer;white-space:nowrap;}
+#pickpop button:hover{background:var(--panel-2);}
+#pickpop svg{flex:none;color:var(--text-2);}
+#apick{position:fixed;top:52px;left:0;right:calc(var(--aiw,0px));bottom:7px;z-index:330;display:none;flex-direction:column;background:#0e0e0e;border-radius:13px;box-shadow:0 0 0 1px var(--line);}
+#apick.show{display:flex;}
+#apick .grow{flex:1;}
+#apick .cst-top{gap:8px;}
+#apick .fp-btn[disabled]{opacity:.4;cursor:default;background:transparent;color:var(--text);border-color:var(--line);}
+.apk-hint{font-size:14px;color:var(--muted);margin-right:4px;}
+.apk-empty{padding:60px 20px;text-align:center;color:var(--muted);font-size:14px;line-height:1.8;}

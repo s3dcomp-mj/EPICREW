@@ -679,7 +679,7 @@
     document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);
     toast("스토리를 저장했습니다.");
   });
-  $("#btn-load").addEventListener("click",()=>$("#file-load").click());
+  $("#btn-load").addEventListener("click",()=>pickFiles($("#file-load")));
   $("#file-load").addEventListener("change",e=>{
     const f=e.target.files&&e.target.files[0]; if(!f)return;
     const r=new FileReader();
@@ -4199,7 +4199,7 @@
     });
     cast.innerHTML=h;
     cast.querySelectorAll(".pp-cast-photo").forEach(b=>b.addEventListener("click",()=>{
-      ppCharTarget=b.dataset.char; const fi=$("#pp-char-file"); if(fi)fi.click();
+      ppCharTarget=b.dataset.char; pickFiles($("#pp-char-file"));
     }));
   }
   /* ===== 산출물 · 스킬 작업 (UI 스캐폴딩) ===== */
@@ -4323,7 +4323,7 @@
     });
     const po=$("#pp-open"); if(po)po.addEventListener("click",closePlanPage);
     const up=$("#pp-upload"), fi=$("#pp-file"), clr=$("#pp-imgclear");
-    if(up&&fi){ up.addEventListener("click",()=>fi.click());
+    if(up&&fi){ up.addEventListener("click",()=>pickFiles(fi));
       fi.addEventListener("change",()=>{ const f=fi.files&&fi.files[0]; if(!f)return;
         if(f.size>15*1024*1024){toast("이미지가 너무 큽니다 (최대 15MB).",true); fi.value=""; return;}
         const r=new FileReader();
@@ -4846,7 +4846,7 @@
       const aa=e.target.closest("[data-aaddall]"); if(aa){ assetMissingNames(aa.dataset.aaddall).forEach(n=>assetAdd(aa.dataset.aaddall,n)); persistLocal(); renderAssets(v); renderTree(); return; }
       const card=e.target.closest(".as2-card"); if(!card)return;
       const kind=card.dataset.akind, id=card.dataset.aid, x=assetFind(kind,id); if(!x)return;
-      if(e.target.closest("[data-aup]")){ assetUpTarget={kind,id}; fi.click(); return; }
+      if(e.target.closest("[data-aup]")){ assetUpTarget={kind,id}; pickFiles(fi); return; }
       if(e.target.closest("[data-adel]")){
         if(!(await confirmDialog("‘"+(x.name||"")+"’을(를) 지울까요? 이 이름이 나오는 컷에 더 이상 자동으로 붙지 않아요.","지우기")))return;
         if(kind==="char"){ projectCast.chars=projectCast.chars.filter(c=>c.id!==id); castCleanRels(); } else projectLocs.locs=projectLocs.locs.filter(l=>l.id!==id);
@@ -5537,7 +5537,7 @@
   // targets: 컷 번호 목록(인덱스). null이면 선택한 컷 → 없으면 C01부터 차례로.
   function sbUpPick(targets){
     sbUp.pickTargets=targets;
-    const fi=$("#sbup-file"); if(!fi)return; fi.value=""; fi.click();
+    const fi=$("#sbup-file"); if(!fi)return; pickFiles(fi);
   }
   async function sbUpOpen(files,targets){
     files=[...(files||[])]; if(!files.length)return;
@@ -5619,7 +5619,7 @@
   { const fi=$("#sbup-file"); if(fi)fi.addEventListener("change",()=>{ const fs=[...fi.files]; if(fs.length)sbUpOpen(fs,sbUp.pickTargets||null); sbUp.pickTargets=null; });
     const ok=$("#sbup-ok"); if(ok)ok.addEventListener("click",sbUpApply);
     const cc=$("#sbup-cancel"); if(cc)cc.addEventListener("click",closeSbUp);
-    const mo=$("#sbup-more"); if(mo)mo.addEventListener("click",()=>{ const f=$("#sbup-file"); if(f){ f.value=""; f.click(); } });
+    const mo=$("#sbup-more"); if(mo)mo.addEventListener("click",()=>pickFiles($("#sbup-file")));
     const md=$("#sbup"); if(md){ md.addEventListener("mousedown",e=>{ if(e.target===md)closeSbUp(); }); upDropZone(md.querySelector(".sbup-panel"),()=>null); }
     const si=$("#sbup-site"); if(si)si.addEventListener("input",renderSbUp);
     const ch=$("#sbup-chips"); if(ch)ch.addEventListener("click",e=>{ const b=e.target.closest("[data-site]"); if(!b)return; const si=$("#sbup-site"); si.value=(si.value.trim()===b.dataset.site)?"":b.dataset.site; renderSbUp(); });
@@ -7075,6 +7075,105 @@
     if(k==="video"&&u)return '<video src="'+u+'#t=0.1" muted preload="metadata"></video><span class="fp-badge">영상</span>';
     return '<span class="fp-ext">'+esc((fpExt(x.name)||"파일").toUpperCase())+'</span>';
   }
+  /* ===== 파일 고르기: "내 PC에서 찾기" / "어셋에서 찾기" (2026-12-17) =====
+     앱에서 파일을 올리는 버튼(어셋 메뉴 자체와 백업 가져오기는 빼고)을 누르면 작은 메뉴가 떠서 둘 중 하나를 고른다.
+     - 내 PC에서 찾기 = 예전처럼 그 버튼의 <input type=file>을 연다.
+     - 어셋에서 찾기 = 어셋(공용 보관함)에서 그 자리에 맞는 종류(accept)의 파일만 보여 주는 화면(#apick)을 본문 자리에 연다.
+       할 일 목록(오른쪽 패널)은 가리지 않는다. 고른 파일은 File로 바꿔 같은 input에 넣고 change를 보내므로,
+       각 자리의 올리기 처리(크기 줄이기·검사 등)는 PC에서 고른 것과 똑같이 돈다.
+     - 새로 파일 올리는 자리를 만들면 fi.click() 대신 pickFiles(fi)를 부를 것. */
+  let pickXY=null, apk=null;
+  document.addEventListener("pointerdown",e=>{ pickXY={x:e.clientX,y:e.clientY}; },true);
+  function pickAccepts(accept,x){
+    const list=String(accept||"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean); if(!list.length)return true;
+    const t=(x.type||"").toLowerCase(), e="."+fpExt(x.name);
+    return list.some(a=>a[0]==="."?a===e:(a.endsWith("/*")?t.indexOf(a.slice(0,-1))===0:a===t));
+  }
+  function pickFiles(fi){
+    if(!fi)return; closePickPop();
+    const pop=document.createElement("div"); pop.id="pickpop";
+    pop.innerHTML='<button type="button" data-pk="pc"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>내 PC에서 찾기</button>'+
+      '<button type="button" data-pk="as">'+FP_ICON_FOLDER.replace('<svg ','<svg width="15" height="15" ')+'어셋에서 찾기</button>';
+    document.body.appendChild(pop);
+    const r=pop.getBoundingClientRect(), a=document.activeElement&&document.activeElement!==document.body?document.activeElement.getBoundingClientRect():null;
+    let x=pickXY?pickXY.x:(a?a.left:window.innerWidth/2), y=pickXY?pickXY.y+6:(a?a.bottom+4:window.innerHeight/2);
+    x=Math.max(8,Math.min(x,window.innerWidth-r.width-8)); if(y+r.height>window.innerHeight-8)y=Math.max(8,y-r.height-12);
+    pop.style.left=x+"px"; pop.style.top=y+"px";
+    pop.addEventListener("click",e=>{ const b=e.target.closest("[data-pk]"); if(!b)return; closePickPop();
+      if(b.dataset.pk==="pc"){ fi.value=""; fi.click(); } else openAssetPick(fi); });
+    setTimeout(()=>{ document.addEventListener("pointerdown",pickPopOut,true); document.addEventListener("keydown",pickPopKey,true); },0);
+  }
+  function pickPopOut(e){ if(!e.target.closest("#pickpop"))closePickPop(); }
+  function pickPopKey(e){ if(e.key==="Escape"){ e.stopPropagation(); closePickPop(); } }
+  function closePickPop(){ const p=$("#pickpop"); if(p)p.remove(); document.removeEventListener("pointerdown",pickPopOut,true); document.removeEventListener("keydown",pickPopKey,true); }
+  // 어셋에서 고르기 화면
+  function openAssetPick(fi){
+    projectFiles=fpLoad();
+    apk={fi,accept:fi.accept||"",multi:!!fi.multiple,folder:null,sel:[]};
+    let el=$("#apick"); if(!el){ el=document.createElement("div"); el.id="apick"; document.body.appendChild(el);
+      el.addEventListener("click",apkClick); el.addEventListener("dblclick",apkDbl); }
+    const tree=$("#p-tree"), tr=tree?tree.getBoundingClientRect():null;
+    el.style.left=(tr&&tr.width>0)?Math.max(0,Math.round(tr.right)+8)+"px":"6px";
+    el.classList.add("show"); renderAssetPick();
+    document.addEventListener("keydown",apkKey,true); document.addEventListener("pointerdown",apkOut,true);
+  }
+  function closeAssetPick(){ const el=$("#apick"); if(el)el.classList.remove("show"); apk=null; document.removeEventListener("keydown",apkKey,true); document.removeEventListener("pointerdown",apkOut,true); }
+  // 왼쪽 메뉴로 다른 곳에 가면 고르기 화면은 닫는다
+  function apkOut(e){ if(e.target.closest("#p-tree,.topbar,#crumbs"))closeAssetPick(); }
+  function apkKey(e){ if(!apk)return; if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); closeAssetPick(); }
+    else if(e.key==="Enter"&&apk.sel.length&&!e.target.closest("input,textarea")){ e.preventDefault(); e.stopPropagation(); apkDone(); } }
+  function apkOk(x){ return pickAccepts(apk.accept,x); }
+  function apkCountIn(fid){ const set=new Set(fpDesc(fid)); return projectFiles.items.filter(x=>set.has(x.folder)&&apkOk(x)).length; }
+  function apkKindWord(){ const a=apk.accept.toLowerCase(); if(/image\//.test(a)&&!/audio|video/.test(a))return "그림"; if(/audio\//.test(a))return "소리"; return "파일"; }
+  function renderAssetPick(){
+    const el=$("#apick"); if(!el||!apk)return;
+    if(apk.folder&&!fpIsFolder(apk.folder))apk.folder=null;
+    const path=fpPath(apk.folder), word=apkKindWord();
+    let crumb='<button class="fp-cr'+(apk.folder?'':' cur')+'" data-apgo="">어셋</button>';
+    path.forEach((f,i)=>{ crumb+='<i>›</i><button class="fp-cr'+(i===path.length-1?' cur':'')+'" data-apgo="'+fpA(f.id)+'">'+esc(f.name)+'</button>'; });
+    const fds=fpSubFolders(apk.folder).map(f=>({f,n:apkCountIn(f.id)})).filter(o=>o.n>0);
+    const fls=fpFiles(apk.folder).filter(apkOk);
+    let g='';
+    fds.forEach(o=>{ g+='<div class="fp-card fdr" data-apdir="'+fpA(o.f.id)+'"><div class="fp-th fdr">'+FP_ICON_FOLDER+'</div><div class="fp-meta"><span class="fp-name">'+esc(o.f.name)+'</span><span class="fp-sub">'+o.n+'개</span></div></div>'; });
+    fls.forEach(x=>{ const on=apk.sel.includes(x.id);
+      g+='<div class="fp-card'+(on?' sel':'')+'" data-apfile="'+fpA(x.id)+'" title="'+fpA(x.name)+'"><div class="fp-th">'+fpThumb(x)+'</div>'+
+        (apk.multi?'<span class="fp-ck"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></span>':'')+
+        '<div class="fp-meta"><span class="fp-name">'+esc(x.name)+'</span><span class="fp-sub">'+fpSize(x.size)+'</span></div></div>'; });
+    const none=!g?'<div class="apk-empty">'+(apk.folder?'이 폴더에는 고를 수 있는 '+word+'이 없어요.':'어셋에 고를 수 있는 '+word+'이 없어요.<br>왼쪽 메뉴 ‘어셋’에 먼저 올려 두거나, ‘내 PC에서 찾기’를 써 주세요.')+'</div>':'';
+    const n=apk.sel.length;
+    el.innerHTML='<div class="cst-top"><div class="fp-crumb">'+crumb+'</div><span class="grow"></span>'+
+      '<span class="apk-hint">'+(apk.multi?'눌러서 고르기 · 여러 개 가능':'눌러서 하나 고르기')+'</span>'+
+      '<button class="fp-btn" data-apx>취소</button><button class="fp-btn main" data-apok'+(n?'':' disabled')+'>'+(n>1?n+'개 ':'')+'넣기</button></div>'+
+      '<div class="fp-view">'+(g?'<div class="fp-grid">'+g+'</div>':none)+'</div>';
+  }
+  function apkClick(e){
+    if(!apk)return;
+    if(e.target.closest("[data-apx]")){ closeAssetPick(); return; }
+    if(e.target.closest("[data-apok]")){ apkDone(); return; }
+    const go=e.target.closest("[data-apgo]"); if(go){ apk.folder=go.dataset.apgo||null; renderAssetPick(); return; }
+    const d=e.target.closest("[data-apdir]"); if(d){ apk.folder=d.dataset.apdir; renderAssetPick(); return; }
+    const f=e.target.closest("[data-apfile]"); if(f){ const id=f.dataset.apfile;
+      if(apk.multi){ const i=apk.sel.indexOf(id); if(i>=0)apk.sel.splice(i,1); else apk.sel.push(id); }
+      else apk.sel=apk.sel[0]===id?[]:[id];
+      apkSelUI(); }
+  }
+  // 고르기만 바뀌면 다시 그리지 않고 표시만 바꾼다(다시 그리면 더블클릭이 끊김)
+  function apkSelUI(){ const el=$("#apick"); if(!el||!apk)return;
+    el.querySelectorAll("[data-apfile]").forEach(c=>c.classList.toggle("sel",apk.sel.includes(c.dataset.apfile)));
+    const ok=el.querySelector("[data-apok]"), n=apk.sel.length; if(ok){ ok.disabled=!n; ok.textContent=(n>1?n+"개 ":"")+"넣기"; } }
+  function apkDbl(e){ if(!apk)return; const f=e.target.closest("[data-apfile]"); if(!f)return; const id=f.dataset.apfile; if(!apk.multi)apk.sel=[id]; else if(!apk.sel.includes(id))apk.sel.push(id); apkDone(); }
+  async function apkDone(){
+    if(!apk||!apk.sel.length)return;
+    const fi=apk.fi, ids=apk.sel.slice(); closeAssetPick();
+    const out=[];
+    for(const id of ids){ const x=projectFiles.items.find(i=>i.id===id); if(!x)continue;
+      const u=fpURL(x.mid); if(!u){ toast("‘"+x.name+"’ 파일 내용을 찾지 못했어요. 어셋에서 다시 올려 주세요.",true); continue; }
+      try{ const b=await (await fetch(u)).blob(); out.push(new File([b],x.name,{type:x.type||b.type,lastModified:x.ts||Date.now()})); }
+      catch(_){ toast("‘"+x.name+"’ 파일을 열지 못했어요.",true); } }
+    if(!out.length)return;
+    try{ const dt=new DataTransfer(); out.forEach(f=>dt.items.add(f)); fi.files=dt.files; fi.dispatchEvent(new Event("change",{bubbles:true})); }
+    catch(_){ toast("이 브라우저에서는 어셋에서 넣기가 안 돼요. ‘내 PC에서 찾기’를 써 주세요.",true); }
+  }
   /* --- 페이지 열기·닫기 --- */
   function openFilePage(){
     if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
@@ -8169,7 +8268,7 @@
     const page=$("#lookpage"), v=$("#lk-view"), fi=$("#lk-file"), imp=$("#lk-impfile"); if(!page||!v)return;
     $("#lk-close").addEventListener("click",closeLookPage);
     $("#lk-new").addEventListener("click",lkNew);
-    $("#lk-import").addEventListener("click",()=>imp.click());
+    $("#lk-import").addEventListener("click",()=>pickFiles(imp));
     imp.addEventListener("change",()=>{ const f=imp.files&&imp.files[0]; imp.value=""; if(f)lkImport(f); });
     fi.addEventListener("change",()=>{ const l=[...(fi.files||[])]; fi.value=""; lkAddRefs(l); });
     $("#lk-crumb").addEventListener("click",e=>{ if(e.target.closest("[data-lkgo]")&&lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } });
@@ -8183,7 +8282,7 @@
       if(e.target.closest("[data-lkoff]")){ lkApply(""); return; }
       if(e.target.closest("[data-lkexport]")){ lkExport(lkView); return; }
       if(e.target.closest("[data-lkdel]")){ lkDelete(lkView); return; }
-      if(e.target.closest("[data-lkadd]")){ fi.click(); return; }
+      if(e.target.closest("[data-lkadd]")){ pickFiles(fi); return; }
       if(e.target.closest("[data-lkaidesc]")){ delegateLookDesc(lkView); return; }
       const rd=e.target.closest("[data-lkrefdel]"); if(rd){ e.stopPropagation(); lkRefDel(rd.dataset.lkrefdel); return; }
       const rf=e.target.closest("[data-lkref]"); if(rf){ const im=rf.querySelector("img"); if(im)openLightbox('<img src="'+im.src+'" alt="" style="max-width:100%;max-height:100%;object-fit:contain">'); return; }
@@ -8747,7 +8846,7 @@
     $("#tl-play").addEventListener("click",()=>{ tlPlaying?tlStop():tlPlay(); });
     $("#tl-start").addEventListener("click",()=>{ tlT=0; if(tlPlaying)tlSndSync(true); tlDraw(); $("#tl-scroll").scrollLeft=0; });
     // 소리 올리기: 버튼 → 파일 고르기 (재생 위치에 놓임)
-    $("#tl-snd-add").addEventListener("click",()=>{ if(!tlDoc())return; $("#tl-snd-file").click(); });
+    $("#tl-snd-add").addEventListener("click",()=>{ if(!tlDoc())return; pickFiles($("#tl-snd-file")); });
     $("#tl-snd-file").addEventListener("change",e=>{ const fs=[...(e.target.files||[])]; e.target.value=""; tlSndAdd(fs,null); });
     $("#tl-all").addEventListener("click",()=>{
       const a=tlDoc(); if(!a)return; if(!a.scenes.length){ toast("아직 장면이 없어요. 스토리에서 장면을 먼저 나눠 주세요."); return; }
