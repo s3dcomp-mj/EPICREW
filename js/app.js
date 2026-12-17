@@ -20,7 +20,7 @@
   // 룩의 '피할 것'을 그림 만들 때 쓰는 법(프롬프트 블록에 함께 들어감)
   const LK_AVOID_RULE="그림을 만드는 모델에 네거티브 프롬프트 칸이 있으면 이 내용을 거기에 넣는다. 칸이 없으면 프롬프트에 '이런 것은 피할 것'이라는 문장으로 섞는다. 영어 그림 프롬프트(imgPrompt)를 쓸 때는 끝에 영어로 'Avoid: …' 한 문장을 붙인다";
   // 룩 가이드가 다루는 범위: 톤앤매너·질감·심도·조명·필름 그레인만. 화면비·해상도는 작품 설정에서 정하므로 룩에서는 참고하지도 적지도 않는다.
-  const LK_SCOPE="룩 가이드는 톤앤매너(색감·채도·대비·분위기), 질감, 심도, 조명, 필름 그레인만 다룬다. 화면비·해상도·프레임 크기(예: 2.39:1, 시네마스코프, 16:9, 4K, 1080p)는 작품 설정을 따르므로 룩에서는 참고하지도 적지도 않는다";
+  const LK_SCOPE="룩 가이드는 톤앤매너, 조명, 카메라·렌즈(심도), 색 처리(로그·필름 스톡 느낌·계조), 질감(필름 그레인), 인물 표현(피부·실사 정도·분장·연기 톤)만 다룬다. 화면비·해상도·프레임 크기(예: 2.39:1, 시네마스코프, 16:9, 4K, 1080p)는 작품 설정을 따르므로 룩에서는 참고하지도 적지도 않는다";
   // 룩 글에서 화면비·해상도 말을 걷어 낸다(예전에 적힌 글이나 AI가 실수로 넣은 말도 그림 프롬프트에 섞이지 않게).
   function lkClean(t){ t=String(t||"");
     const spec=[/(?<![\d.:])(?:\d(?:\.\d{1,2})?|16|21|32)\s*[:：]\s*(?:1|2|3|4|5|9|16)(?![\d.:]|\s*(?:조명|키|라이팅|명암|대비|light|contrast))/g, /(?:아나모픽\s*)?시네마\s*스코프|cinema\s*scope|와이드\s*스크린|wide\s*screen|레터\s*박스|letter\s*box(?:ing)?|필러\s*박스|세로\s*(?:화면|영상)|가로\s*(?:화면|영상)/gi,
@@ -28,6 +28,20 @@
     const tail="(?:\\s*(?:화면\\s*비율|화면비|비율|포맷|프레임|화면|format|frame|ratio))*(?:의|와|과|으로|로|인|에)?(?=[\\s,.)~]|$)";
     spec.forEach(r=>{ t=t.replace(new RegExp("(?:"+r.source+")"+tail,r.flags),""); });
     return t.replace(/\(\s*\)/g,"").replace(/\s*([,，、])\s*(?=[,，、.。]|$)/gm,"").replace(/^[\s,，、]+/gm,"").replace(/[ \t]{2,}/g," ").replace(/\s+([,.。])/g,"$1").trim(); }
+  // 룩 항목(사용자 정리, 2026-12-17). 칸마다 비워 둬도 된다. 'etc'(그 밖에)는 예전 한 칸 설명을 옮겨 둔 곳이라 글이 있을 때만 보인다.
+  const LK_PARTS=[
+    {k:"tone",label:"톤앤매너",hint:"색 팔레트 · 채도 · 색온도 · 분위기",ph:"예: 저채도 청록과 주황 대비, 차가운 색온도, 쓸쓸하고 조용한 분위기"},
+    {k:"light",label:"조명",hint:"빛의 부드러움 · 세기 · 방향 · 대비",ph:"예: 낮은 키 조명, 강한 역광, 그림자 없는 확산광"},
+    {k:"camera",label:"카메라 · 렌즈",hint:"카메라·필름 종류 · 렌즈 성격 · 심도",ph:"예: 35mm 필름 카메라 느낌, 아나모픽 렌즈의 타원 보케, 얕은 심도"},
+    {k:"color",label:"색 처리",hint:"로그·필름 스톡 느낌 · 계조 · 하이라이트",ph:"예: 로그로 찍어 보정한 듯한 넓은 계조, 필름 프린트 느낌, 부드럽게 넘어가는 하이라이트"},
+    {k:"texture",label:"질감",hint:"필름 그레인 · 선명도 · 빛 번짐",ph:"예: 고운 필름 그레인, 살짝 무른 선명도, 약한 할레이션"},
+    {k:"people",label:"인물 표현",hint:"피부 질감·톤 · 실사 정도 · 분장 · 연기 톤",ph:"예: 모공이 보이는 사실적인 피부, 옅은 분장, 절제된 표정 연기"}];
+  const LK_ETC={k:"etc",label:"그 밖에",hint:"예전 설명 · 위 칸으로 옮겨도 돼요"};
+  function lkParts(l){ const p=(l&&l.parts&&typeof l.parts==="object")?l.parts:{}; const o={}; LK_PARTS.concat([LK_ETC]).forEach(x=>{ o[x.k]=String(p[x.k]||""); }); return o; }
+  // 항목 글을 프롬프트용 한 덩어리(desc)로 합친다: "톤앤매너: …" 줄들.
+  function lkCompose(p){ return LK_PARTS.map(x=>{ const v=String(p[x.k]||"").trim(); return v?x.label.replace(" · ","·")+": "+v:""; }).filter(Boolean)
+    .concat(String(p.etc||"").trim()?[String(p.etc).trim()]:[]).join("\n"); }
+  function lkSetParts(l,p){ l.parts=lkParts({parts:p}); l.desc=lkCompose(l.parts); }
   const lkAiCache={};
   const LK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>';
   const CUT_DEF_DUR=3;   // 길이를 정하지 않은 컷을 타임라인에서 몇 초로 칠지(컷 카드에도 흐리게 표시)
@@ -84,7 +98,7 @@
   function assetSheetBlock(sc){
     const a=sceneAssets(sc), p=[];
     const fa=frameAspect(sc); p.push("[화면비] "+fa.raw+" — 모든 컷·이미지·영상의 구도를 이 비율 기준으로 잡을 것");
-    if(a.style)p.push("[룩 가이드 — 작품 공통 룩(톤앤매너·조명·질감·심도·필름 그레인). 모든 장면·컷에 반드시 지킬 것. 장면 룩이 따로 있으면 이 위에 덧붙여 따른다. 화면비는 위 [화면비]만 따르고 룩에서 가져오지 않는다]\n"+a.style);
+    if(a.style)p.push("[룩 가이드 — 작품 공통 룩(톤앤매너·조명·카메라·렌즈·색 처리·질감·인물 표현). 모든 장면·컷에 반드시 지킬 것. 장면 룩이 따로 있으면 이 위에 덧붙여 따른다. 화면비는 위 [화면비]만 따르고 룩에서 가져오지 않는다]\n"+a.style);
     if(a.chars.length)p.push("[등장인물 시트 — 외형·의상·헤어를 모든 컷에서 똑같이 유지]\n"+a.chars.map(c=>"- "+c.name+": "+(String(c.prompt||"").trim()||"(묘사 없음)")).join("\n"));
     if(a.loc)p.push("[장소 시트 — 공간 구조·소품·분위기를 유지]\n- "+a.loc.name+": "+(String(a.loc.prompt||"").trim()||"(묘사 없음)"));
     return p.length?"\n\n"+p.join("\n\n"):"";
@@ -2014,7 +2028,7 @@
     // 룩 가이드: 이 작품에 적용한 룩의 지문(나중에 룩이 바뀌었는지 알아챔)과, 그림 관련 일이면 참고 이미지(작은 JPEG)를 함께 담는다.
     if(t.projectId===curProjectId){ t.lookSig=lookSig();
       if(["cuts","frames","imgprompts"].includes(t.kind)){ let refs=[]; try{ refs=await lookRefsForAI(); }catch(_){}
-        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·질감·심도·분위기만 참고한다. 내용·구도·인물, 그림의 가로세로 비율·해상도는 따라 하지 않는다."; } } }
+        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다. 내용·구도·인물의 생김새, 그림의 가로세로 비율·해상도는 따라 하지 않는다."; } } }
     try{ await ctSave(t); }catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return null; }
     hideBusy(); ctasks.push(t); if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
     toast(msg||"할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
@@ -2183,7 +2197,7 @@
     if(!(await ctNeedCloud()))return;
     if(lkDescBusy(id)){ openTodo(); toast("이 룩 설명은 이미 할 일 목록에 있어요."); return; }
     const had=String(l.desc||"").trim()||String(l.avoid||"").trim();
-    if(had&&!(await confirmDialog("Claude가 써 오면 지금 적힌 룩 설명과 피할 것은 새 글로 바뀌어요. 할 일 목록에 담을까요?","담기")))return;
+    if(had&&!(await confirmDialog("Claude가 써 오면 지금 적힌 룩 항목과 피할 것은 새 글로 바뀌어요. 할 일 목록에 담을까요?","담기")))return;
     showBusy("참고 이미지 준비 중…");
     const refs=[]; try{ for(const r of l.refs.slice(0,LK_AI_REFS)){ const d=await lkSmall(r.mid); if(d)refs.push(d); } }catch(_){}
     hideBusy();
@@ -2192,22 +2206,27 @@
     await ctAdd({kind:"lookdesc",lookId:l.id,lookName:l.name||"룩",lookRefs:refs,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",title,
       guide:"이 할 일에 붙은 룩 참고 이미지(lookRefs) "+refs.length+"장을 먼저 모두 열어 보고, 이 작품의 그림·영상에 공통으로 쓸 '룩'을 글로 정리한다. "+
         "그림에 무엇이 나오는지(인물·장소·사물·이야기)는 적지 않고, 어떻게 보이는지만 적는다.\n"+
-        "desc(룩 설명): 톤앤매너(팔레트·채도·대비·분위기), 조명(방향·세기·시간대·색온도), 질감(선명도·재질감), 심도(초점·배경 흐림), 필름 그레인을 "+
-        "한국어 한 문단(2~4문장)으로. 그림 프롬프트에 그대로 붙여도 되게 구체적으로 쓴다. 여러 장이 서로 다르면 공통점을 중심으로 쓴다.\n"+
+        "항목마다 한국어 1~2문장(또는 쉼표로 이은 짧은 말)으로, 그림 프롬프트에 그대로 붙여도 되게 구체적으로 쓴다. 여러 장이 서로 다르면 공통점을 중심으로 쓴다. 이미지에서 알 수 없는 항목은 빈 문자열로 둔다.\n"+
+        LK_PARTS.map(x=>"- "+x.k+"("+x.label+"): "+x.hint).join("\n")+"\n"+
+        "  · color(색 처리)의 로그·필름 스톡·계조는 실제 파일 규격이 아니라 '로그로 찍어 보정한 듯한 넓은 계조'처럼 보이는 느낌으로 쓴다.\n"+
+        "  · people(인물 표현)은 특정 인물의 생김새·의상이 아니라 사람이 어떻게 그려지는지(피부 질감·톤, 실사 정도, 분장, 표정·연기 톤)만 쓴다. 사람이 없으면 빈 문자열.\n"+
         "avoid(피할 것): 이 룩을 깨뜨리는 것을 쉼표로 이어 짧게(예: 만화풍, 과한 채도, 글자, 워터마크). 5~10개.\n"+
-        "★ "+LK_SCOPE+". 참고 이미지의 가로세로 비율·레터박스(검은 띠)·크기를 보고 화면비나 해상도를 desc·avoid에 쓰지 않는다.\n"+
+        "★ "+LK_SCOPE+". 참고 이미지의 가로세로 비율·레터박스(검은 띠)·크기를 보고 화면비나 해상도를 어느 칸에도 쓰지 않는다.\n"+
         "사용자의 memo가 있으면 그것을 우선한다.",
       prompt:"[작품] "+((projectTitle||"").trim()||"(제목 없음)")+(projectMeta.logline?"\n로그라인: "+projectMeta.logline:"")+(projectMeta.genre?"\n장르: "+projectMeta.genre:"")+
-        "\n\n[룩] "+(l.name||"룩")+(String(l.desc||"").trim()?"\n지금 룩 설명: "+String(l.desc).trim():"")+(String(l.avoid||"").trim()?"\n지금 피할 것: "+String(l.avoid).trim():""),
-      output:"JSON 객체 {\"desc\": \"룩 설명(한국어 2~4문장)\", \"avoid\": \"피할 것(쉼표로 이음)\"}"},
+        "\n\n[룩] "+(l.name||"룩")+(String(l.desc||"").trim()?"\n지금 룩 설명:\n"+String(l.desc).trim():"")+(String(l.avoid||"").trim()?"\n지금 피할 것: "+String(l.avoid).trim():""),
+      output:"JSON 객체 {"+LK_PARTS.map(x=>"\""+x.k+"\": \""+x.label+"\"").join(", ")+", \"avoid\": \"피할 것(쉼표로 이음)\"}"},
       "할 일 목록에 담았어요. ‘전달하기’를 누르면 Claude가 참고 이미지를 보고 써 줘요.");
     if($("#lookpage").classList.contains("show"))renderLookPage();
   }
   function applyLookDescTask(t){
-    const r=t.result||{}, d=lkClean(r.desc), a=lkClean(r.avoid);
-    if(!d&&!a)throw new Error("Claude가 보낸 룩 설명이 비어 있어요.");
+    const r=t.result||{}, a=lkClean(r.avoid), np={};
+    LK_PARTS.forEach(x=>{ np[x.k]=lkClean(r[x.k]); });
+    if(!LK_PARTS.some(x=>np[x.k])&&lkClean(r.desc))np.etc=lkClean(r.desc);   // 옛 형식 {"desc"}도 받음
+    const has=Object.values(np).some(Boolean);
+    if(!has&&!a)throw new Error("Claude가 보낸 룩 설명이 비어 있어요.");
     const put=meta=>{ const l=meta&&Array.isArray(meta.looks)&&meta.looks.find(x=>x.id===t.lookId);
-      if(!l)throw new Error("그 룩을 찾을 수 없어요(지워졌을 수 있어요)."); if(d)l.desc=d; if(a)l.avoid=a; l.ts=Date.now(); return l; };
+      if(!l)throw new Error("그 룩을 찾을 수 없어요(지워졌을 수 있어요)."); if(has)lkSetParts(l,np); if(a)l.avoid=a; l.ts=Date.now(); return l; };
     if(t.projectId===curProjectId){
       if(lkView===t.lookId)lkFlush();
       const before=lookSig(); put(projectMeta);
@@ -6590,7 +6609,7 @@
           count:{type:"integer",minimum:1,maximum:40,description:"컷 개수(선택)"},
           duration:{type:"integer",minimum:1,maximum:30,description:"컷당 길이 초(선택)"}},
           required:["scene_number"],additionalProperties:false}},
-      {name:"set_series_style",description:"룩 가이드에서 지금 적용 중인 룩의 설명(모든 에피소드에 공통 적용되는 톤앤매너·조명·질감·심도·필름 그레인 규칙. 화면비·해상도는 넣지 않는다)을 바꾼다. 적용한 룩이 없으면 '기본 룩'을 만들어 적용한다. 컷·룩·이미지 생성에 자동으로 붙는다.",
+      {name:"set_series_style",description:"룩 가이드에서 지금 적용 중인 룩의 설명(모든 에피소드에 공통 적용되는 톤앤매너·조명·카메라·렌즈·색 처리·질감·인물 표현 규칙. 화면비·해상도는 넣지 않는다)을 바꾼다. 적용한 룩이 없으면 '기본 룩'을 만들어 적용한다. 컷·룩·이미지 생성에 자동으로 붙는다.",
         input_schema:{type:"object",properties:{style:{type:"string"}},required:["style"],additionalProperties:false}},
       {name:"rename_scenario_document",description:"현재 열린 시나리오 문서의 이름을 바꾼다.",
         input_schema:{type:"object",properties:{name:{type:"string"}},required:["name"],additionalProperties:false}},
@@ -8054,9 +8073,11 @@
     if(!Array.isArray(m.looks)){
       m.looks=[];
       const old=String(m.seriesStyle||"").trim();
-      if(old){ const id="lk_base"; m.looks.push({id,name:"기본 룩",desc:old,avoid:"",refs:[],ts:Date.now()}); m.lookId=id; }
+      if(old){ const id="lk_base"; m.looks.push({id,name:"기본 룩",parts:{etc:old},avoid:"",refs:[],ts:Date.now()}); m.lookId=id; }
     }
-    m.looks=m.looks.filter(x=>x&&x.id).map(x=>({id:x.id,name:String(x.name||"룩"),desc:String(x.desc||""),avoid:String(x.avoid||""),refs:(Array.isArray(x.refs)?x.refs:[]).filter(r=>r&&r.mid),ts:x.ts||0}));
+    m.looks=m.looks.filter(x=>x&&x.id).map(x=>{ const l={id:x.id,name:String(x.name||"룩"),desc:"",avoid:String(x.avoid||""),refs:(Array.isArray(x.refs)?x.refs:[]).filter(r=>r&&r.mid),ts:x.ts||0};
+      lkSetParts(l,(x.parts&&typeof x.parts==="object")?x.parts:{etc:String(x.desc||"")});   // 예전 한 칸 설명은 '그 밖에'로
+      return l; });
     if(m.lookId&&!m.looks.some(x=>x.id===m.lookId))m.lookId="";
     if(m.lookId==null)m.lookId="";
     lookSync();
@@ -8067,7 +8088,7 @@
   function lookPromptText(){ const l=curLook(); if(!l)return "";
     const d=lkClean(l.desc), a=lkClean(l.avoid), n=(l.refs||[]).length;
     if(!d&&!a&&!n)return "";
-    return "룩 이름: "+(l.name||"룩")+(d?"\n"+d:"")+(a?"\n[피할 것(네거티브)] "+a+"\n("+LK_AVOID_RULE+")":"")+(n?"\n(참고 이미지 "+n+"장이 함께 있으면 색감·조명·질감·심도·분위기만 참고하고, 내용·구도·인물·화면비·해상도는 따라 하지 않는다)":"")+"\n("+LK_SCOPE+")"; }
+    return "룩 이름: "+(l.name||"룩")+(d?"\n"+d:"")+(a?"\n[피할 것(네거티브)] "+a+"\n("+LK_AVOID_RULE+")":"")+(n?"\n(참고 이미지 "+n+"장이 함께 있으면 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고하고, 내용·구도·인물의 생김새·화면비·해상도는 따라 하지 않는다)":"")+"\n("+LK_SCOPE+")"; }
   function lookSig(){ const l=curLook(); return ipHash(l?(String(l.desc||"").trim()+(String(l.avoid||"").trim()?"\u0002"+String(l.avoid).trim():"")+"\u0001"+(l.refs||[]).map(r=>r.mid).join(",")):""); }
   // AI가 쓴 그림 프롬프트 중 지금 룩과 다른 룩으로 쓴 것(다음 그림 때 새로 씀)
   function lookStaleCount(){ let n=0; const s=lookSig();
@@ -8098,14 +8119,14 @@
     let imgs=[]; try{ imgs=await lookRefsForAI(); }catch(_){}
     if(!imgs.length)return text;
     return imgs.map(d=>({type:"image",source:{type:"base64",media_type:"image/jpeg",data:d.slice(d.indexOf(",")+1)}}))
-      .concat([{type:"text",text:"[룩 가이드 참고 이미지 "+imgs.length+"장 — 위 그림들의 색감·조명·질감·심도·분위기만 참고하고 내용·구도·인물·화면비·해상도는 따라 하지 않는다]\n\n"+text}]);
+      .concat([{type:"text",text:"[룩 가이드 참고 이미지 "+imgs.length+"장 — 위 그림들의 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고하고 내용·구도·인물의 생김새·화면비·해상도는 따라 하지 않는다]\n\n"+text}]);
   }
   // AI 도구·예전 입력칸에서 스타일 글을 바꿀 때: 적용 룩 설명을 바꾼다(없으면 '기본 룩'을 만들어 적용).
   function setLookText(v){
     v=String(v||"").trim(); const before=lookSig();
     let l=curLook();
-    if(!l){ if(!v){ lookSync(); return; } l={id:nid("lk"),name:"기본 룩",desc:"",avoid:"",refs:[],ts:Date.now()}; projectMeta.looks.push(l); projectMeta.lookId=l.id; }
-    l.desc=v; lookChanged(before);
+    if(!l){ if(!v){ lookSync(); return; } l={id:nid("lk"),name:"기본 룩",desc:"",parts:lkParts(null),avoid:"",refs:[],ts:Date.now()}; projectMeta.looks.push(l); projectMeta.lookId=l.id; }
+    lkSetParts(l,{etc:v}); lookChanged(before);
     if($("#lookpage")&&$("#lookpage").classList.contains("show"))renderLookPage();
   }
   /* --- 페이지 열기·닫기 --- */
@@ -8138,7 +8159,7 @@
     if(view){ v.innerHTML=lkEditorHTML(view); lkBefore=lookSig(); return; }
     const intro='<div class="lk-intro">그림·영상을 만들 때 작품 전체에 공통으로 붙는 룩이에요. <b>적용</b>한 룩 하나가 모든 장면의 그림 프롬프트·그림 생성에 들어가요.<br>장면마다 다른 점은 스토리보드의 ‘장면 룩’에 적으면 그 위에 덧붙어요.</div>';
     if(!looks.length){
-      v.innerHTML=intro+'<div class="fp-empty"><div class="fp-empty-ic">'+LK_ICON+'</div>아직 등록한 룩이 없어요.<br>‘＋ 새 룩’을 눌러 색감·조명·질감을 적고 참고 이미지를 올려 보세요.</div>';
+      v.innerHTML=intro+'<div class="fp-empty"><div class="fp-empty-ic">'+LK_ICON+'</div>아직 등록한 룩이 없어요.<br>‘＋ 새 룩’을 눌러 톤앤매너·조명·카메라·질감 등을 적고 참고 이미지를 올려 보세요.</div>';
       return; }
     let h=intro+'<div class="fp-grid lk-grid">';
     looks.forEach(l=>{ const on=l.id===projectMeta.lookId, d=String(l.desc||"").trim();
@@ -8148,8 +8169,12 @@
   }
   // '참고 이미지로 설명 써 줘' 줄: 할 일에 담겨 있으면 안내 글로 바뀐다(할 일 목록이 바뀌면 이 줄만 다시 그림)
   function lkAiHTML(id){ return lkDescBusy(id)?'<span class="lk-ai-on">✦ 할 일 목록에 담겨 있어요. Claude가 처리하면 아래 칸이 채워져요.</span>'
-    :'<button class="fp-btn" data-lkaidesc="1">✦ 참고 이미지로 설명 써 줘</button><span>Claude가 그림을 보고 아래 룩 설명과 피할 것을 채워 줘요</span>'; }
+    :'<button class="fp-btn" data-lkaidesc="1">✦ 참고 이미지로 설명 써 줘</button><span>Claude가 그림을 보고 아래 항목과 피할 것을 채워 줘요</span>'; }
   function lkAiPaint(){ const b=lkView&&document.querySelector("#lk-view .lk-ai"); if(!b)return; const h=lkAiHTML(lkView); if(b.innerHTML!==h)b.innerHTML=h; }
+  function lkPartsHTML(l){ const p=lkParts(l);
+    return '<div class="lk-parts">'+LK_PARTS.concat(String(p.etc||"").trim()?[LK_ETC]:[]).map(x=>
+      '<div class="lk-part"><label class="lk-plbl" for="lk-p-'+x.k+'">'+esc(x.label)+'<span>'+esc(x.hint)+'</span></label>'+
+      '<textarea class="lk-in lk-ta xs" id="lk-p-'+x.k+'" data-lkpart="'+x.k+'" rows="2"'+(x.ph?' placeholder="'+fpA(x.ph)+'"':'')+'>'+esc(p[x.k]||"")+'</textarea></div>').join("")+'</div>'; }
   function lkEditorHTML(l){
     const on=l.id===projectMeta.lookId, refs=l.refs||[];
     return '<div class="lk-edit"><div class="fp-vbar"><button class="fp-btn" data-lkback="1">‹ 목록으로</button>'+
@@ -8163,8 +8188,8 @@
             '<button class="fp-ab del" data-lkrefdel="'+r.id+'" title="이 이미지 빼기">×</button></div>'; }).join("")+
           (refs.length<LK_MAX_REFS?'<button class="lk-add" data-lkadd="1"><b>＋</b>이미지 올리기</button>':'')+'</div>'+
         (refs.length?'<div class="lk-ai">'+lkAiHTML(l.id)+'</div>':'')+
-        '<label class="lk-lbl" for="lk-desc">룩 설명 <span>톤앤매너 · 조명 · 질감 · 심도 · 필름 그레인 (화면비·해상도는 작품 정보에서 정해요)</span></label>'+
-        '<textarea class="lk-in lk-ta" id="lk-desc" rows="6" placeholder="예: 저채도 청록과 주황 대비, 낮은 키 조명과 강한 역광, 35mm 필름 그레인, 얕은 심도, 비에 젖은 축축한 질감, 쓸쓸하고 조용한 분위기">'+esc(l.desc||"")+'</textarea>'+
+        '<div class="lk-lbl lk-sec">룩 설명 <span>칸마다 비워 둬도 돼요 · 화면비·해상도는 작품 정보에서 정해요</span></div>'+
+        lkPartsHTML(l)+
         '<label class="lk-lbl" for="lk-avoid">피할 것 <span>그림에 나오면 안 되는 것</span></label>'+
         '<textarea class="lk-in lk-ta sm" id="lk-avoid" rows="2" placeholder="예: 만화풍, 과한 채도, 글자, 워터마크">'+esc(l.avoid||"")+'</textarea>'+
       '</div></div>';
@@ -8173,20 +8198,21 @@
   function lkFlush(){
     if(lkTimer){ clearTimeout(lkTimer); lkTimer=0; }
     const l=lkView&&projectMeta.looks.find(x=>x.id===lkView); if(!l)return;
-    const n=$("#lk-name"), d=$("#lk-desc"), av=$("#lk-avoid"); let ch=false;
+    const n=$("#lk-name"), av=$("#lk-avoid"); let ch=false;
     if(n){ const v=n.value.replace(/\s+/g," ").trim()||"룩"; if(v!==l.name){ l.name=v; ch=true; } }
-    if(d&&d.value!==l.desc){ l.desc=d.value; ch=true; }
+    const p=lkParts(l); document.querySelectorAll("#lk-view [data-lkpart]").forEach(t=>{ if(t.value!==p[t.dataset.lkpart]){ p[t.dataset.lkpart]=t.value; ch=true; } });
+    if(ch)lkSetParts(l,p);
     if(av&&av.value!==(l.avoid||"")){ l.avoid=av.value; ch=true; }
     if(ch){ l.ts=Date.now(); lookSync(); persistLocal(); renderTree(); }
   }
   function lkFinishEdit(){ lkFlush(); const b=lkBefore; lkBefore=lookSig(); if(b!=null&&lkView===projectMeta.lookId)lookChanged(b); }
   function lkNew(){
     const before=lookSig(), n=projectMeta.looks.length;
-    const l={id:nid("lk"),name:n?"새 룩 "+(n+1):"기본 룩",desc:"",avoid:"",refs:[],ts:Date.now()};
+    const l={id:nid("lk"),name:n?"새 룩 "+(n+1):"기본 룩",desc:"",parts:lkParts(null),avoid:"",refs:[],ts:Date.now()};
     projectMeta.looks.push(l);
     if(!projectMeta.lookId)projectMeta.lookId=l.id;   // 첫 룩은 바로 적용
     lookChanged(before); lkView=l.id; renderLookPage(); renderTree();
-    setTimeout(()=>{ const d=$("#lk-desc"); if(d)d.focus(); },30);
+    setTimeout(()=>{ const d=$("#lk-p-tone"); if(d)d.focus(); },30);
   }
   function lkApply(id){ const before=lookSig(); lkFlush(); projectMeta.lookId=id||""; const more=lookChanged(before,true); renderLookPage(); renderPlanLook(); renderTree();
     toast((id?"이 룩을 작품에 적용했어요.":"룩 적용을 껐어요.")+(more?" "+more:(id?" 앞으로 만드는 그림 프롬프트·그림에 들어가요.":""))); }
@@ -8243,10 +8269,10 @@
       main:tpPath([(projectTitle||"").trim()||"이 작품","룩 가이드"])+'<div class="tp-desc">'+esc(l.name||"룩")+'</div>'+
         '<div class="tp-meta">'+esc(String(l.desc||"").trim().slice(0,120)||"설명 없음")+(String(l.avoid||"").trim()?' · 피할 것: '+esc(String(l.avoid).trim().slice(0,60)):'')+((l.refs||[]).length?' · 참고 이미지 '+l.refs.length+'장':'')+'</div>' };
   }
-  // 파일로 내보내기·가져오기: {kind:"epicrew-look",version:1,name,desc,avoid,refs:[{name,type,data}]}  (avoid가 없는 옛 파일도 그대로 읽힘)
+  // 파일로 내보내기·가져오기: {kind:"epicrew-look",version:1,name,desc,parts:{tone,light,camera,color,texture,people,etc},avoid,refs:[{name,type,data}]} (parts 없는 옛 파일은 desc를 '그 밖에'로)  (avoid가 없는 옛 파일도 그대로 읽힘)
   function lkExport(id){
     const l=projectMeta.looks.find(x=>x.id===id); if(!l)return; lkFlush();
-    const obj={kind:"epicrew-look",version:1,app:"EPICREW",name:l.name,desc:l.desc,avoid:l.avoid||"",
+    const obj={kind:"epicrew-look",version:1,app:"EPICREW",name:l.name,desc:l.desc,parts:lkParts(l),avoid:l.avoid||"",
       refs:(l.refs||[]).map(r=>({name:r.name,type:r.type,data:Store.getItem(FP_MEDIA+r.mid)||""})).filter(r=>r.data)};
     const blob=new Blob([JSON.stringify(obj)],{type:"application/json"}), a=document.createElement("a");
     const d=new Date(), ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
@@ -8257,7 +8283,8 @@
   async function lkImport(file){
     let o=null; try{ o=JSON.parse(await file.text()); }catch(_){}
     if(!o||o.kind!=="epicrew-look"){ toast("EPICREW 룩 파일이 아니에요.",true); return; }
-    const before=lookSig(), l={id:nid("lk"),name:String(o.name||"가져온 룩").slice(0,80),desc:String(o.desc||""),avoid:String(o.avoid||""),refs:[],ts:Date.now()};
+    const before=lookSig(), l={id:nid("lk"),name:String(o.name||"가져온 룩").slice(0,80),desc:"",avoid:String(o.avoid||""),refs:[],ts:Date.now()};
+    lkSetParts(l,(o.parts&&typeof o.parts==="object")?o.parts:{etc:String(o.desc||"")});
     (Array.isArray(o.refs)?o.refs:[]).slice(0,LK_MAX_REFS).forEach(r=>{ const data=String((r&&r.data)||""); if(!/^data:image\//.test(data))return;
       const mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data)return;
       l.refs.push({id:nid("lr"),mid,name:String(r.name||"image"),type:data.slice(5,data.indexOf(";")),size:Math.round((data.length-data.indexOf(",")-1)*0.75)}); });
@@ -8282,9 +8309,9 @@
     imp.addEventListener("change",()=>{ const f=imp.files&&imp.files[0]; imp.value=""; if(f)lkImport(f); });
     fi.addEventListener("change",()=>{ const l=[...(fi.files||[])]; fi.value=""; lkAddRefs(l); });
     $("#lk-crumb").addEventListener("click",e=>{ if(e.target.closest("[data-lkgo]")&&lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } });
-    v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,#lk-desc,#lk-avoid"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600);
+    v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,[data-lkpart],#lk-avoid"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600);
       if(e.target.id==="lk-name"){ const c=page.querySelector("#lk-crumb .cur"); if(c)c.textContent=e.target.value||"룩"; } });
-    v.addEventListener("focusout",e=>{ if(e.target.closest("#lk-name,#lk-desc,#lk-avoid"))lkFinishEdit(); });
+    v.addEventListener("focusout",e=>{ if(e.target.closest("#lk-name,[data-lkpart],#lk-avoid"))lkFinishEdit(); });
     v.addEventListener("click",e=>{
       const op=e.target.closest("[data-lkopen]"); if(op){ lkView=op.dataset.lkopen; renderLookPage(); return; }
       if(e.target.closest("[data-lkback]")){ lkFinishEdit(); lkView=null; renderLookPage(); return; }
