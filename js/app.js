@@ -19,6 +19,15 @@
   const LK_MAX_REFS=12, LK_AI_REFS=4, LK_AI_PX=768;
   // 룩의 '피할 것'을 그림 만들 때 쓰는 법(프롬프트 블록에 함께 들어감)
   const LK_AVOID_RULE="그림을 만드는 모델에 네거티브 프롬프트 칸이 있으면 이 내용을 거기에 넣는다. 칸이 없으면 프롬프트에 '이런 것은 피할 것'이라는 문장으로 섞는다. 영어 그림 프롬프트(imgPrompt)를 쓸 때는 끝에 영어로 'Avoid: …' 한 문장을 붙인다";
+  // 룩 가이드가 다루는 범위: 톤앤매너·질감·심도·조명·필름 그레인만. 화면비·해상도는 작품 설정에서 정하므로 룩에서는 참고하지도 적지도 않는다.
+  const LK_SCOPE="룩 가이드는 톤앤매너(색감·채도·대비·분위기), 질감, 심도, 조명, 필름 그레인만 다룬다. 화면비·해상도·프레임 크기(예: 2.39:1, 시네마스코프, 16:9, 4K, 1080p)는 작품 설정을 따르므로 룩에서는 참고하지도 적지도 않는다";
+  // 룩 글에서 화면비·해상도 말을 걷어 낸다(예전에 적힌 글이나 AI가 실수로 넣은 말도 그림 프롬프트에 섞이지 않게).
+  function lkClean(t){ t=String(t||"");
+    const spec=[/(?<![\d.:])(?:\d(?:\.\d{1,2})?|16|21|32)\s*[:：]\s*(?:1|2|3|4|5|9|16)(?![\d.:]|\s*(?:조명|키|라이팅|명암|대비|light|contrast))/g, /(?:아나모픽\s*)?시네마\s*스코프|cinema\s*scope|와이드\s*스크린|wide\s*screen|레터\s*박스|letter\s*box(?:ing)?|필러\s*박스|세로\s*(?:화면|영상)|가로\s*(?:화면|영상)/gi,
+      /\b\d{3,4}\s*[x×]\s*\d{3,4}\b|\b\d{3,4}\s*[pP]\b|\b[2-8]\s*[kK]\b|\b(?:UHD|FHD|QHD|HD)\b|고\s*해상도|저\s*해상도|high[- ]?res(?:olution)?|low[- ]?res(?:olution)?|해상도|resolution|aspect\s*ratio|화면\s*비율?|화면비/gi];
+    const tail="(?:\\s*(?:화면\\s*비율|화면비|비율|포맷|프레임|화면|format|frame|ratio))*(?:의|와|과|으로|로|인|에)?(?=[\\s,.)~]|$)";
+    spec.forEach(r=>{ t=t.replace(new RegExp("(?:"+r.source+")"+tail,r.flags),""); });
+    return t.replace(/\(\s*\)/g,"").replace(/\s*([,，、])\s*(?=[,，、.。]|$)/gm,"").replace(/^[\s,，、]+/gm,"").replace(/[ \t]{2,}/g," ").replace(/\s+([,.。])/g,"$1").trim(); }
   const lkAiCache={};
   const LK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>';
   const CUT_DEF_DUR=3;   // 길이를 정하지 않은 컷을 타임라인에서 몇 초로 칠지(컷 카드에도 흐리게 표시)
@@ -75,7 +84,7 @@
   function assetSheetBlock(sc){
     const a=sceneAssets(sc), p=[];
     const fa=frameAspect(sc); p.push("[화면비] "+fa.raw+" — 모든 컷·이미지·영상의 구도를 이 비율 기준으로 잡을 것");
-    if(a.style)p.push("[룩 가이드 — 작품 공통 룩(그림 스타일·색감·조명·질감). 모든 장면·컷에 반드시 지킬 것. 장면 룩이 따로 있으면 이 위에 덧붙여 따른다]\n"+a.style);
+    if(a.style)p.push("[룩 가이드 — 작품 공통 룩(톤앤매너·조명·질감·심도·필름 그레인). 모든 장면·컷에 반드시 지킬 것. 장면 룩이 따로 있으면 이 위에 덧붙여 따른다. 화면비는 위 [화면비]만 따르고 룩에서 가져오지 않는다]\n"+a.style);
     if(a.chars.length)p.push("[등장인물 시트 — 외형·의상·헤어를 모든 컷에서 똑같이 유지]\n"+a.chars.map(c=>"- "+c.name+": "+(String(c.prompt||"").trim()||"(묘사 없음)")).join("\n"));
     if(a.loc)p.push("[장소 시트 — 공간 구조·소품·분위기를 유지]\n- "+a.loc.name+": "+(String(a.loc.prompt||"").trim()||"(묘사 없음)"));
     return p.length?"\n\n"+p.join("\n\n"):"";
@@ -1795,7 +1804,7 @@
   /* 장면 전체가 공유하는 고정 비주얼 룩(공간·조명·색감 등) — 모든 컷 생성에 공통 주입 */
   const LOOK_SYS="너는 영화 촬영감독이다. 주어진 '장면 설정값'을 중심으로, 이 장면의 모든 컷이 공유하는 비주얼 룩을 간결하게 한 줄로 정리하라. "+
     "설정값(장소·시간대·날씨·조명·카메라 등)을 그대로 살리고, 설정에 없는 내용은 최소한으로만 자연스럽게 보완하라. "+
-    "[룩 가이드]·[장소 시트]가 주어지면 그 화풍·톤·공간을 그대로 따르라. 컷마다 달라지는 샷 사이즈·카메라 움직임·인물 동작은 절대 쓰지 마라. 한국어 1~2문장(간결하게), 본문만 출력. 머리말·따옴표·코드펜스 금지.";
+    "[룩 가이드]·[장소 시트]가 주어지면 그 화풍·톤·공간을 그대로 따르라. 컷마다 달라지는 샷 사이즈·카메라 움직임·인물 동작, 화면비·해상도는 절대 쓰지 마라. 한국어 1~2문장(간결하게), 본문만 출력. 머리말·따옴표·코드펜스 금지.";
   async function genSceneLook(sc,src){
     const s=ensureSceneSetup(sc);
     const fields=[
@@ -2005,7 +2014,7 @@
     // 룩 가이드: 이 작품에 적용한 룩의 지문(나중에 룩이 바뀌었는지 알아챔)과, 그림 관련 일이면 참고 이미지(작은 JPEG)를 함께 담는다.
     if(t.projectId===curProjectId){ t.lookSig=lookSig();
       if(["cuts","frames","imgprompts"].includes(t.kind)){ let refs=[]; try{ refs=await lookRefsForAI(); }catch(_){}
-        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·질감·분위기만 참고한다. 내용·구도·인물은 따라 하지 않는다."; } } }
+        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·질감·심도·분위기만 참고한다. 내용·구도·인물, 그림의 가로세로 비율·해상도는 따라 하지 않는다."; } } }
     try{ await ctSave(t); }catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return null; }
     hideBusy(); ctasks.push(t); if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
     toast(msg||"할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
@@ -2183,9 +2192,10 @@
     await ctAdd({kind:"lookdesc",lookId:l.id,lookName:l.name||"룩",lookRefs:refs,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",title,
       guide:"이 할 일에 붙은 룩 참고 이미지(lookRefs) "+refs.length+"장을 먼저 모두 열어 보고, 이 작품의 그림·영상에 공통으로 쓸 '룩'을 글로 정리한다. "+
         "그림에 무엇이 나오는지(인물·장소·사물·이야기)는 적지 않고, 어떻게 보이는지만 적는다.\n"+
-        "desc(룩 설명): 색감(팔레트·채도·대비), 조명(방향·세기·시간대·색온도), 질감(필름 그레인·선명도·재질감), 렌즈·카메라 느낌(초점거리·심도·화면 왜곡), 분위기를 "+
+        "desc(룩 설명): 톤앤매너(팔레트·채도·대비·분위기), 조명(방향·세기·시간대·색온도), 질감(선명도·재질감), 심도(초점·배경 흐림), 필름 그레인을 "+
         "한국어 한 문단(2~4문장)으로. 그림 프롬프트에 그대로 붙여도 되게 구체적으로 쓴다. 여러 장이 서로 다르면 공통점을 중심으로 쓴다.\n"+
         "avoid(피할 것): 이 룩을 깨뜨리는 것을 쉼표로 이어 짧게(예: 만화풍, 과한 채도, 글자, 워터마크). 5~10개.\n"+
+        "★ "+LK_SCOPE+". 참고 이미지의 가로세로 비율·레터박스(검은 띠)·크기를 보고 화면비나 해상도를 desc·avoid에 쓰지 않는다.\n"+
         "사용자의 memo가 있으면 그것을 우선한다.",
       prompt:"[작품] "+((projectTitle||"").trim()||"(제목 없음)")+(projectMeta.logline?"\n로그라인: "+projectMeta.logline:"")+(projectMeta.genre?"\n장르: "+projectMeta.genre:"")+
         "\n\n[룩] "+(l.name||"룩")+(String(l.desc||"").trim()?"\n지금 룩 설명: "+String(l.desc).trim():"")+(String(l.avoid||"").trim()?"\n지금 피할 것: "+String(l.avoid).trim():""),
@@ -2194,7 +2204,7 @@
     if($("#lookpage").classList.contains("show"))renderLookPage();
   }
   function applyLookDescTask(t){
-    const r=t.result||{}, d=String(r.desc||"").trim(), a=String(r.avoid||"").trim();
+    const r=t.result||{}, d=lkClean(r.desc), a=lkClean(r.avoid);
     if(!d&&!a)throw new Error("Claude가 보낸 룩 설명이 비어 있어요.");
     const put=meta=>{ const l=meta&&Array.isArray(meta.looks)&&meta.looks.find(x=>x.id===t.lookId);
       if(!l)throw new Error("그 룩을 찾을 수 없어요(지워졌을 수 있어요)."); if(d)l.desc=d; if(a)l.avoid=a; l.ts=Date.now(); return l; };
@@ -6580,7 +6590,7 @@
           count:{type:"integer",minimum:1,maximum:40,description:"컷 개수(선택)"},
           duration:{type:"integer",minimum:1,maximum:30,description:"컷당 길이 초(선택)"}},
           required:["scene_number"],additionalProperties:false}},
-      {name:"set_series_style",description:"룩 가이드에서 지금 적용 중인 룩의 설명(모든 에피소드에 공통 적용되는 화풍·톤·색감·조명·질감 규칙)을 바꾼다. 적용한 룩이 없으면 '기본 룩'을 만들어 적용한다. 컷·룩·이미지 생성에 자동으로 붙는다.",
+      {name:"set_series_style",description:"룩 가이드에서 지금 적용 중인 룩의 설명(모든 에피소드에 공통 적용되는 톤앤매너·조명·질감·심도·필름 그레인 규칙. 화면비·해상도는 넣지 않는다)을 바꾼다. 적용한 룩이 없으면 '기본 룩'을 만들어 적용한다. 컷·룩·이미지 생성에 자동으로 붙는다.",
         input_schema:{type:"object",properties:{style:{type:"string"}},required:["style"],additionalProperties:false}},
       {name:"rename_scenario_document",description:"현재 열린 시나리오 문서의 이름을 바꾼다.",
         input_schema:{type:"object",properties:{name:{type:"string"}},required:["name"],additionalProperties:false}},
@@ -8055,9 +8065,9 @@
   function lookSync(){ const l=curLook(); projectMeta.seriesStyle=l?String(l.desc||"").trim():""; }
   // 프롬프트에 넣을 룩 글(적용 룩이 없거나 설명이 비면 "")
   function lookPromptText(){ const l=curLook(); if(!l)return "";
-    const d=String(l.desc||"").trim(), a=String(l.avoid||"").trim(), n=(l.refs||[]).length;
+    const d=lkClean(l.desc), a=lkClean(l.avoid), n=(l.refs||[]).length;
     if(!d&&!a&&!n)return "";
-    return "룩 이름: "+(l.name||"룩")+(d?"\n"+d:"")+(a?"\n[피할 것(네거티브)] "+a+"\n("+LK_AVOID_RULE+")":"")+(n?"\n(참고 이미지 "+n+"장이 함께 있으면 색감·조명·질감·분위기만 참고하고, 내용·구도·인물은 따라 하지 않는다)":""); }
+    return "룩 이름: "+(l.name||"룩")+(d?"\n"+d:"")+(a?"\n[피할 것(네거티브)] "+a+"\n("+LK_AVOID_RULE+")":"")+(n?"\n(참고 이미지 "+n+"장이 함께 있으면 색감·조명·질감·심도·분위기만 참고하고, 내용·구도·인물·화면비·해상도는 따라 하지 않는다)":"")+"\n("+LK_SCOPE+")"; }
   function lookSig(){ const l=curLook(); return ipHash(l?(String(l.desc||"").trim()+(String(l.avoid||"").trim()?"\u0002"+String(l.avoid).trim():"")+"\u0001"+(l.refs||[]).map(r=>r.mid).join(",")):""); }
   // AI가 쓴 그림 프롬프트 중 지금 룩과 다른 룩으로 쓴 것(다음 그림 때 새로 씀)
   function lookStaleCount(){ let n=0; const s=lookSig();
@@ -8088,7 +8098,7 @@
     let imgs=[]; try{ imgs=await lookRefsForAI(); }catch(_){}
     if(!imgs.length)return text;
     return imgs.map(d=>({type:"image",source:{type:"base64",media_type:"image/jpeg",data:d.slice(d.indexOf(",")+1)}}))
-      .concat([{type:"text",text:"[룩 가이드 참고 이미지 "+imgs.length+"장 — 위 그림들의 색감·조명·질감·분위기만 참고하고 내용·구도·인물은 따라 하지 않는다]\n\n"+text}]);
+      .concat([{type:"text",text:"[룩 가이드 참고 이미지 "+imgs.length+"장 — 위 그림들의 색감·조명·질감·심도·분위기만 참고하고 내용·구도·인물·화면비·해상도는 따라 하지 않는다]\n\n"+text}]);
   }
   // AI 도구·예전 입력칸에서 스타일 글을 바꿀 때: 적용 룩 설명을 바꾼다(없으면 '기본 룩'을 만들어 적용).
   function setLookText(v){
@@ -8153,7 +8163,7 @@
             '<button class="fp-ab del" data-lkrefdel="'+r.id+'" title="이 이미지 빼기">×</button></div>'; }).join("")+
           (refs.length<LK_MAX_REFS?'<button class="lk-add" data-lkadd="1"><b>＋</b>이미지 올리기</button>':'')+'</div>'+
         (refs.length?'<div class="lk-ai">'+lkAiHTML(l.id)+'</div>':'')+
-        '<label class="lk-lbl" for="lk-desc">룩 설명 <span>색감 · 조명 · 질감 · 렌즈 · 분위기 (영어로 적어도 돼요)</span></label>'+
+        '<label class="lk-lbl" for="lk-desc">룩 설명 <span>톤앤매너 · 조명 · 질감 · 심도 · 필름 그레인 (화면비·해상도는 작품 정보에서 정해요)</span></label>'+
         '<textarea class="lk-in lk-ta" id="lk-desc" rows="6" placeholder="예: 저채도 청록과 주황 대비, 낮은 키 조명과 강한 역광, 35mm 필름 그레인, 얕은 심도, 비에 젖은 축축한 질감, 쓸쓸하고 조용한 분위기">'+esc(l.desc||"")+'</textarea>'+
         '<label class="lk-lbl" for="lk-avoid">피할 것 <span>그림에 나오면 안 되는 것</span></label>'+
         '<textarea class="lk-in lk-ta sm" id="lk-avoid" rows="2" placeholder="예: 만화풍, 과한 채도, 글자, 워터마크">'+esc(l.avoid||"")+'</textarea>'+
