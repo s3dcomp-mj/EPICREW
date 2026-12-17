@@ -5527,7 +5527,7 @@
     if(as){
       as.addEventListener("click",e=>{ const it=e.target.closest("[data-asst]"); if(!it)return; const c=swCutArr()[sseIdx]; if(!c)return;
         const st=ensureCutPipe(c)[it.dataset.asst], i=+it.dataset.asi, v=st.versions[i]; if(!v)return;
-        openLightbox(v.svg,{ver:v,cut:c,stage:it.dataset.asst,idx:i,total:st.versions.length}); });
+        openLightbox(v.svg,{ver:v,cut:c,stage:it.dataset.asst,idx:i,total:st.versions.length,list:st.versions}); });
       // 그림 파일을 아래 버전 칸에 끌어다 놓으면 이 컷에 올린다
       as.addEventListener("dragover",e=>{ const t=e.dataTransfer&&e.dataTransfer.types; if(t&&[...t].includes("Files")){ e.preventDefault(); as.classList.add("drop"); } });
       as.addEventListener("dragleave",e=>{ if(!as.contains(e.relatedTarget))as.classList.remove("drop"); });
@@ -6093,13 +6093,38 @@
     });
   }
   // 크게 보기. info={ver, cut, stage, idx, total}를 주면 오른쪽에 그림 정보(프롬프트·만든 곳·해상도 등)를 보여 준다.
+  // info.list(버전 목록)가 있으면 ‹ › 버튼·←/→ 키·아래 썸네일로 같은 컷의 다른 버전으로 넘긴다.
+  // info.sync=true(스토리보드 카드에서 연 경우)면 넘긴 버전이 카드에 보이는 버전도 된다(카드의 ← → 와 같음, 대표 버전은 안 바뀜).
+  let lbCtx=null;
   function openLightbox(svg,info){const lb=$("#lightbox");if(!lb)return;$("#lb-stage").innerHTML=svg||"";
     const side=$("#lb-info"); lb.classList.toggle("has-info",!!info);
     if(side){ if(info){ side.hidden=false; renderLbInfo(side,info); } else { side.hidden=true; side.innerHTML=""; } }
+    lbCtx=(info&&info.list&&info.list.length>1)?info:null; lbNavRender();
     lb.classList.add("show");}
-  function closeLightbox(){const lb=$("#lightbox");if(!lb)return;lb.classList.remove("show");lb.classList.remove("has-info");$("#lb-stage").innerHTML="";const side=$("#lb-info");if(side){side.hidden=true;side.innerHTML="";}}
+  function lbNavRender(){
+    const lb=$("#lightbox"), strip=$("#lb-strip"), pv=$("#lb-prev"), nx=$("#lb-next"); if(!lb||!strip)return;
+    const on=!!lbCtx; lb.classList.toggle("has-strip",on); strip.hidden=!on; pv.hidden=nx.hidden=!on;
+    if(!on){ strip.innerHTML=""; return; }
+    const L=lbCtx.list, i=lbCtx.idx; pv.disabled=i<=0; nx.disabled=i>=L.length-1;
+    strip.innerHTML=L.map((v,k)=>'<button class="lb-th'+(k===i?' on':'')+'" data-lbv="'+k+'" title="버전 '+(k+1)+'">'+(v.svg||'')+'<span>'+(k+1)+'</span></button>').join("");
+    const cur=strip.querySelector(".lb-th.on"); if(cur)cur.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+  function lbGo(k){ if(!lbCtx)return; const L=lbCtx.list; if(k<0||k>=L.length||k===lbCtx.idx)return;
+    const v=L[k], ctx=Object.assign({},lbCtx,{ver:v,idx:k,total:L.length});
+    if(ctx.sync&&ctx.cut){ ensureCutPipe(ctx.cut)[ctx.stage]._view=k; if(typeof renderSBBoard==="function")renderSBBoard(); }
+    openLightbox(v.svg,ctx); }
+  $("#lb-prev").addEventListener("click",()=>lbCtx&&lbGo(lbCtx.idx-1));
+  $("#lb-next").addEventListener("click",()=>lbCtx&&lbGo(lbCtx.idx+1));
+  $("#lb-strip").addEventListener("click",e=>{ const b=e.target.closest("[data-lbv]"); if(b)lbGo(+b.dataset.lbv); });
+  // ←/→ 키: 크게 보기가 열려 있을 때만(타임라인 컷 이동·어셋 넘기기보다 먼저 받아서 막는다)
+  window.addEventListener("keydown",e=>{
+    if(!lbCtx||(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+    const lb=$("#lightbox"); if(!lb||!lb.classList.contains("show"))return;
+    e.preventDefault(); e.stopPropagation(); lbGo(lbCtx.idx+(e.key==="ArrowLeft"?-1:1));
+  },true);
+  function closeLightbox(){const lb=$("#lightbox");if(!lb)return;lb.classList.remove("show");lb.classList.remove("has-info");$("#lb-stage").innerHTML="";const side=$("#lb-info");if(side){side.hidden=true;side.innerHTML="";}lbCtx=null;lbNavRender();}
   function sbLightbox(i){ const c=swCutArr()[i]; if(!c)return; const st=ensureCutPipe(c)[swStage]; const ver=sbCurVer(i); if(!ver)return;
-    openLightbox(ver.svg,{ver,cut:c,stage:swStage,idx:st.versions.indexOf(ver),total:st.versions.length}); }
+    openLightbox(ver.svg,{ver,cut:c,stage:swStage,idx:st.versions.indexOf(ver),total:st.versions.length,list:st.versions,sync:true}); }
   function lbRatio(w,h){ if(!w||!h)return ""; const r=w/h;
     const known=[["16:9",16/9],["9:16",9/16],["4:3",4/3],["3:4",3/4],["1:1",1],["21:9",21/9],["2.39:1",2.39],["1.85:1",1.85],["3:2",3/2],["2:3",2/3],["4:5",4/5],["5:4",5/4]];
     let best=null; known.forEach(k=>{ const d=Math.abs(r-k[1])/k[1]; if(d<0.02&&(!best||d<best[1]))best=[k[0],d]; });
@@ -6144,7 +6169,7 @@
     else setRes(0,0);
   }
   $("#lb-close").addEventListener("click",closeLightbox);
-  $("#lightbox").addEventListener("mousedown",e=>{if(e.target===$("#lightbox"))closeLightbox();});
+  $("#lightbox").addEventListener("mousedown",e=>{if(e.target===$("#lightbox")||e.target===$("#lb-main"))closeLightbox();});
   let cfResolve=null;
   function confirmDialog(msg,okLabel,noLabel){
     return new Promise(res=>{

@@ -594,10 +594,23 @@
   #lightbox{position:fixed;inset:0;z-index:320;display:none;background:rgba(0,0,0,.88);backdrop-filter:blur(3px);
     align-items:center;justify-content:center;padding:66px 40px 40px;}
   #lightbox.show{display:flex;}
-  .lb-stage{max-width:min(1400px,92vw);max-height:86vh;width:100%;display:flex;align-items:center;justify-content:center;}
+  .lb-main{max-width:min(1400px,92vw);width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0;}
+  .lb-view{position:relative;width:100%;}
+  .lb-stage{max-height:86vh;width:100%;display:flex;align-items:center;justify-content:center;}
+  /* 같은 컷의 버전 넘기기: 양옆 ‹ › 버튼 + 아래 작은 썸네일 줄 */
+  .lb-view .fp-nav.prev{left:12px;} .lb-view .fp-nav.next{right:12px;}
+  #lightbox.has-strip .lb-stage{max-height:calc(86vh - 86px);}
+  #lightbox.has-strip .lb-stage svg,#lightbox.has-strip .lb-stage img{max-height:calc(86vh - 86px);}
+  .lb-strip{display:flex;gap:8px;max-width:100%;overflow-x:auto;padding:2px;}
+  .lb-strip[hidden]{display:none;}
+  .lb-th{flex:0 0 auto;width:96px;height:56px;padding:0;border:2px solid transparent;border-radius:6px;background:#151515;cursor:pointer;overflow:hidden;position:relative;opacity:.6;transition:opacity .12s,border-color .12s;}
+  .lb-th:hover{opacity:1;}
+  .lb-th.on{border-color:var(--accent);opacity:1;}
+  .lb-th svg,.lb-th img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;}
+  .lb-th span{position:absolute;right:3px;bottom:3px;font-size:11px;padding:0 5px;border-radius:4px;background:#0d0d0dcc;color:var(--text);}
   .lb-stage svg,.lb-stage img{width:100%;height:auto;max-height:86vh;border-radius:10px;box-shadow:0 24px 64px rgba(0,0,0,.6);display:block;}
   #lightbox.has-info{gap:24px;padding-right:24px;}
-  #lightbox.has-info .lb-stage{max-width:calc(100vw - 440px);}
+  #lightbox.has-info .lb-main{max-width:calc(100vw - 440px);}
   .lb-info{flex:0 0 340px;align-self:center;max-height:calc(100vh - 106px);overflow:auto;background:rgba(22,22,22,.94);border:1px solid var(--line);border-radius:12px;padding:18px;font-size:14px;color:var(--text);}
   .lbi-title{font-size:16px;font-weight:500;margin-bottom:12px;}
   .lbi-sec{display:flex;flex-direction:column;gap:7px;padding-bottom:14px;border-bottom:1px solid var(--line);}
