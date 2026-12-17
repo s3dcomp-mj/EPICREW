@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261217lk2">
+<link rel="stylesheet" href="css/style.css?v=20261217tl1">
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -643,10 +643,16 @@
       <span class="tl-grow"></span>
       <span class="tl-ctl">
         <button class="tl-btn txt tl-auto" id="tl-auto" aria-pressed="false" title="켜 두면 스토리보드에서 바꾼 컷 순서·길이·그림이 타임라인에 바로 반영돼요"><i></i>자동<span class="tl-lg">맞춤</span></button>
-        <button class="tl-btn txt" id="tl-snd-add" title="노래·대사 같은 소리 파일을 재생 위치(빨간 선)에 올리기. 파일을 타임라인으로 끌어다 놓아도 돼요">소리<span class="tl-lg">올리기</span></button>
+        <button class="tl-btn txt" id="tl-snd-add" title="노래·대사 같은 소리 파일을 재생 위치(흰 세로선)에 올리기. 파일을 타임라인으로 끌어다 놓아도 돼요">소리<span class="tl-lg">올리기</span></button>
         <input type="file" id="tl-snd-file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.weba" multiple hidden>
         <button class="tl-btn txt" id="tl-all" title="이 스토리의 장면을 모두 순서대로 올리기">모든 장면<span class="tl-lg">올리기</span></button>
         <button class="tl-btn txt" id="tl-clear" title="타임라인 비우기">비우기</button>
+      </span>
+      <span class="tl-zoom" id="tl-zoom">
+        <button class="tl-zb" id="tl-zout" title="축소 (Ctrl -)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+        <input type="range" id="tl-zr" min="0" max="100" step="1" title="타임라인 확대·축소 (Ctrl + 마우스 휠)">
+        <button class="tl-zb" id="tl-zin" title="확대 (Ctrl +)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg></button>
+        <button class="tl-zb" id="tl-zfit" title="전체가 한눈에 보이게 맞추기 (Shift+Z)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h6M15 12h6M6 9l-3 3 3 3M18 9l3 3-3 3M12 5v14"/></svg></button>
       </span>
     </div>
     <div class="tl-list" id="tl-list"></div>
@@ -659,6 +665,7 @@
         <div class="tl-track" id="tl-track"></div>
         <div class="tl-snd" id="tl-snd"></div>
         <div class="tl-ins" id="tl-ins" hidden></div>
+        <div class="tl-hov" id="tl-hov" hidden><em></em></div>
         <div class="tl-ph" id="tl-ph" hidden></div>
         <div class="tl-empty" id="tl-empty">장면이나 컷 카드를 여기로 끌어다 놓으세요. 왼쪽 메뉴의 장면도 끌 수 있어요.</div>
       </div>
@@ -871,13 +878,13 @@
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261217lk2"></script>
-<script src="js/cloud.js?v=20261217lk2"></script>
+<script src="js/store.js?v=20261217tl1"></script>
+<script src="js/cloud.js?v=20261217tl1"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261217lk2";
+  var ASSET_V="20261217tl1";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){ return window.Cloud ? Cloud.startup(8000) : null; })
