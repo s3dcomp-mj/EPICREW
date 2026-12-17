@@ -44,6 +44,11 @@
   // 항목 글을 프롬프트용 한 덩어리(desc)로 합친다: "톤앤매너: …" 줄들.
   function lkCompose(p){ return LK_PARTS.map(x=>{ const v=String(p[x.k]||"").trim(); return v?x.label.replace(" · ","·")+": "+v:""; }).filter(Boolean)
     .concat(String(p.etc||"").trim()?[String(p.etc).trim()]:[]).join("\n"); }
+  // parts 없이 desc만 남은 룩(예전 앱이 저장하며 parts를 빠뜨린 경우 포함): "톤앤매너: …" 줄을 항목으로 되살린다.
+  function lkPartsFromDesc(desc){ const o={}, rest=[], lab=t=>String(t).replace(/\s/g,"");
+    String(desc||"").split("\n").forEach(line=>{ const m=line.match(/^\s*([^:：]{2,12})\s*[:：]\s*(.*)$/), x=m&&LK_PARTS.find(y=>lab(y.label)===lab(m[1]));
+      if(x&&!o[x.k])o[x.k]=m[2].trim(); else if(line.trim())rest.push(line.trim()); });
+    if(rest.length)o.etc=rest.join("\n"); return o; }
   function lkSetParts(l,p){ l.parts=lkParts({parts:p}); l.desc=lkCompose(l.parts); }
   // '항상 같게' 묶음: 한국어 글(+피할 것), 그 지문, 영문 고정 문장이 한국어보다 뒤처졌는지
   function lkFixedKo(l){ const p=lkParts(l);
@@ -8131,7 +8136,7 @@
     }
     m.looks=m.looks.filter(x=>x&&x.id).map(x=>{ const l={id:x.id,name:String(x.name||"룩"),desc:"",avoid:String(x.avoid||""),refs:(Array.isArray(x.refs)?x.refs:[]).filter(r=>r&&r.mid),ts:x.ts||0};
       if(String(x.en||"").trim()){ l.en=String(x.en); l.enSig=String(x.enSig||""); }   // 영문 고정 문장('항상 같게')과 그때의 한국어 지문
-      lkSetParts(l,(x.parts&&typeof x.parts==="object")?x.parts:{etc:String(x.desc||"")});   // 예전 한 칸 설명은 '그 밖에'로
+      lkSetParts(l,(x.parts&&typeof x.parts==="object")?x.parts:lkPartsFromDesc(x.desc));   // parts가 없으면 desc의 "항목: …" 줄에서 되살리고, 나머지는 '그 밖에'로
       return l; });
     if(m.lookId&&!m.looks.some(x=>x.id===m.lookId))m.lookId="";
     if(m.lookId==null)m.lookId="";
