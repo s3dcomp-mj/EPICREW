@@ -31,6 +31,11 @@
   sceneinfo(새 장면 정리, 결과={title,summary,description,characters,location}),
   draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도),
   asset(자산 화면의 인물·장소 시트 묘사, 결과={"prompt": "한국어 2~4문장 묘사"} — 앱이 그 인물/장소의 묘사 칸에 넣음), note(결과={"reply": 글} — 컷을 만들거나 고치는 요청이면 "cuts": [{"cut": 번호, imgPrompt/prompt/description… 바꿀 칸}] 도 함께, 앱이 그 장면 컷에 바로 넣음).
+  ★ 컷을 바꿔 달라는 요청(예: "풀샷으로 변경해줘")은 프롬프트만 고치고 끝내지 않는다: 그 컷에 그림이 있으면 먼저 사용자에게 "그림도 새로 만들까요?"를 묻고
+    (요청에 이미 그림/이미지라는 말이 있으면 묻지 않고 만듦), 만들면 note 결과 컷 항목에 "svg"(새 그림, 밖에서 만든 그림은 <svg><image href=data:…/></svg>로 감쌈),
+    그대로 두면 "keepImage": true. 둘 다 없으면 앱이 할 일 목록에서 사용자에게 다시 물음.
+  ★ 잠긴 컷(할 일 locks, 앱 컷 그림 위 자물쇠): 바꾸기 전에 사용자에게 한 번 더 확인 → 허락하면 결과 항목에 "confirmed": true (lockOk에 있는 컷은 앱에서 이미 확인함).
+    Claude가 frames 등 할 일을 직접 써 넣을 때도 같음(할 일에 "lockOk": [컷 번호] 또는 항목 "confirmed": true). 꺼 둔 컷(off)은 사용자가 꺼 둔 것이니 한꺼번에 하는 일에서 뺀다.
   화면 캡처 요청(note, target "shot"): 사용자가 Alt+C로 앱 화면 일부를 찍어 보낸 것. task/tasks --full 이 그림을 /tmp/epicrew-shots/<id>.jpg 로
   받아 경로를 출력하니, Read 도구로 그림을 먼저 보고 요청을 처리한다(결과 형식은 note와 같음).
   어셋 파일 요청(note, target "files"): 사용자가 어셋(모든 작품 공용 파일 보관함)의 파일을 할 일 목록에 끌어다 놓은 것.
@@ -57,6 +62,10 @@ NOTE_CUT_FIELDS = ("imgPrompt", "prompt", "description", "shot", "camera", "dial
 NOTE_CUTS_HINT = ("요청이 컷 내용을 만들거나 고치는 일(그림 프롬프트·영상 프롬프트·컷 설명·대사 등)이면 reply와 함께 "
                   '"cuts": [{"cut": 컷 번호, 바꿀 칸만}] 도 내라. 칸: imgPrompt(영어 그림 프롬프트), prompt(한국어 영상 프롬프트), '
                   "description, shot, camera, dialogue, audio, duration. 앱이 [앱 위치] 장면(다른 장면이면 \"sceneId\")의 컷에 바로 넣는다.")
+
+NOTE_IMG_HINT = ("컷 그림에 보이는 것(사이즈·구도·인물·행동·장소·조명 등)을 바꾸는 요청이고 그 컷에 그림이 있으면 프롬프트만 바꾸고 끝내지 않는다. "
+                 "결과를 내기 전에 사용자에게 '그림도 새로 만들까요?'를 묻고(요청에 이미 그림·이미지 말이 있으면 묻지 않고 만듦), "
+                 "만들면 그 컷 항목에 \"svg\"(새 그림), 그대로 두면 \"keepImage\": true 를 넣는다.")
 
 
 def env(name):
@@ -309,10 +318,19 @@ def print_task(t):
     if refs:
         paths = [fetch_img(v, f"{t['id']}-look-{i + 1}.jpg") for i, v in enumerate(refs)]
         print(f"\n## 룩 가이드 참고 이미지 {len(refs)}장 — 먼저 Read 도구로 열어 볼 것(색감·조명·질감·분위기만 참고)\n" + "\n".join(paths))
+    locks = t.get("locks") or []
+    if locks:
+        ok = [str(n) for n in (t.get("lockOk") or [])]
+        lines = [f"- {x.get('scene')} {x.get('label')} (sceneId {x.get('sceneId')}, 컷 {x.get('cut')}) {x.get('description') or ''}" +
+                 ("  ← 앱에서 사용자가 이미 확인함" if (t.get("lockOkAll") or str(x.get("cut")) in ok) and x.get("sceneId") == t.get("sceneId") else "") for x in locks]
+        print("\n## 잠긴 컷 — 바꾸는 결과를 내기 전에 대화에서 사용자에게 '잠긴 컷인데 고칠까요?' 한 번 더 확인할 것\n"
+              "허락받으면 그 컷 결과 항목에 \"confirmed\": true. 확인 안 된 잠긴 컷 결과는 앱이 넣지 않고 건너뜀.\n" + "\n".join(lines))
     print("\n## 입력(prompt)\n" + (t.get("prompt") or ""))
     print("\n## 결과 형식(output)\n" + (t.get("output") or ""))
     if t.get("kind") == "note" and "cuts" not in (t.get("guide") or ""):
         print("\n## 컷 반영(옛 앱에서 담긴 요청에도 적용)\n" + NOTE_CUTS_HINT)
+    if t.get("kind") == "note" and "그림도 바꿀지" not in (t.get("guide") or ""):
+        print("\n## 그림도 바꿀지 묻기(옛 앱에서 담긴 요청에도 적용)\n" + NOTE_IMG_HINT)
 
 
 def main(a):

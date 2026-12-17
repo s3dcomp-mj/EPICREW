@@ -2682,3 +2682,23 @@
   .sse-as-head .grow,.sse-prompt-head .grow{flex:1;}
   .sse-prompt-head .sse-prompt-sub{display:none;}
   .sse-prompt-title,.sse-mode{white-space:nowrap;}
+
+  /* ===== 컷 잠금·끄기 (2026-12-17) — 그림 위 작은 아이콘, 마우스를 올리면 보이고 켜진 것은 늘 보인다 ===== */
+  .cut-flags{display:flex;gap:4px;}
+  .sb-thumb>.cut-flags{position:absolute;top:8px;right:44px;z-index:4;}
+  .cut-flag{width:30px;height:30px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:8px;background:#0d0d0d;color:var(--text);cursor:pointer;opacity:0;transition:opacity .14s;}
+  .cut-flag:hover{background:#262626;border-color:#555;}
+  .cut-flag.on{opacity:1;color:var(--claude-mark,#c96236);border-color:var(--claude-mark,#c96236);}
+  .sb-card:hover .cut-flag,.sb-ctrow:hover .cut-flag,.cut-flag:focus-visible{opacity:1;}
+  .sb-ctrow .c-num{flex-direction:column;gap:6px;}
+  .sb-ctrow .cut-flag{width:24px;height:24px;border-radius:6px;}
+  .sb-ctrow .cut-flag svg{width:13px;height:13px;}
+  /* 꺼 둔 컷: 흐리게 (기능용 흐림) */
+  .sb-card.off .sb-img,.sb-card.off .sb-meta,.sb-ctrow.off .sb-ctimg,.sb-ctrow.off .c-con{opacity:.35;}
+  .sb-card.off .sb-label::after{content:"꺼 둠";margin-left:8px;color:var(--muted);}
+  /* 할 일 목록: 그림도 새로 만들까요? */
+  .td-ask{margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:var(--text-2);}
+  .td-ask-btns{display:flex;gap:6px;}
+  .td-ask button{padding:3px 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text);cursor:pointer;font-size:13px;}
+  .td-ask button.on{border-color:var(--claude-mark,#c96236);color:var(--claude-mark,#c96236);}
+  .td-ask button:hover{background:#262626;}
