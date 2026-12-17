@@ -151,7 +151,9 @@
     const no=unitNoLabel(epNo(doc)); return epIsDefaultName(doc.name)?no:(no+" · "+doc.name.trim()); }
   function ensureCutPipe(cut){
     if(!cut.pipe)cut.pipe={};
-    ["storyboard","image","video"].forEach(k=>{const s=cut.pipe[k]||{};cut.pipe[k]={versions:Array.isArray(s.versions)?s.versions:[],lockedId:s.lockedId||null};});
+    ["storyboard","image","video"].forEach(k=>{const s=cut.pipe[k]||{};const n={versions:Array.isArray(s.versions)?s.versions:[],lockedId:s.lockedId||null};
+      if(typeof s._view==="number")n._view=s._view;   // 지금 보고 있는 버전(← → 넘기기) 유지. 예전엔 여기서 지워져 버전이 안 넘어갔다
+      cut.pipe[k]=n;});
     return cut.pipe;
   }
   // 확정 기능은 없앴다: 각 단계의 대표 그림 = 가장 최근에 추가된 버전. (예전 데이터의 lockedId 값은 지우지 않고 그대로 두되 쓰지 않는다)
@@ -5973,7 +5975,7 @@
       const svg=extractSVG(raw);
       if(!svg){toast("생성에 실패했습니다. 다시 시도하세요.",true);return;}
       const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt,ts:Date.now()};
-      pipe[swStage].versions.push(ver);
+      pipe[swStage].versions.push(ver); pipe[swStage]._view=pipe[swStage].versions.length-1;
       renderSWGallery(); renderSWStepper(); updateStageHint(); renderSWCuts(); persistLocal();
       toast(stageLabel(swStage)+" 결과를 생성했습니다.");
     }catch(e){toast("생성 실패: "+e.message,true);}
