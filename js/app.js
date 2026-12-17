@@ -8633,11 +8633,23 @@
       const up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); document.body.classList.remove("tl-resizing"); tlSaveUI(); tlRender(); };
       window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up);
     });
-    // 스페이스: 재생/멈춤, Delete: 고른 클립 빼기 (글 입력 중에는 동작하지 않음)
+    // 컷 단위 이동: 이전 컷(지금 컷 중간이면 그 컷 처음) / 다음 컷 처음으로 재생 위치를 옮긴다
+    function tlJumpCut(dir){
+      if(!tlSegs.length)return;
+      let to;
+      if(dir>0){ const s=tlSegs.find(x=>x.start>tlT+0.01); to=s?s.start:tlTotal; }
+      else { let s=null; for(const x of tlSegs){ if(x.start<tlT-0.05)s=x; else break; } to=s?s.start:0; }
+      tlT=Math.max(0,Math.min(tlEnd,to)); if(tlPlaying)tlSndSync(true); tlDraw(); tlFollow();
+    }
+    // 스페이스: 재생/멈춤, Delete: 고른 클립 빼기, ←/→: 이전·다음 컷 (전체 보기에서는 ↑/↓도). 글 입력 중에는 동작하지 않음
     document.addEventListener("keydown",e=>{
-      if(!tlOpen()||e.isComposing)return;
+      if(!tlOpen()||e.isComposing||e.defaultPrevented)return;
       const t=e.target; if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
       if(!$("#index").classList.contains("hidden"))return;
+      if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&tlSegs.length&&getComputedStyle($("#tl")).display!=="none"&&!document.querySelector("#confirm.show,#settings.show,#lightbox.show,#sbup.show,#shot-region.show,#cloudwelcome.show")){
+        const k=e.key, d=k==="ArrowRight"?1:k==="ArrowLeft"?-1:(tlFullOn&&k==="ArrowDown")?1:(tlFullOn&&k==="ArrowUp")?-1:0;
+        if(d){ e.preventDefault(); tlJumpCut(d); return; }
+      }
       if(e.code==="Space"&&tlEnd){ e.preventDefault(); tlPlaying?tlStop():tlPlay(); }
       else if((e.key==="Delete"||e.key==="Backspace")&&tlSndSel){ e.preventDefault(); tlSndRemove(tlSndSel); }
       else if((e.key==="Delete"||e.key==="Backspace")&&tlSel){ const a=tlDoc(); const i=a?a.timeline.findIndex(x=>x.id===tlSel):-1;
