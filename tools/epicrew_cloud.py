@@ -15,6 +15,7 @@
   python3 tools/epicrew_cloud.py projects               # 작품 목록
   python3 tools/epicrew_cloud.py project <id>           # 작품 내용(JSON) 출력
   python3 tools/epicrew_cloud.py save-project <file>    # 작품 저장(새로 만들기/덮어쓰기). file은 작품 JSON, "id"가 없으면 새로 만듦
+      ★ project 출력에는 "id"가 없음 → 기존 작품을 고쳐 덮어쓸 때는 JSON에 "id": "<작품 id>"를 꼭 넣을 것(빠지면 복사본이 새로 생김)
   python3 tools/epicrew_cloud.py get <key>
   python3 tools/epicrew_cloud.py put <key> <file>
 
@@ -43,11 +44,14 @@
   레퍼런스 링크 요청(note, target "refs"): 사용자가 레퍼런스(유튜브 등 링크 즐겨찾기, 모든 작품 공용)의 링크를 끌어다 놓은 것.
   refs=[{url,title,yt,note}] 이고 prompt의 [대상]에도 적혀 있다. 볼 수 있으면 링크를 보고, 아니면 제목·메모로 처리한다(결과 형식은 note와 같음).
   룩 가이드 참고 이미지(cuts·frames·imgprompts, lookRefs): 작품에 적용한 룩의 참고 이미지. /tmp/epicrew-shots/<id>-look-N.jpg 로 받아
-  경로를 출력하니 Read로 먼저 보고 색감·조명·질감·분위기만 참고한다(내용·구도는 따라 하지 않음). 룩 글은 prompt의 [룩 가이드]에 있다.
+  경로를 출력하니 Read로 먼저 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다(내용·구도·인물 생김새·화면비·해상도는 따라 하지 않음). 룩 글은 prompt의 [룩 가이드]에 있다.
+  ★ 룩 가이드 항목: 톤앤매너·조명·카메라·렌즈(심도)·색 처리(로그·필름 스톡 느낌)·질감(필름 그레인)·인물 표현. 화면비·해상도는 작품 설정([화면비])을 따르고 룩에서 참고하지도 적지도 않는다.
   룩의 [피할 것(네거티브)]: 그림 모델에 네거티브 프롬프트 칸이 있으면 거기에, 없으면 프롬프트에 "이런 것은 피할 것" 문장으로 섞는다.
   영어 그림 프롬프트(imgPrompt)를 쓸 때는 끝에 영어 "Avoid: …" 한 문장을 붙인다(밖의 생성 사이트에 복사해도 같이 가게).
   lookdesc(룩 가이드 '참고 이미지로 설명 써 줘'): lookRefs(그 룩의 참고 이미지)를 Read로 다 본 뒤
-  결과={"desc": "룩 설명(색감·조명·질감·렌즈·분위기, 한국어 2~4문장, 무엇이 나오는지는 쓰지 않음)", "avoid": "피할 것(쉼표로 이음)"} — 앱이 그 룩의 두 칸에 넣음.
+  결과={"tone": 톤앤매너, "light": 조명, "camera": 카메라·렌즈(심도 포함), "color": 색 처리(로그·필름 스톡 느낌·계조),
+  "texture": 질감(필름 그레인·선명도·빛 번짐), "people": 인물 표현(피부·실사 정도·분장·연기 톤, 사람 없으면 ""), "avoid": "피할 것(쉼표로 이음)"}
+  — 항목마다 한국어 1~2문장, 무엇이 나오는지·화면비·해상도는 쓰지 않음. 앱이 그 룩의 항목 칸에 넣음(옛 형식 {"desc"}도 받음).
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -236,8 +240,9 @@ def check_result(t, res):
             sys.exit('자산 묘사 결과는 {"prompt": "묘사"} 객체여야 합니다.')
         return None
     if t.get("kind") == "lookdesc":
-        if not isinstance(res, dict) or not (str(res.get("desc") or "").strip() or str(res.get("avoid") or "").strip()):
-            sys.exit('룩 설명 결과는 {"desc": "룩 설명", "avoid": "피할 것"} 객체여야 합니다.')
+        keys = ("tone", "light", "camera", "color", "texture", "people", "desc", "avoid")
+        if not isinstance(res, dict) or not any(str(res.get(k) or "").strip() for k in keys):
+            sys.exit('룩 설명 결과는 {"tone", "light", "camera", "color", "texture", "people", "avoid"} 객체여야 합니다.')
         return None
     if t.get("kind") == "note":
         if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
@@ -325,7 +330,7 @@ def print_task(t):
     refs = t.get("lookRefs") or []
     if refs:
         paths = [fetch_img(v, f"{t['id']}-look-{i + 1}.jpg") for i, v in enumerate(refs)]
-        print(f"\n## 룩 가이드 참고 이미지 {len(refs)}장 — 먼저 Read 도구로 열어 볼 것(색감·조명·질감·분위기만 참고)\n" + "\n".join(paths))
+        print(f"\n## 룩 가이드 참고 이미지 {len(refs)}장 — 먼저 Read 도구로 열어 볼 것(색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고, 화면비·해상도는 참고하지 않음)\n" + "\n".join(paths))
     locks = t.get("locks") or []
     if locks:
         ok = [str(n) for n in (t.get("lockOk") or [])]
