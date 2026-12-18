@@ -3925,16 +3925,20 @@
     if((projectTitle||"").trim())return true;
     if(scenarios.some(s=>(s.text||"").trim()||(s.scenes||[]).length))return true;
     if(projectCast.chars.length||projectLocs.locs.length)return true;
-    return !!((projectMeta.logline||"").trim()||projectMeta.keyImage);
+    return !!((projectMeta.logline||"").trim()||projectMeta.keyImage||projectMeta.poster);
   }
-  // 저장된 작품 내용에서 대표 이미지를 찾는다 (대표 이미지 → 컷의 최근 이미지 → 장면 갤러리 순)
+  // 홈 카드(포스터)에 쓸 그림을 찾는다: 포스터 → 대표 이미지 → 컷 그림(스틸 → 콘티) → 장면 갤러리 순
   function keyImageOf(d){
     if(!d)return null;
-    const pm=d.projectMeta||{}; if(pm.keyImage)return{url:pm.keyImage};
-    for(const s of (d.scenarios||[])){ const cb=s.cutsByScene||{};
-      for(const scn of (s.scenes||[])){ for(const c of (cb[scn.id]||[])){
-        const p=c.pipe; if(p&&p.image){const v=repVer(p.image); if(v&&v.svg)return{svg:v.svg};}
-      }}}
+    const pm=d.projectMeta||{};
+    if(pm.poster)return{url:pm.poster,poster:true};
+    if(pm.keyImage)return{url:pm.keyImage};
+    for(const stage of ["image","storyboard"]){
+      for(const s of (d.scenarios||[])){ const cb=s.cutsByScene||{};
+        for(const scn of (s.scenes||[])){ for(const c of (cb[scn.id]||[])){
+          const p=c.pipe; if(p&&p[stage]){const v=repVer(p[stage]); if(v&&v.svg)return{svg:v.svg};}
+        }}}
+    }
     for(const s of (d.scenarios||[])){ for(const scn of (s.scenes||[])){ const g=(scn.gallery||[]).find(it=>!it.sample&&it.svg); if(g)return{svg:g.svg}; }}
     return null;
   }
@@ -3959,11 +3963,13 @@
     const thumbs={};
     items.forEach((it,i)=>{
       const title=(it.title||"").trim()||"제목 없는 작품";
-      const ki=it.id===curProjectId?ppKeyImage(null):keyImageOf(readProjectData(it.id));
+      const ki=keyImageOf(it.id===curProjectId?{scenarios,projectMeta}:readProjectData(it.id));
       thumbs[it.id]=ki;
-      const kiHTML=ki?(ki.url?'<img class="rp-img" src="'+esc(ki.url)+'" alt="">':'<div class="rp-img rp-svgimg">'+ki.svg+'</div>'):'';
+      const kiHTML=ki?(ki.url?'<img class="rp-img" src="'+esc(ki.url)+'" alt="">':'<div class="rp-img rp-svgimg">'+String(ki.svg).replace(/<svg\b([^>]*?)\s*preserveAspectRatio="[^"]*"/,"<svg$1").replace(/<svg\b/,'<svg preserveAspectRatio="xMidYMid slice"')+'</div>'):'';
+      // 포스터가 아닌 그림(컷 그림 등)이거나 그림이 없으면, 포스터처럼 작품 제목을 얹어 보여 준다
+      const autoTitle=(!ki||!ki.poster)&&!(store[it.id]&&store[it.id].text)?'<div class="rp-postitle'+(ki?'':' noimg')+'">'+esc(title)+'</div>':'';
       h+='<div class="rp-card'+(i===0?" first":"")+'" data-pid="'+esc(it.id)+'">'+
-         '<div class="rp-thumb" style="background:'+PROJ_GRAD+'">'+kiHTML+
+         '<div class="rp-thumb'+(ki&&ki.poster?' is-poster':'')+'" style="background:'+PROJ_GRAD+'">'+kiHTML+autoTitle+
            ttOverlayHTML(store[it.id])+
            '<button class="rp-ttedit" data-ttedit title="썸네일 제목 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>'+
            '<div class="rp-ov"><div class="rp-ov-title">'+esc(title)+'</div>'+
@@ -4488,11 +4494,21 @@
     const v=(id,x)=>{const el=$(id); if(el)el.value=x||"";};
     v("#pi-title",projectTitle); v("#pi-logline",projectMeta.logline); v("#pi-genre",projectMeta.genre);
     v("#pi-runtime",projectMeta.runtime); fillAspectSelect($("#pi-aspect")); v("#pi-res",projectMeta.resolution);
+    piPoster=projectMeta.poster||""; piRenderPoster();
     const pf=$("#pi-format"); if(pf){ pf.innerHTML=formatOptionsHTML(fmtKey()); const tr=$("#pi-format-tree"); if(tr)tr.textContent=fmtKey()?FORMATS[fmtKey()].tree:""; }
     $("#pinfo").classList.add("show");
     setTimeout(()=>{try{$("#pi-title").focus();}catch(_){}} ,30);
   }
   function closeProjectInfo(){ $("#pinfo").classList.remove("show"); }
+  // 포스터: 창에서 고른 그림은 '저장'을 눌러야 작품에 들어간다
+  let piPoster="";
+  function piRenderPoster(){
+    const el=$("#pi-poster"); if(!el)return;
+    el.innerHTML=piPoster?'<img src="'+esc(piPoster)+'" alt="">':'<span>포스터 없음</span>';
+    el.classList.toggle("empty",!piPoster);
+    const c=$("#pi-poster-clear"); if(c)c.hidden=!piPoster;
+    const u=$("#pi-poster-up"); if(u)u.textContent=piPoster?"다른 이미지로 바꾸기":"이미지 올리기";
+  }
   // 유형이 바뀐 뒤 이름·단계가 달라지는 화면들을 다시 그린다.
   function afterFormatChange(){
     applyFrameAspect(); renderTree(); setTopTitle(); updateAiCtx(); ppEyebrow();
@@ -4515,12 +4531,31 @@
       $("#pi-cancel").addEventListener("click",closeProjectInfo);
       md.addEventListener("mousedown",e=>{ if(e.target===md)closeProjectInfo(); });
       document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&md.classList.contains("show"))closeProjectInfo(); });
+      { const up=$("#pi-poster-up"), fi=$("#pi-poster-file"), clr=$("#pi-poster-clear"), box=$("#pi-poster");
+        const pick=()=>pickFiles(fi);
+        if(up&&fi){ up.addEventListener("click",pick); box.addEventListener("click",pick);
+          fi.addEventListener("change",()=>{ const f=fi.files&&fi.files[0]; fi.value=""; if(!f)return;
+            if(f.size>15*1024*1024){toast("이미지가 너무 큽니다 (최대 15MB).",true); return;}
+            const r=new FileReader();
+            r.onload=()=>{ const im=new Image();
+              im.onload=()=>{ const maxH=1500; let w=im.width||1000, h=im.height||1500;
+                if(h>maxH){w=Math.round(w*maxH/h); h=maxH;}
+                try{ const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(im,0,0,w,h); piPoster=cv.toDataURL("image/jpeg",0.85); }
+                catch(_){ piPoster=r.result; }
+                piRenderPoster(); };
+              im.onerror=()=>{ toast("이미지를 읽지 못했습니다.",true); };
+              im.src=r.result; };
+            r.readAsDataURL(f); });
+        }
+        if(clr)clr.addEventListener("click",()=>{ piPoster=""; piRenderPoster(); });
+      }
       $("#pi-title").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#pi-save").click(); } });
       { const pf=$("#pi-format"); if(pf)pf.addEventListener("change",()=>{ const tr=$("#pi-format-tree"); if(tr)tr.textContent=FORMATS[pf.value]?FORMATS[pf.value].tree:""; }); }
       $("#pi-save").addEventListener("click",()=>{
         const g=id=>($(id).value||"").trim();
         const t=g("#pi-title"); if(!t){ toast("작품 제목을 입력하세요.",true); $("#pi-title").focus(); return; }
         projectTitle=t; projectMeta.logline=g("#pi-logline"); projectMeta.genre=g("#pi-genre");
+        if(piPoster)projectMeta.poster=piPoster; else delete projectMeta.poster;
         const asp=g("#pi-aspect"), aspChanged=asp!==String(projectMeta.aspect||"").trim();
         projectMeta.runtime=g("#pi-runtime"); projectMeta.resolution=g("#pi-res");
         if($("#pi-format"))setProjectFormat($("#pi-format").value);   // 화면비를 안 건드렸으면 유형 기본값으로 맞춰질 수 있음
