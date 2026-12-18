@@ -2,6 +2,8 @@
   "use strict";
 
   /* ===== State ===== */
+  // 새로 들어온 그림(Claude가 넣은 버전) 위 NEW 표시. 그 인물·장소·컷을 한 번 열어 보면 사라진다.
+  const NEW_BADGE='<span class="new-badge" title="새로 들어온 그림. 한 번 열어 보면 사라져요">NEW</span>';
   let scenes=[], cutsByScene={}, selectedSceneId=null, lastSel=null, uid=0;
   let highlightedCut=null, dragCut=null, editingSceneId=null;
   let renamingScene=null;
@@ -1218,6 +1220,7 @@
     projectCast={chars:Array.isArray(pc.chars)?pc.chars:[],rels:Array.isArray(pc.rels)?pc.rels:[],relpos:pc.relpos||{}};
     const pl=(d.projectLocs&&typeof d.projectLocs==="object")?d.projectLocs:{};
     projectLocs={locs:Array.isArray(pl.locs)?pl.locs:[]};
+    asSyncAll();   // 밖에서 넣은 새 그림 버전도 대표로(컷 그림 요청에 붙는 그림이 최신이 되게)
     scenes=active().scenes; cutsByScene=active().cutsByScene;
     uid+=100000; uiStale=true; applyFrameAspect();
   }
@@ -2016,7 +2019,7 @@
         if(x.imgPrompt!=null&&String(x.imgPrompt).trim())markImgPromptAuto(c,null,t.lookSig);   // Claude가 지금 내용에 맞춰 쓴 프롬프트
         const svg=x.svg?extractSVG(String(x.svg)):"";
         if(svg){ const st=ensureCutPipe(c).storyboard;
-          st.versions.push({id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:String(c.imgPrompt||c.description||"").trim(),ts:Date.now(),by:"claude"});
+          st.versions.push({id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:String(c.imgPrompt||c.description||"").trim(),ts:Date.now(),by:"claude",isNew:true});
           st._view=st.versions.length-1; pics++; ch=true; }
         else if(look&&!x.keepImage){ const p=ensureCutPipe(c); if(repVer(p.storyboard)||repVer(p.image))ask.push(c.number); }
         if(ch)n++; });
@@ -2435,7 +2438,7 @@
         let used=it.key; const np=String(r.prompt||"").trim();
         // 프롬프트를 새로 쓴 컷: 그 사이 사용자가 프롬프트를 직접 고치지 않았을 때만 컷에 넣는다.
         if(it.regen&&np){ used=np; if(cutGenText(c,t.stage)===it.key){ c.imgPrompt=np; markImgPromptAuto(c,it.sig,t.lookSig); } }
-        const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:used,ts:Date.now(),by:"claude"};
+        const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:used,ts:Date.now(),by:"claude",isNew:true};
         st.versions.push(ver); st._view=st.versions.length-1; n++; });
       if(!n&&!held.length)throw new Error("넣을 그림이 없어요(컷이 그사이 바뀌었거나 SVG가 비어 있어요).");
     });
@@ -4786,7 +4789,7 @@
       h+='<div class="sb-card'+(sbSel.has(i)?" selected":"")+(c.locked?" locked":"")+(c.off?" off":"")+'" data-i="'+i+'">'+
          '<label class="sb-check" title="선택"><input type="checkbox" data-check="'+i+'"'+(sbSel.has(i)?" checked":"")+'></label>'+
          '<div class="sb-thumb">'+cutFlagsHTML(c,i)+
-           (cur?'<div class="sb-img">'+cur.svg+'</div><button class="sb-zoom" data-act="zoom" title="크게 보기" aria-label="크게 보기">'+ZOOM_ICON+'</button>':'<div class="sb-img empty"><span>'+stageLabel(swStage)+' 미생성</span></div>')+
+           (cur?'<div class="sb-img">'+cur.svg+'</div>'+(cur.isNew?NEW_BADGE:'')+'<button class="sb-zoom" data-act="zoom" title="크게 보기" aria-label="크게 보기">'+ZOOM_ICON+'</button>':'<div class="sb-img empty"><span>'+stageLabel(swStage)+' 미생성</span></div>')+
            (cur&&cur.by==="upload"?'<span class="sb-src" title="밖에서 만들어 올린 그림">'+esc(upSrcLabel(cur))+'</span>':'')+
            (total>1?'<div class="sb-pager"><button data-pg="-1">←</button><span>'+(vi+1)+' / '+total+'</span><button data-pg="1">→</button></div>':'')+
          '</div>'+
@@ -4872,7 +4875,7 @@
       h+='<div class="ct-row sb-ctrow'+(c.locked?" locked":"")+(c.off?" off":"")+'" data-i="'+i+'">'+
         '<div class="ct-c c-drag"><span class="grip" title="드래그하여 순서 변경">⠿</span></div>'+
         '<div class="ct-c c-thumb">'+
-          (cur?'<div class="sb-ctimg">'+cur.svg+'<button class="sb-zoom sm" data-sblight="'+i+'" title="크게 보기" aria-label="크게 보기">'+ZOOM_ICON+'</button></div>':'<div class="sb-ctimg empty" data-sbgen="'+i+'">＋</div>')+
+          (cur?'<div class="sb-ctimg">'+cur.svg+(cur.isNew?NEW_BADGE:'')+'<button class="sb-zoom sm" data-sblight="'+i+'" title="크게 보기" aria-label="크게 보기">'+ZOOM_ICON+'</button></div>':'<div class="sb-ctimg empty" data-sbgen="'+i+'">＋</div>')+
           (total>1?'<div class="sb-ctpg"><button data-pg="-1">‹</button><span>'+(vi+1)+'/'+total+'</span><button data-pg="1">›</button></div>':'')+
         '</div>'+
         '<div class="ct-c c-num">C'+String(c.number).padStart(2,"0")+cutFlagsHTML(c,i)+'</div>'+
@@ -4978,9 +4981,9 @@
   }
   function assetCardHTML(x,kind){
     const th=x.img?'<img src="'+x.img+'" alt="">':(x.svg?x.svg:'<span class="as2-ph">그림 없음</span>');
-    const nv=Array.isArray(x.vers)?x.vers.length:0;
+    const nv=Array.isArray(x.vers)?x.vers.length:0, nw=(x.vers||[]).some(z=>z.isNew);
     return '<div class="as2-card" data-akind="'+kind+'" data-aid="'+x.id+'">'+
-      '<button class="as2-th" data-aopen="1" title="열어서 그림 버전·프롬프트 보기">'+th+(nv>1?'<span class="as2-nv">버전 '+nv+'</span>':'')+'<span class="as2-open">열기 ›</span></button>'+
+      '<button class="as2-th" data-aopen="1" title="열어서 그림 버전·프롬프트 보기">'+th+(nw?NEW_BADGE:'')+(nv>1?'<span class="as2-nv">버전 '+nv+'</span>':'')+'<span class="as2-open">열기 ›</span></button>'+
       '<div class="as2-body">'+
         '<input class="as2-name" data-af="name" value="'+esc(x.name||"")+'" placeholder="이름" autocomplete="off">'+
         '<textarea class="as2-desc" data-af="prompt" rows="4" placeholder="'+(kind==="char"?"외형·나이·의상·헤어. 이 인물이 나오는 컷 그림에 그대로 붙어요":"공간 구조·소품·빛·분위기. 이 장소가 나오는 컷 그림에 그대로 붙어요")+'">'+esc(x.prompt||"")+'</textarea>'+
@@ -4990,6 +4993,7 @@
   function renderAssets(v){
     if(aeCur&&!aeOk(aeCur))aeCur=null;
     if(aeCur){ renderAssetEdit(v); return; }
+    if(asSyncAll())persistLocal();
     const sec=(kind,label,list)=>{
       const miss=assetMissingNames(kind);
       return '<section class="as2-sec"><div class="as2-h"><span class="as2-t">'+label+' '+list.length+'</span>'+
@@ -5072,16 +5076,23 @@
   var aeTabs=[], aeCur=null; // var: 초기화 전에 불려도 안전하게
   function asVers(x){
     let ch=false; if(!Array.isArray(x.vers)){ x.vers=[]; ch=true; }
-    if(x.img&&!x.vers.some(v=>v.img===x.img)){ x.vers.push({id:nid("av"),img:x.img,prompt:"",by:x.vers.length?"claude":"",ts:Date.now()}); ch=true; }
+    if(x.img&&!x.vers.some(v=>v.img===x.img)){ x.vers.push({id:nid("av"),img:x.img,prompt:"",by:x.vers.length?"claude":"",ts:Date.now(),isNew:x.vers.length?true:undefined}); ch=true; }
+    // 새 그림이 들어오면(어디서 넣었든) 가장 최근 버전이 자동으로 대표가 된다. 사용자가 '대표로 쓰기'로 고르면 다음 새 그림이 올 때까지 그대로.
+    const last=x.vers[x.vers.length-1];
+    if(last&&x.verLast!==last.id){
+      if(x.verLast!==undefined||x.vers.length>1){ x.img=last.img; if(last.by!=="upload"&&x.vers.length>1)last.isNew=true; }
+      x.verLast=last.id; ch=true; }
     const rep=x.img?x.vers.find(v=>v.img===x.img):null, sel=rep?rep.id:"";
     if((x.verSel||"")!==sel){ x.verSel=sel; ch=true; }
     return ch;
   }
+  function asSyncAll(){ let ch=false; projectCast.chars.concat(projectLocs.locs).forEach(x=>{ if(x&&(x.img||Array.isArray(x.vers))&&asVers(x))ch=true; }); return ch; }
   function asRep(x){ return (x.vers||[]).find(v=>v.id===x.verSel)||null; }
   function asAddVer(x,o,makeRep){
     asVers(x);
     const v={id:nid("av"),img:o.img,prompt:String(o.prompt||"").trim(),by:o.by||"",site:o.site||"",name:o.name||"",ts:Date.now()};
-    x.vers.push(v); if(makeRep||!x.img){ x.img=v.img; x.verSel=v.id; }
+    if(v.by==="claude")v.isNew=true;   // 그림 위 NEW 표시(한 번 열어 보면 사라짐)
+    x.vers.push(v); x.img=v.img; x.verSel=v.id; x.verLast=v.id;   // 새 그림 = 자동으로 대표
     return v;
   }
   function asVerNo(x,v){ return verLabel((x.vers||[]).indexOf(v)+1); }
@@ -5122,7 +5133,7 @@
     if(cur)t.view=cur.id;
     const tabs=aeTabs.map((z,k)=>{ const y=assetFind(z.kind,z.id); return '<div class="sse-tab'+(z===aeCur?" on":"")+'" data-aetab="'+k+'" role="tab" title="'+esc(asWord(z.kind)+" · "+(y.name||""))+'">'+
       '<span class="sse-tname">'+esc(y.name||asWord(z.kind))+'</span><button class="sse-tx" data-aetx="'+k+'" title="탭 닫기">✕</button></div>'; }).join("");
-    const pic=cur?'<button class="ae-pic" data-aezoom="1" title="크게 보기"><img src="'+cur.img+'" alt=""></button>'
+    const pic=cur?'<button class="ae-pic" data-aezoom="1" title="크게 보기"><img src="'+cur.img+'" alt="">'+(cur.isNew?NEW_BADGE:'')+'</button>'
       :'<button class="ae-pic empty" data-aeup="1"><span>아직 그림이 없어요<br><small>눌러서 그림 올리기</small></span></button>';
     const cap=cur?'<div class="ae-cap"><span class="ae-cap-v">'+asVerNo(x,cur)+(cur===rep?' · 대표':'')+'</span>'+
         (aeWhere(cur)?'<span class="ae-cap-m">'+esc(aeWhere(cur))+'</span>':'')+(cur.ts&&cur.by?'<span class="ae-cap-m">'+aeDate(cur.ts)+'</span>':'')+
@@ -5147,11 +5158,13 @@
         '<div class="ae-vers sse-assets"><div class="sse-as-head"><span class="sse-as-title">이 '+w+'의 버전</span>'+(vers.length?'<span class="sse-as-count">'+vers.length+'</span>':'')+
           '<span class="grow"></span><button class="sse-imgp-btn sse-as-up" data-aeup="1">'+UP_ICON+' 그림 올리기</button></div>'+
           (vers.length?'<div class="sse-as-grid ae-grid">'+vers.map((z,i)=>({z,i})).reverse().map(({z,i})=>
-            '<button class="sse-as-item'+(z===rep?' rep':'')+(z===cur?' on':'')+'" data-aever="'+z.id+'"><div class="sse-as-img ae-img"><img src="'+z.img+'" alt=""></div>'+
+            '<button class="sse-as-item'+(z===rep?' rep':'')+(z===cur?' on':'')+'" data-aever="'+z.id+'"><div class="sse-as-img ae-img"><img src="'+z.img+'" alt="">'+(z.isNew?NEW_BADGE:'')+'</div>'+
             '<div class="sse-as-cap"><span>'+verLabel(i+1)+(z===rep?' · 대표':'')+'</span><span class="sse-as-by">'+esc(aeWhere(z))+'</span></div></button>').join("")+'</div>'
           :'<div class="sse-as-empty">아직 그림이 없어요. 캐릭터 시트·장소 사진을 올리거나 여기로 끌어다 놓으세요.</div>')+
         '</div></div></div>';
     v.innerHTML=h;
+    // NEW 표시는 이 화면을 한 번 열어 보면 사라진다(지금 화면에는 남아 있음)
+    if(vers.some(z=>z.isNew)){ vers.forEach(z=>{ delete z.isNew; }); persistLocal(); }
     const on=v.querySelector(".ae-tabs .sse-tab.on"); if(on)on.scrollIntoView({block:"nearest",inline:"nearest"});
   }
   // 대표 그림 바꾸기 / 버전 지우기(휴지통)
@@ -5163,6 +5176,7 @@
     trash.unshift({tid:nid("t"),kind:"aver",label:(x.name||asWord(kind))+" "+verLabel(pos+1),ts:Date.now(),from:"자산",pos,
       data:{assetKind:kind,assetId:x.id,assetName:x.name||"",ver,wasRep}});
     if(wasRep){ const nx=x.vers[x.vers.length-1]; if(nx){ x.img=nx.img; x.verSel=nx.id; } else { delete x.img; x.verSel=""; } }
+    { const l=x.vers[x.vers.length-1]; x.verLast=l?l.id:""; }
     persistLocal(); renderTree();
     toast(verLabel(pos+1)+"을 휴지통으로 옮겼어요."+(wasRep?(x.img?" 대표 그림은 "+asVerNo(x,asRep(x))+"로 바뀌었어요.":""):""));
   }
@@ -5170,6 +5184,7 @@
     const d=t.data||{}, x=assetFind(d.assetKind,d.assetId);
     if(!x){ toast("그 "+asWord(d.assetKind)+"을 찾을 수 없어 복원할 수 없어요.",true); return false; }
     asVers(x); putBack(x.vers,d.ver,t.pos); if(d.wasRep||!x.img){ x.img=d.ver.img; x.verSel=d.ver.id; }
+    { const l=x.vers[x.vers.length-1]; if(l)x.verLast=l.id; }   // 복원은 '새 그림'이 아니므로 대표를 바꾸지 않게
     if($("#castpage").classList.contains("show")&&castView==="assets")renderAssets($("#cst-view"));
     return true;
   }
@@ -5664,11 +5679,13 @@
       h+='<div class="sse-as-group"><div class="sse-as-gname">'+esc(stageLabel(g.k))+' <span>'+g.vs.length+'</span></div><div class="sse-as-grid">';
       for(let i=g.vs.length-1;i>=0;i--){ const v=g.vs[i], rep=(i===g.vs.length-1);
         h+='<button class="sse-as-item'+(rep?' rep':'')+'" data-asst="'+g.k+'" data-asi="'+i+'" title="크게 보기">'+
-          '<div class="sse-as-img">'+(v.svg||'')+'</div>'+
+          '<div class="sse-as-img">'+(v.svg||'')+(v.isNew?NEW_BADGE:'')+'</div>'+
           '<div class="sse-as-cap"><span>'+verLabel(i+1)+(rep?' · 대표':'')+'</span><span class="sse-as-by">'+esc(where(v))+'</span></div></button>'; }
       h+='</div></div>';
     });
     box.innerHTML=h;
+    // NEW 표시는 컷 편집을 한 번 열어 보면 사라진다
+    if(groups.some(g=>g.vs.some(v=>v.isNew))){ groups.forEach(g=>g.vs.forEach(v=>{ delete v.isNew; })); persistLocal(); }
     const ub=$("#sse-up"); if(ub)ub.addEventListener("click",()=>{ if(sseIdx>=0)sbUpPick([sseIdx]); });
   }
   // 그림 프롬프트 아래 '룩 고정 문장' 안내(적용 룩에 영문 고정 문장이 있을 때만)
@@ -6398,6 +6415,7 @@
   },true);
   function closeLightbox(){const lb=$("#lightbox");if(!lb)return;lb.classList.remove("show");lb.classList.remove("has-info");$("#lb-stage").innerHTML="";const side=$("#lb-info");if(side){side.hidden=true;side.innerHTML="";}lbCtx=null;lbNavRender();}
   function sbLightbox(i){ const c=swCutArr()[i]; if(!c)return; const st=ensureCutPipe(c)[swStage]; const ver=sbCurVer(i); if(!ver)return;
+    if(ver.isNew){ delete ver.isNew; persistLocal(); renderSBBoard(); }
     openLightbox(ver.svg,{ver,cut:c,stage:swStage,idx:st.versions.indexOf(ver),total:st.versions.length,list:st.versions,sync:true}); }
   function lbRatio(w,h){ if(!w||!h)return ""; const r=w/h;
     const known=[["16:9",16/9],["9:16",9/16],["4:3",4/3],["3:4",3/4],["1:1",1],["21:9",21/9],["2.39:1",2.39],["1.85:1",1.85],["3:2",3/2],["2:3",2/3],["4:5",4/5],["5:4",5/4]];

@@ -2859,3 +2859,10 @@ html[data-theme=light] .editor-wrap.th-pc{--text:#f0f0f0;--text-2:#d9d9d9;--mute
 .pi-poster-btns{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
 .pi-poster-btns .tt-btn[hidden]{display:none;}
 .rp-card .rp-metaline>.rp-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  /* NEW 표시: 새로 들어온 그림(Claude가 넣은 버전) 왼쪽 위. 한 번 열어 보면 사라진다 */
+  .new-badge{position:absolute;top:8px;left:8px;z-index:3;padding:2px 7px;border-radius:6px;background:var(--claude-mark,#c96236);color:#fff;font-size:13px;font-weight:400;letter-spacing:.04em;line-height:1.4;pointer-events:none;transition:left .14s;}
+  .sb-card:hover .sb-thumb .new-badge,.sb-card.selected .sb-thumb .new-badge{left:38px;}
+  .sb-ctimg .new-badge{top:4px;left:4px;font-size:11px;padding:1px 5px;}
+  .sse-as-img,.ae-pic{position:relative;}
+  .as2-th .new-badge{top:8px;left:8px;}
