@@ -2345,6 +2345,7 @@
   body:not(.adv-on) #ai-tabs .ai-tab.on{background:transparent;cursor:default;}
   /* ===== 자산: 인물 · 장소 한 화면 ===== */
   #castpage.assets .cst-tabs{display:none;}
+  #castpage.assets .cst-top{display:none;} /* 자산 화면(목록·편집)은 위 줄(자산 딱지·닫기) 없이 바로 시작 (사용자 요청) */
   .as2-wrap{max-width:1100px;margin:0 auto;padding:18px 24px 60px;overflow-y:auto;height:100%;box-sizing:border-box;}
   .as2-intro{color:var(--muted);font-size:14px;margin:0 0 18px;}
   .as2-sec{margin-bottom:34px;}
