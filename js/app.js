@@ -15,7 +15,7 @@
   const FP_KEY="epicrew_assets.v1"; projectFiles=fpLoad();   // 어셋 목록(공용)
   let refsData={folders:[],items:[],trash:[]}, rfFolder=null, rfView=null, rfRen=null, rfSel=new Set(), rfAnchor=null;   // 레퍼런스(링크 즐겨찾기, 모든 작품 공용)
   const RF_KEY="epicrew_refs.v1"; refsData=rfLoad();
-  let lkView=null, lkTimer=0, lkBefore=null;
+  let lkView=null, lkTimer=0, lkBefore=null, lkPick=false;   // lkPick: "다른 작품에서 가져오기" 화면
   const LK_MAX_REFS=12, LK_AI_REFS=4, LK_AI_PX=768;
   // 룩의 '피할 것'을 그림 만들 때 쓰는 법(프롬프트 블록에 함께 들어감)
   const LK_AVOID_RULE="그림을 만드는 모델에 네거티브 프롬프트 칸이 있으면 이 내용을 거기에 넣는다. 칸이 없으면 프롬프트에 '이런 것은 피할 것'이라는 문장으로 섞는다. 영어 그림 프롬프트(imgPrompt)를 쓸 때는 끝에 영어로 'Avoid: …' 한 문장을 붙인다";
@@ -8504,10 +8504,10 @@
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
     if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
     if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if(rfShown())closeRefPage();
-    $("#lookpage").classList.add("show"); lkView=(id&&projectMeta.looks.some(x=>x.id===id))?id:null;
+    $("#lookpage").classList.add("show"); lkPick=false; lkView=(id&&projectMeta.looks.some(x=>x.id===id))?id:null;
     lkReposition(); renderLookPage(); renderTree();
   }
-  function closeLookPage(){ const p=$("#lookpage"); if(!p)return; lkFlush(); p.classList.remove("show"); p.style.left=""; lkView=null; setTimeout(()=>renderTree(),0); }
+  function closeLookPage(){ const p=$("#lookpage"); if(!p)return; lkFlush(); p.classList.remove("show"); p.style.left=""; lkView=null; lkPick=false; setTimeout(()=>renderTree(),0); }
   function lkReposition(){
     const p=$("#lookpage"); if(!p)return;
     if(!p.classList.contains("show")){p.style.left="";return;}
@@ -8520,6 +8520,9 @@
     const v=$("#lk-view"), cr=$("#lk-crumb"); if(!v||!cr)return;
     const looks=projectMeta.looks||[];
     const view=lkView&&looks.find(x=>x.id===lkView); if(lkView&&!view)lkView=null;
+    if(view)lkPick=false;
+    if(lkPick){ cr.innerHTML='<button class="fp-cr" data-lkgo="1">룩 가이드</button><i>›</i><span class="fp-cr cur">다른 작품에서 가져오기</span>';
+      $("#lk-tools").hidden=true; v.innerHTML=lkPickHTML(); return; }
     cr.innerHTML='<button class="fp-cr'+(view?'':' cur')+'" data-lkgo="1">룩 가이드</button>'+(view?'<i>›</i><span class="fp-cr cur">'+esc(view.name||"룩")+'</span>':'');
     $("#lk-tools").hidden=!!view;
     if(view){ v.innerHTML=lkEditorHTML(view); lkBefore=lookSig(); return; }
@@ -8532,6 +8535,43 @@
       h+='<div class="fp-card lk-card'+(on?' on':'')+'" data-lkopen="'+l.id+'"><div class="fp-th">'+lkThumb(l)+(on?'<span class="lk-on">적용 중</span>':'')+'</div>'+
         '<div class="fp-meta"><span class="fp-name" title="'+fpA(l.name)+'">'+esc(l.name||"룩")+'</span><span class="fp-sub lk-desc">'+(d?esc(d):'설명 없음')+'</span></div></div>'; });
     v.innerHTML=h+'</div>';
+  }
+  /* --- 다른 작품에서 가져오기 ---
+     이 브라우저에 있는 다른 작품들의 룩을 작품별로 보여 주고, 누르면 이 작품에 복사한다.
+     참고 이미지는 새 이름(mid)으로 내용을 복사한다(한쪽에서 지워도 다른 쪽 그림이 남게). 가져온 룩은 따로 고쳐도 원래 작품엔 영향 없음. */
+  function lkOtherLooks(){
+    const idx=loadIdx(), out=[]; if(!idx)return out;
+    idx.items.forEach(it=>{ if(!it||it.id===curProjectId)return;
+      const d=readProjectData(it.id), m=(d&&d.projectMeta)||{};
+      const ls=(Array.isArray(m.looks)?m.looks:[]).filter(x=>x&&x.id);
+      if(!ls.length&&String(m.seriesStyle||"").trim())ls.push({id:"lk_base",name:"기본 룩",parts:{etc:String(m.seriesStyle)},refs:[]});   // 룩 가이드 전 옛 작품
+      if(ls.length)out.push({pid:it.id,title:String((d&&d.projectTitle)||it.title||"제목 없는 작품").trim()||"제목 없는 작품",lookId:m.lookId||"",looks:ls}); });
+    return out;
+  }
+  function lkPickHTML(){
+    const groups=lkOtherLooks();
+    let h='<div class="lk-intro">다른 작품에 만들어 둔 룩을 골라 이 작품에 복사해요. 가져온 뒤 고쳐도 원래 작품의 룩은 그대로예요.</div>';
+    if(!groups.length) h+='<div class="fp-empty"><div class="fp-empty-ic">'+LK_ICON+'</div>다른 작품에 등록된 룩이 없어요.</div>';
+    groups.forEach(g=>{
+      h+='<div class="lk-pick-t">'+esc(g.title)+'</div><div class="fp-grid lk-grid lk-pick">';
+      g.looks.forEach(x=>{ const l={...x}; if(!(l.parts&&typeof l.parts==="object"))l.parts=lkPartsFromDesc(l.desc); const d=lkCompose(lkParts(l))||String(l.desc||"").trim();
+        h+='<div class="fp-card lk-card" data-lkcopy="'+fpA(g.pid)+'" data-lkcopyid="'+fpA(l.id)+'" title="이 작품으로 가져오기"><div class="fp-th">'+lkThumb(l)+(l.id===g.lookId?'<span class="lk-on">그 작품에 적용 중</span>':'')+'</div>'+
+          '<div class="fp-meta"><span class="fp-name" title="'+fpA(l.name)+'">'+esc(l.name||"룩")+'</span><span class="fp-sub lk-desc">'+(d?esc(d):'설명 없음')+'</span></div></div>'; });
+      h+='</div>'; });
+    return h+'<div class="lk-pick-file">룩 파일(.json)로 받았다면 <button class="fp-btn" data-lkfile="1">파일에서 가져오기</button></div>';
+  }
+  function lkCopyFrom(pid,id){
+    const g=lkOtherLooks().find(x=>x.pid===pid), o=g&&g.looks.find(x=>x.id===id); if(!o)return;
+    const before=lookSig(), l={id:nid("lk"),name:String(o.name||"룩").slice(0,80),desc:"",avoid:String(o.avoid||""),refs:[],ts:Date.now()};
+    lkSetParts(l,(o.parts&&typeof o.parts==="object")?o.parts:lkPartsFromDesc(o.desc));
+    if(String(o.en||"").trim()){ l.en=String(o.en); l.enSig=String(o.enSig||""); }   // 영문 고정 문장은 그때의 지문 그대로(원래 '한글 바뀜' 상태도 같이 옮김)
+    let miss=0;
+    (Array.isArray(o.refs)?o.refs:[]).slice(0,LK_MAX_REFS).forEach(r=>{ const data=r&&r.mid?String(Store.getItem(FP_MEDIA+r.mid)||""):""; if(!data){ miss++; return; }
+      const mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data){ miss++; return; }
+      l.refs.push({id:nid("lr"),mid,name:String(r.name||"image"),type:String(r.type||data.slice(5,data.indexOf(";"))),size:r.size||Math.round((data.length-data.indexOf(",")-1)*0.75)}); });
+    projectMeta.looks.push(l); if(!projectMeta.lookId)projectMeta.lookId=l.id;
+    lookChanged(before); lkPick=false; lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
+    toast("‘"+g.title+"’의 ‘"+l.name+"’ 룩을 가져왔어요."+(l.id===projectMeta.lookId?" 이 작품에 적용했어요.":" ‘이 작품에 적용’을 누르면 써요.")+(miss?" (참고 이미지 "+miss+"장은 찾지 못했어요)":""));
   }
   // '참고 이미지로 설명 써 줘' 줄: 할 일에 담겨 있으면 안내 글로 바뀐다(할 일 목록이 바뀌면 이 줄만 다시 그림)
   function lkAiHTML(id){ return lkDescBusy(id)?'<span class="lk-ai-on">✦ 할 일 목록에 담겨 있어요. Claude가 처리하면 아래 칸이 채워져요.</span>'
@@ -8673,7 +8713,7 @@
       const mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data)return;
       l.refs.push({id:nid("lr"),mid,name:String(r.name||"image"),type:data.slice(5,data.indexOf(";")),size:Math.round((data.length-data.indexOf(",")-1)*0.75)}); });
     projectMeta.looks.push(l); if(!projectMeta.lookId)projectMeta.lookId=l.id;
-    lookChanged(before); lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
+    lookChanged(before); lkPick=false; lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
     toast("‘"+l.name+"’ 룩을 가져왔어요."+(l.id===projectMeta.lookId?" 작품에 적용했어요.":" ‘이 작품에 적용’을 누르면 써요."));
   }
   // 작품 홈의 '룩 가이드' 칸: 적용 중인 룩 요약 + 누르면 룩 가이드로
@@ -8689,14 +8729,16 @@
     const page=$("#lookpage"), v=$("#lk-view"), fi=$("#lk-file"), imp=$("#lk-impfile"); if(!page||!v)return;
     $("#lk-close").addEventListener("click",closeLookPage);
     $("#lk-new").addEventListener("click",lkNew);
-    $("#lk-import").addEventListener("click",()=>pickFiles(imp));
+    $("#lk-import").addEventListener("click",()=>{ lkFlush(); lkView=null; lkPick=true; renderLookPage(); v.scrollTop=0; });
     imp.addEventListener("change",()=>{ const f=imp.files&&imp.files[0]; imp.value=""; if(f)lkImport(f); });
     fi.addEventListener("change",()=>{ const l=[...(fi.files||[])]; fi.value=""; lkAddRefs(l); });
-    $("#lk-crumb").addEventListener("click",e=>{ if(e.target.closest("[data-lkgo]")&&lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } });
+    $("#lk-crumb").addEventListener("click",e=>{ if(!e.target.closest("[data-lkgo]"))return; if(lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } else if(lkPick){ lkPick=false; renderLookPage(); } });
     v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600);
       if(e.target.id==="lk-name"){ const c=page.querySelector("#lk-crumb .cur"); if(c)c.textContent=e.target.value||"룩"; } });
     v.addEventListener("focusout",e=>{ if(e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))lkFinishEdit(); });
     v.addEventListener("click",e=>{
+      const cp=e.target.closest("[data-lkcopy]"); if(cp){ lkCopyFrom(cp.dataset.lkcopy,cp.dataset.lkcopyid); return; }
+      if(e.target.closest("[data-lkfile]")){ pickFiles(imp); return; }
       const op=e.target.closest("[data-lkopen]"); if(op){ lkView=op.dataset.lkopen; renderLookPage(); return; }
       if(e.target.closest("[data-lkback]")){ lkFinishEdit(); lkView=null; renderLookPage(); return; }
       if(e.target.closest("[data-lkapply]")){ lkApply(lkView); return; }
