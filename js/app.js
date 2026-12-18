@@ -2929,8 +2929,9 @@
   function shotDrawBox(){ const r=shotRect(), x2=r.x+r.w, y2=r.y+r.h;
     Object.assign(shotBox.style,{display:"block",left:r.x+"px",top:r.y+"px",width:r.w+"px",height:r.h+"px"});
     shotDim.style.clipPath="polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,"+r.x+"px "+r.y+"px,"+x2+"px "+r.y+"px,"+x2+"px "+y2+"px,"+r.x+"px "+y2+"px,"+r.x+"px "+r.y+"px)"; }   // 고른 곳만 밝게
-  function shotEnd(){ shotEl.classList.remove("show","drag"); shotBox.style.display="none"; shotDim.style.clipPath=""; shotSel=null; }
+  function shotEnd(){ shotEl.classList.remove("show","drag","hold"); shotBox.style.display="none"; shotDim.style.clipPath=""; shotSel=null; }
   async function shotStart(){
+    if(shotAsk)askClose();
     if(shotEl.classList.contains("show"))return;
     if(!$("#index").classList.contains("hidden")){ toast("작품을 연 뒤에 캡처할 수 있어요."); return; }
     if(!(await ctNeedCloud()))return;
@@ -2944,7 +2945,7 @@
     if(!shotSel)return;
     const r=shotRect(); shotEnd();
     if(r.w<12||r.h<12){ toast("영역이 너무 작아요. Alt+C를 눌러 다시 골라 주세요.",true); return; }
-    shotTake(r,{x:e.clientX,y:e.clientY});
+    shotTake(r);
   });
   shotEl.addEventListener("contextmenu",e=>{ e.preventDefault(); shotEnd(); });
   // 영역을 찍는다(그림 data URL과 크기). 고르기 화면·입력창은 그림에 넣지 않는다.
@@ -2959,7 +2960,7 @@
     if(big>MAX){ const k=MAX/big; out=document.createElement("canvas"); out.width=Math.round(cv.width*k); out.height=Math.round(cv.height*k); out.getContext("2d").drawImage(cv,0,0,out.width,out.height); }
     return {url:out.toDataURL("image/jpeg",0.86),w:out.width,h:out.height};
   }
-  /* 영역을 고르면 마우스를 놓은 자리에 작은 입력창이 바로 뜬다 → 요청을 적고 담기(Enter) → 할 일 목록에. 취소(Esc).
+  /* 영역을 고르면 그 영역 바로 아래(또는 위)에 작은 입력창이 바로 뜬다 → 요청을 적고 담기(Enter) → 할 일 목록에. 취소(Esc).
      찍는 일은 입력창이 뜬 동안 뒤에서 한다. 화면 가장자리에서는 창이 잘리지 않게 안쪽으로 옮긴다. */
   const askEl=document.createElement("div");
   askEl.id="shot-ask"; askEl.hidden=true;
@@ -2969,23 +2970,26 @@
   document.body.appendChild(askEl);
   const askTa=askEl.querySelector("textarea"), askPic=askEl.querySelector(".sa-pic");
   let shotAsk=null;   // {cap: Promise, pt}
-  function askPlace(pt){
-    const W=window.innerWidth, H=window.innerHeight, w=askEl.offsetWidth, h=askEl.offsetHeight, G=14, M=8;
-    let x=pt.x+G, y=pt.y+G;
-    if(x+w>W-M)x=pt.x-G-w;          // 오른쪽이 모자라면 커서 왼쪽에
-    if(y+h>H-M)y=pt.y-G-h;          // 아래가 모자라면 커서 위에
+  // 입력창은 고른 영역에 붙여 띄운다: 영역 바로 아래(오른쪽 끝 맞춤) → 자리가 없으면 바로 위 → 그래도 없으면 영역 안 오른쪽 아래.
+  function askPlace(r){
+    const W=window.innerWidth, H=window.innerHeight, w=askEl.offsetWidth, h=askEl.offsetHeight, G=8, M=8;
+    let x=r.x+r.w-w, y;
+    if(r.y+r.h+G+h<=H-M)y=r.y+r.h+G;          // 아래
+    else if(r.y-G-h>=M)y=r.y-G-h;             // 위
+    else { y=r.y+r.h-h-12; x=r.x+r.w-w-12; }  // 영역 안
     x=Math.max(M,Math.min(x,W-w-M)); y=Math.max(M,Math.min(y,H-h-M));
     askEl.style.left=x+"px"; askEl.style.top=y+"px";
   }
-  function askClose(){ askEl.hidden=true; shotAsk=null; askTa.value=""; }
-  function shotTake(r,pt){
-    pt=pt||{x:r.x+r.w,y:r.y+r.h};
+  function askClose(){ askEl.hidden=true; shotAsk=null; askTa.value=""; shotEnd(); }
+  function shotTake(r){
     const cap=shotCapture(r);
-    const me={cap,pt}; shotAsk=me;
+    const me={cap,r}; shotAsk=me;
+    // 입력창이 떠 있는 동안 고른 영역을 계속 밝게·주황 테두리로 보여 준다(어디를 찍었는지 이어 보이게). 찍은 그림에는 안 들어간다.
+    shotSel={x0:r.x,y0:r.y,x1:r.x+r.w,y1:r.y+r.h}; shotDrawBox(); shotSel=null; shotEl.classList.add("show","hold");
     askPic.className="sa-pic"; askPic.innerHTML="<span>캡처하는 중…</span>";
     askPic.style.aspectRatio=Math.max(0.5,Math.min(3,r.w/r.h)).toFixed(3);
-    askTa.value=""; askEl.hidden=false; askPlace(pt); askTa.focus();
-    cap.then(c=>{ if(shotAsk!==me)return; askPic.innerHTML='<img alt="" src="'+c.url+'">'; askPic.classList.add("on"); askPlace(pt); },
+    askTa.value=""; askEl.hidden=false; askPlace(r); askTa.focus();
+    cap.then(c=>{ if(shotAsk!==me)return; askPic.innerHTML='<img alt="" src="'+c.url+'">'; askPic.classList.add("on"); askPlace(r); },
       e=>{ if(shotAsk!==me)return; askClose(); toast("캡처하지 못했어요: "+e.message,true); });
   }
   async function askSubmit(){
@@ -3011,10 +3015,10 @@
   });
   // 바깥을 누르면: 아무것도 안 적었으면 닫고, 적은 게 있으면 그대로 둔다(적은 글이 사라지지 않게).
   document.addEventListener("mousedown",e=>{ if(shotAsk&&!askEl.contains(e.target)&&!askTa.value.trim())askClose(); },true);
-  window.addEventListener("resize",()=>{ if(shotAsk)askPlace(shotAsk.pt); });
+  window.addEventListener("resize",()=>{ if(shotAsk)askPlace(shotAsk.r); });
   // 단축키 Alt+C (맥은 Option+C). 브라우저·윈도우 기본 단축키와 겹치지 않는다. 글을 쓰는 중에도 동작한다.
   document.addEventListener("keydown",e=>{
-    if(shotEl.classList.contains("show")){ if(e.key==="Escape"){ e.preventDefault(); e.stopImmediatePropagation(); shotEnd(); } return; }
+    if(shotEl.classList.contains("show")&&!shotEl.classList.contains("hold")){ if(e.key==="Escape"){ e.preventDefault(); e.stopImmediatePropagation(); shotEnd(); } return; }
     if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.code==="KeyC"&&!e.repeat){ e.preventDefault(); shotStart(); }
   },true);
   $("#td-shot").addEventListener("click",shotStart);
