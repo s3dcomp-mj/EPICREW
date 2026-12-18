@@ -246,6 +246,12 @@ def check_result(t, res):
         if not isinstance(res, dict) or not str(res.get("prompt") or "").strip():
             sys.exit('자산 묘사 결과는 {"prompt": "묘사"} 객체여야 합니다.')
         return None
+    if t.get("kind") == "assetimg":
+        arr = (res or {}).get("imgs") if isinstance(res, dict) and isinstance(res.get("imgs"), list) else [res]
+        ok = [x for x in arr if isinstance(x, dict) and str(x.get("img") or "").startswith("data:image/")]
+        if not ok:
+            sys.exit('자산 그림 결과는 {"img": "data:image/jpeg;base64,...", "prompt": "영어 프롬프트", "site": "모델"} 또는 {"imgs": [...]} 이어야 합니다.')
+        return len(ok)
     if t.get("kind") == "lookdesc":
         keys = ("tone", "light", "dof", "camera", "color", "texture", "people", "desc", "avoid", "en")
         if not isinstance(res, dict) or not any(str(res.get(k) or "").strip() for k in keys):
@@ -342,6 +348,10 @@ def print_task(t):
     if refs:
         paths = [fetch_img(v, f"{t['id']}-look-{i + 1}.jpg") for i, v in enumerate(refs)]
         print(f"\n## 룩 가이드 참고 이미지 {len(refs)}장 — 먼저 Read 도구로 열어 볼 것(색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고, 화면비·해상도는 참고하지 않음)\n" + "\n".join(paths))
+    rimgs = t.get("refImgs") or []
+    if rimgs:
+        paths = [fetch_img(v, f"{t['id']}-ref-{i + 1}.jpg") for i, v in enumerate(rimgs)]
+        print(f"\n## 참고 그림 {len(rimgs)}장(지금 대표 그림) — 먼저 Read 도구로 열어 볼 것\n" + "\n".join(paths))
     locks = t.get("locks") or []
     if locks:
         ok = [str(n) for n in (t.get("lockOk") or [])]

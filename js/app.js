@@ -1593,6 +1593,7 @@
     if(t.kind==="afile"||t.kind==="afolder")return fpTrashBody(t);
     if(t.kind==="rlink"||t.kind==="rfolder")return rfTrashBody(t);
     if(t.kind==="look")return lkTrashBody(t);
+    if(t.kind==="aver")return aeTrashBody(t);
     const proj=(projectTitle||"").trim()||"이 작품";
     const fromEp=(t.from||"").split(" · S#")[0] || (()=>{const d=scenarios.find(x=>x.id===t.docId);return d?epLabel(d):"";})();
     const strip=(cuts)=>{ const list=(cuts||[]).slice(0,6); if(!list.length)return '<div class="tp-none">'+cutWord()+' 없음</div>';
@@ -1637,7 +1638,7 @@
     const all=tpAll();
     const cnt=$("#tp-count"); if(cnt)cnt.textContent=all.length;
     if(!all.length){ v.innerHTML='<div class="trash-empty" style="padding:60px 20px;">휴지통이 비어 있습니다.<br>지운 장면·컷과 어셋 파일은 여기로 옮겨져요. ‘복원’을 누르면 원래 자리로 돌아갑니다.</div>'; return; }
-    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"어셋 파일",afolder:"어셋 폴더",rlink:"레퍼런스",rfolder:"레퍼런스 폴더",look:"룩"};
+    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"어셋 파일",afolder:"어셋 폴더",rlink:"레퍼런스",rfolder:"레퍼런스 폴더",look:"룩",aver:"자산 그림"};
     const sorted=all.sort((a,b)=>(b.ts||0)-(a.ts||0));
     let h='<div class="tp-wrap"><div class="tp-inner">', lastDate=null;
     sorted.forEach(t=>{
@@ -1666,6 +1667,7 @@
     const drop=()=>{ trash=trash.filter(x=>x.tid!==t.tid); };
     const done=msg=>{ persistLocal(); renderTrashPage(); renderTree(); if(!quiet)toast(msg); };
     if(t.kind==="look"){ lkRestore(t); drop(); done("룩을 룩 가이드에 복원했습니다."); return true; }
+    if(t.kind==="aver"){ if(!aeRestoreVer(t))return false; drop(); done("그림을 "+asWord((t.data||{}).assetKind)+" ‘"+((t.data||{}).assetName||"")+"’의 버전으로 복원했습니다."); return true; }
     if(t.kind==="afile"||t.kind==="afolder"){ fpRestore(t); drop(); done(t.kind==="afile"?"파일을 어셋에 복원했습니다.":"폴더를 어셋에 복원했습니다."); return true; }
     if(t.kind==="rlink"||t.kind==="rfolder"){ rfRestore(t); drop(); done(t.kind==="rlink"?"링크를 레퍼런스에 복원했습니다.":"폴더를 레퍼런스에 복원했습니다."); return true; }
     if(t.kind==="scenario"){
@@ -1770,7 +1772,7 @@
       return;}
     if(e.target.closest("[data-home]")){goIndex();return;}
     if(e.target.closest("[data-index]")){openPlanPage();return;}
-    if(e.target.closest("[data-assets]")){openCastPage("assets");renderTree();return;}
+    if(e.target.closest("[data-assets]")){aeCur=null;openCastPage("assets");renderTree();return;}
     if(e.target.closest("[data-files]")){openFilePage();return;}
     if(e.target.closest("[data-refs]")){openRefPage();return;}
     if(e.target.closest("[data-looks]")){openLookPage();return;}
@@ -1978,7 +1980,7 @@
   const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
   const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 나누기", apply:applyScenesTask},
     split:{label:"컷 나누기", apply:applySplitTask}, frames:{label:"그림 생성", apply:applyFramesTask},
-    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask}, asset:{label:"자산 묘사", apply:applyAssetTask}, lookdesc:{label:"룩 설명", apply:applyLookDescTask}, looken:{label:"룩 영문", apply:applyLookEnTask} };
+    sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask}, asset:{label:"자산 묘사", apply:applyAssetTask}, assetimg:{label:"자산 그림", apply:applyAssetImgTask}, lookdesc:{label:"룩 설명", apply:applyLookDescTask}, looken:{label:"룩 영문", apply:applyLookEnTask} };
   const NOTE_GUIDE="사용자가 EPICREW 앱에서 남긴 자유 요청이다. 아래 [앱 위치]의 작품·장면을 대상으로 요청을 처리하라. "+
     "필요하면 `python3 tools/epicrew_cloud.py project <작품 id>`로 작품 내용을 읽어 참고한다. 작품 데이터는 직접 고치지 말고, "+
     "사용자가 바로 읽을 결과(다듬은 글·아이디어·목록 등)를 한국어로 reply에 적는다. "+
@@ -2746,7 +2748,7 @@
   function ctTargets(t){
     const g={editor:false,allScenes:false,scenes:[],sceneCuts:[],cuts:[],assets:[]};
     if(t.projectId!==curProjectId||t.target==="shot"||t.target==="files"||t.target==="refs")return g;
-    if(t.kind==="asset"){ g.assets.push(t.assetId); return g; }
+    if(t.kind==="asset"||t.kind==="assetimg"){ g.assets.push(t.assetId); return g; }
     if(t.kind==="lookdesc"||t.kind==="looken"){ if(lkView===t.lookId)g.look=true; return g; }
     if(t.docId&&t.docId!==activeId)return g;
     const d=active(), arr=t.sceneId&&d&&d.cutsByScene?d.cutsByScene[t.sceneId]:null;
@@ -2778,7 +2780,7 @@
     if(g.sceneCuts.length||g.cuts.length)(cutEls||ctCutEls()).forEach(x=>{
       if(g.sceneCuts.includes(x.sid)||g.cuts.some(c=>c.sid===x.sid&&c.i===x.i))els.push(x.el); });
     if(g.look){ const b=document.querySelector("#lk-view .lk-body"); if(b)els.push(b); }
-    if(g.assets.length)document.querySelectorAll(".as2-card[data-aid]").forEach(el=>{ if(g.assets.includes(el.dataset.aid))els.push(el); });
+    if(g.assets.length)document.querySelectorAll(".as2-card[data-aid], .ae-body[data-aid]").forEach(el=>{ if(g.assets.includes(el.dataset.aid))els.push(el); });
     return els;
   }
   function ctMarkPaint(){
@@ -2806,7 +2808,8 @@
     if(t.target==="refs"){ rfGotoRefs(t); return; }
     if(t.target==="shot"){ if(/^data:image\//.test(t.shot||""))openLightbox('<img alt="" src="'+t.shot+'" style="max-width:100%;max-height:100%;display:block;margin:auto">'); return; }
     if(t.projectId!==curProjectId){ toast("다른 작품("+(t.projectTitle||"")+")의 할 일이에요. 그 작품을 열면 보여 드릴게요."); return; }
-    if(t.kind==="asset"){ openCastPage("assets"); renderTree(); }
+    if(t.kind==="asset"){ aeCur=null; openCastPage("assets"); renderTree(); }
+    else if(t.kind==="assetimg"){ if(!assetFind(t.assetKind,t.assetId)){ toast("그 "+asWord(t.assetKind)+"을 찾을 수 없어요(지워졌을 수 있어요).",true); return; } aeOpen(t.assetKind,t.assetId); }
     else if(t.kind==="lookdesc"||t.kind==="looken"){ if(!(projectMeta.looks||[]).some(x=>x.id===t.lookId)){ toast("그 룩을 찾을 수 없어요(지워졌을 수 있어요).",true); return; } openLookPage(t.lookId); }
     else {
       if(t.docId&&t.docId!==activeId){ if(!scenarios.some(d=>d.id===t.docId)){ toast("그 에피소드를 찾을 수 없어요(지워졌을 수 있어요).",true); return; } switchScenario(t.docId); }
@@ -4909,9 +4912,10 @@
     else projectLocs.locs.push({id:nid("locx"),name:nm,role:"none",prompt:""});
   }
   function assetCardHTML(x,kind){
-    const th=x.img?'<img src="'+x.img+'" alt="">':(x.svg?x.svg:'<span class="as2-ph">사진 올리기</span>');
+    const th=x.img?'<img src="'+x.img+'" alt="">':(x.svg?x.svg:'<span class="as2-ph">그림 없음</span>');
+    const nv=Array.isArray(x.vers)?x.vers.length:0;
     return '<div class="as2-card" data-akind="'+kind+'" data-aid="'+x.id+'">'+
-      '<button class="as2-th" data-aup="1" title="그림 파일 올리기 (캐릭터 시트·장소 사진)">'+th+'</button>'+
+      '<button class="as2-th" data-aopen="1" title="열어서 그림 버전·프롬프트 보기">'+th+(nv>1?'<span class="as2-nv">버전 '+nv+'</span>':'')+'<span class="as2-open">열기 ›</span></button>'+
       '<div class="as2-body">'+
         '<input class="as2-name" data-af="name" value="'+esc(x.name||"")+'" placeholder="이름" autocomplete="off">'+
         '<textarea class="as2-desc" data-af="prompt" rows="4" placeholder="'+(kind==="char"?"외형·나이·의상·헤어. 이 인물이 나오는 컷 그림에 그대로 붙어요":"공간 구조·소품·빛·분위기. 이 장소가 나오는 컷 그림에 그대로 붙어요")+'">'+esc(x.prompt||"")+'</textarea>'+
@@ -4919,6 +4923,8 @@
       '</div></div>';
   }
   function renderAssets(v){
+    if(aeCur&&!aeOk(aeCur))aeCur=null;
+    if(aeCur){ renderAssetEdit(v); return; }
     const sec=(kind,label,list)=>{
       const miss=assetMissingNames(kind);
       return '<section class="as2-sec"><div class="as2-h"><span class="as2-t">'+label+' '+list.length+'</span>'+
@@ -4932,23 +4938,49 @@
     v.innerHTML='<div class="as2-wrap"><p class="as2-intro">인물·장소를 한 번 정해 두면, 그 이름이 나오는 장면의 컷·그림 요청에 사진과 묘사가 자동으로 붙어요.</p>'+
       sec("char","인물",projectCast.chars)+sec("loc","장소",projectLocs.locs)+'</div>';
   }
-  document.addEventListener("click",e=>{ if(e.target.closest("[data-goassets]")){ openCastPage("assets"); renderTree(); } });
+  document.addEventListener("click",e=>{ if(e.target.closest("[data-goassets]")){ aeCur=null; openCastPage("assets"); renderTree(); } });
   function assetFind(kind,id){ return (kind==="char"?projectCast.chars:projectLocs.locs).find(x=>x.id===id); }
   let assetUpTarget=null;
   (function(){
     const v=$("#cst-view"); if(!v)return;
-    const fi=document.createElement("input"); fi.type="file"; fi.accept="image/*"; fi.hidden=true; document.body.appendChild(fi);
-    fi.addEventListener("change",()=>{ const f=fi.files&&fi.files[0]; const t=assetUpTarget; fi.value=""; if(!f||!t)return;
-      ppResizeImage(f,1024,0.86,url=>{ const x=assetFind(t.kind,t.id); if(!x)return; x.img=url; persistLocal(); if(castView==="assets")renderAssets(v); toast("그림을 올렸어요."); }); });
+    const fi=document.createElement("input"); fi.type="file"; fi.accept="image/*"; fi.multiple=true; fi.hidden=true; document.body.appendChild(fi);
+    // 올린 그림은 새 버전이 되고 대표 그림으로 쓰인다(예전처럼 올리면 바로 바뀜, 예전 그림은 버전에 남음)
+    const upFiles=(files,t)=>{ files=[...(files||[])].filter(f=>/^image\//.test(f.type||"")); if(!files.length||!t)return;
+      files.forEach(f=>ppResizeImage(f,1600,0.86,url=>{ const x=assetFind(t.kind,t.id); if(!x)return;
+        const ver=asAddVer(x,{img:url,by:"upload",name:f.name||""},true); persistLocal();
+        const tab=aeTabs.find(z=>z.kind===t.kind&&z.id===t.id); if(tab)tab.view=ver.id;
+        if(castView==="assets")renderAssets(v); toast(asVerNo(x,ver)+"로 올렸어요. 이제 대표 그림이에요."); })); };
+    fi.addEventListener("change",()=>{ const fs=[...(fi.files||[])]; const t=assetUpTarget; fi.value=""; upFiles(fs,t); });
+    v.addEventListener("dragover",e=>{ if(castView!=="assets"||!aeCur)return; const dt=e.dataTransfer&&e.dataTransfer.types; if(dt&&[...dt].includes("Files")){ e.preventDefault(); const z=v.querySelector(".ae-vers"); if(z)z.classList.add("drop"); } });
+    v.addEventListener("dragleave",e=>{ const z=v.querySelector(".ae-vers"); if(z&&!v.contains(e.relatedTarget))z.classList.remove("drop"); });
+    v.addEventListener("drop",e=>{ if(castView!=="assets"||!aeCur)return; const z=v.querySelector(".ae-vers"); if(z)z.classList.remove("drop");
+      const f=e.dataTransfer&&e.dataTransfer.files; if(!f||!f.length)return; e.preventDefault(); upFiles(f,{kind:aeCur.kind,id:aeCur.id}); });
     v.addEventListener("click",async e=>{
       if(castView!=="assets")return;
+      if(aeCur){
+        if(e.target.closest("[data-aeback]")){ aeBack(); return; }
+        const tx=e.target.closest("[data-aetx]"); if(tx){ e.stopPropagation(); aeCloseTab(aeTabs[+tx.dataset.aetx]); return; }
+        const tb=e.target.closest("[data-aetab]"); if(tb){ const t=aeTabs[+tb.dataset.aetab]; if(t&&t!==aeCur){ aeCur=t; renderAssets(v); } return; }
+        const kind=aeCur.kind, x=assetFind(kind,aeCur.id); if(!x)return;
+        const cur=(x.vers||[]).find(z=>z.id===aeCur.view);
+        if(e.target.closest("[data-aeup]")){ assetUpTarget={kind,id:x.id}; pickFiles(fi); return; }
+        const vb=e.target.closest("[data-aever]"); if(vb){ aeCur.view=vb.dataset.aever; renderAssets(v); return; }
+        if(e.target.closest("[data-aezoom]")&&cur){ openLightbox('<img alt="" src="'+cur.img+'" style="max-width:100%;max-height:100%;display:block;margin:auto">'); return; }
+        if(e.target.closest("[data-aerep]")&&cur){ aeSetRep(x,cur); renderAssets(v); toast(asVerNo(x,cur)+"을 대표 그림으로 정했어요. 이 "+asWord(kind)+"이 나오는 컷 그림 요청에 이 그림이 붙어요."); return; }
+        if(e.target.closest("[data-aevdel]")&&cur){ aeCur.view=""; aeDelVer(kind,x,cur); renderAssets(v); return; }
+        if(e.target.closest("[data-aeai]")){ delegateAssetDesc(kind,x); return; }
+        if(e.target.closest("[data-aecopy]")){ const p=String(x.imgPrompt||"").trim(); if(!p){ toast("복사할 프롬프트가 없어요.",true); return; }
+          const full=imgPromptFull(p); copyText(full).then(ok=>toast(ok?(full!==p?"프롬프트를 룩 고정 문장까지 함께 복사했어요.":"프롬프트를 복사했어요."):"복사하지 못했어요.",!ok)); return; }
+        if(e.target.closest("[data-aemake]")){ delegateAssetImg(kind,x); return; }
+        return;
+      }
+      const op=e.target.closest("[data-aopen]"); if(op){ const cd=op.closest(".as2-card"); if(cd)aeOpen(cd.dataset.akind,cd.dataset.aid); return; }
       const nw=e.target.closest("[data-anew]"); if(nw){ assetAdd(nw.dataset.anew,""); persistLocal(); renderAssets(v); renderTree();
         const cards=v.querySelectorAll('.as2-card[data-akind="'+nw.dataset.anew+'"] .as2-name'); const last=cards[cards.length-1]; if(last){last.focus();last.select();} return; }
       const an=e.target.closest("[data-aaddname]"); if(an){ assetAdd(an.dataset.akind,an.dataset.aaddname); persistLocal(); renderAssets(v); renderTree(); return; }
       const aa=e.target.closest("[data-aaddall]"); if(aa){ assetMissingNames(aa.dataset.aaddall).forEach(n=>assetAdd(aa.dataset.aaddall,n)); persistLocal(); renderAssets(v); renderTree(); return; }
       const card=e.target.closest(".as2-card"); if(!card)return;
       const kind=card.dataset.akind, id=card.dataset.aid, x=assetFind(kind,id); if(!x)return;
-      if(e.target.closest("[data-aup]")){ assetUpTarget={kind,id}; pickFiles(fi); return; }
       if(e.target.closest("[data-adel]")){
         if(!(await confirmDialog("‘"+(x.name||"")+"’을(를) 지울까요? 이 이름이 나오는 컷에 더 이상 자동으로 붙지 않아요.","지우기")))return;
         if(kind==="char"){ projectCast.chars=projectCast.chars.filter(c=>c.id!==id); castCleanRels(); } else projectLocs.locs=projectLocs.locs.filter(l=>l.id!==id);
@@ -4957,12 +4989,171 @@
     });
     v.addEventListener("input",e=>{
       if(castView!=="assets")return;
+      const ef=e.target.closest("[data-aef]"); if(ef&&aeCur){ const x=assetFind(aeCur.kind,aeCur.id); if(x){ x[ef.dataset.aef]=ef.value; persistLocal(); } return; }
       const f=e.target.closest("[data-af]"); const card=e.target.closest(".as2-card"); if(!f||!card)return;
       const x=assetFind(card.dataset.akind,card.dataset.aid); if(!x)return;
       x[f.dataset.af]=f.value; persistLocal();
     });
-    v.addEventListener("change",e=>{ if(castView==="assets"&&e.target.closest('[data-af="name"]')){ renderTree(); } });
+    v.addEventListener("change",e=>{ if(castView==="assets"&&e.target.closest('[data-af="name"]')){ renderTree(); }
+      if(castView==="assets"&&aeCur&&e.target.closest('[data-aef="name"]')){ renderTree(); const n=v.querySelector(".ae-tabs .sse-tab.on .sse-tname"); if(n)n.textContent=e.target.value||asWord(aeCur.kind); } });
   })();
+  /* ===== 자산 편집 화면 (인물·장소 하나씩, 컷 편집처럼) =====
+     자산 카드를 누르면 자산 화면 자리에 열린다(팝업 아님 → 할 일 목록을 가리지 않음).
+     - 위: 보고 있는 그림(크게) + 이름·묘사·프롬프트.  아래: 이 자산의 그림 버전 V01, V02 …
+     - 데이터: x.vers=[{id,img,prompt,by:"upload"|"claude"|"",site,name,ts}], x.verSel=대표 버전 id,
+       x.img = 대표 그림(예전부터 컷 그림 요청·스토리보드가 읽는 칸이라 그대로 둔다), x.imgPrompt = 시트 그림용 영어 프롬프트.
+     - 예전 작품: x.img만 있으면 처음 열 때 V01로 들어간다. 밖에서(Claude가 직접) x.img만 바꿔 넣어도 새 버전으로 붙는다.
+     - 탭: 여러 자산을 열어 두고 오간다. '‹ 자산 목록'은 목록으로만 돌아가고 탭은 남는다. 고친 내용은 바로 저장(카드와 같음). */
+  var aeTabs=[], aeCur=null; // var: 초기화 전에 불려도 안전하게
+  function asVers(x){
+    let ch=false; if(!Array.isArray(x.vers)){ x.vers=[]; ch=true; }
+    if(x.img&&!x.vers.some(v=>v.img===x.img)){ x.vers.push({id:nid("av"),img:x.img,prompt:"",by:x.vers.length?"claude":"",ts:Date.now()}); ch=true; }
+    const rep=x.img?x.vers.find(v=>v.img===x.img):null, sel=rep?rep.id:"";
+    if((x.verSel||"")!==sel){ x.verSel=sel; ch=true; }
+    return ch;
+  }
+  function asRep(x){ return (x.vers||[]).find(v=>v.id===x.verSel)||null; }
+  function asAddVer(x,o,makeRep){
+    asVers(x);
+    const v={id:nid("av"),img:o.img,prompt:String(o.prompt||"").trim(),by:o.by||"",site:o.site||"",name:o.name||"",ts:Date.now()};
+    x.vers.push(v); if(makeRep||!x.img){ x.img=v.img; x.verSel=v.id; }
+    return v;
+  }
+  function asVerNo(x,v){ return verLabel((x.vers||[]).indexOf(v)+1); }
+  function asWord(kind){ return kind==="char"?"인물":"장소"; }
+  function aeOk(t){ return !!(t&&assetFind(t.kind,t.id)); }
+  function aeOpen(kind,id){
+    const x=assetFind(kind,id); if(!x)return;
+    if(asVers(x))persistLocal();
+    aeTabs=aeTabs.filter(aeOk);
+    let t=aeTabs.find(z=>z.kind===kind&&z.id===id);
+    if(!t){ t={kind,id,view:""}; const k=aeCur?aeTabs.indexOf(aeCur):-1; aeTabs.splice(k>=0?k+1:aeTabs.length,0,t); }
+    aeCur=t;
+    if(!($("#castpage").classList.contains("show")&&castView==="assets"))openCastPage("assets"); else renderAssets($("#cst-view"));
+    renderTree();
+  }
+  function aeBack(){ aeCur=null; renderAssets($("#cst-view")); }
+  function aeCloseTab(t){
+    const k=aeTabs.indexOf(t); if(k<0)return; aeTabs.splice(k,1);
+    if(t===aeCur){ aeCur=aeTabs[Math.min(k,aeTabs.length-1)]||null; }
+    renderAssets($("#cst-view"));
+  }
+  // 이 자산이 나오는 장면 (S01, S03 …)
+  function aeAppear(kind,x){
+    const out=[];
+    scenarios.forEach(d=>(d.scenes||[]).forEach(sc=>{
+      const hit=kind==="char"?assetNames(sc.characters).some(n=>assetMatch([x],n)):assetMatch([x],sc.location);
+      if(hit)out.push((scenarios.length>1&&epLabel(d)?epLabel(d)+" ":"")+scNo(sc.number));
+    }));
+    return out;
+  }
+  function aeWhere(v){ return v.by==="upload"?(v.site||"올린 그림"):v.by==="claude"?(v.site?"Claude · "+v.site:"Claude"):""; }
+  function aeDate(ts){ if(!ts)return ""; const d=new Date(ts); return (d.getMonth()+1)+"월 "+d.getDate()+"일"; }
+  function renderAssetEdit(v){
+    const t=aeCur, kind=t.kind, x=assetFind(kind,t.id), w=asWord(kind);
+    if(asVers(x))persistLocal();
+    const vers=x.vers, rep=asRep(x);
+    let cur=vers.find(z=>z.id===t.view)||rep||vers[vers.length-1]||null;
+    if(cur)t.view=cur.id;
+    const tabs=aeTabs.map((z,k)=>{ const y=assetFind(z.kind,z.id); return '<div class="sse-tab'+(z===aeCur?" on":"")+'" data-aetab="'+k+'" role="tab" title="'+esc(asWord(z.kind)+" · "+(y.name||""))+'">'+
+      '<span class="sse-tname">'+esc(y.name||asWord(z.kind))+'</span><button class="sse-tx" data-aetx="'+k+'" title="탭 닫기">✕</button></div>'; }).join("");
+    const pic=cur?'<button class="ae-pic" data-aezoom="1" title="크게 보기"><img src="'+cur.img+'" alt=""></button>'
+      :'<button class="ae-pic empty" data-aeup="1"><span>아직 그림이 없어요<br><small>눌러서 그림 올리기</small></span></button>';
+    const cap=cur?'<div class="ae-cap"><span class="ae-cap-v">'+asVerNo(x,cur)+(cur===rep?' · 대표':'')+'</span>'+
+        (aeWhere(cur)?'<span class="ae-cap-m">'+esc(aeWhere(cur))+'</span>':'')+(cur.ts&&cur.by?'<span class="ae-cap-m">'+aeDate(cur.ts)+'</span>':'')+
+        '<span class="grow"></span>'+(cur===rep?'<span class="ae-repnote">컷 그림 요청에 붙는 그림</span>':'<button class="sse-imgp-btn" data-aerep="1">대표로 쓰기</button>')+
+        '<button class="as2-del" data-aevdel="1" title="이 버전을 휴지통으로">지우기</button></div>'+
+        (cur.prompt?'<div class="ae-vprompt"><span class="k">이 버전의 프롬프트</span><span class="v">'+esc(cur.prompt)+'</span></div>':''):'';
+    const ap=aeAppear(kind,x);
+    let h='<div class="ae-wrap"><div class="ae-top"><button class="ae-back" data-aeback="1"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg> 자산 목록</button>'+
+      '<div class="sse-tabs ae-tabs" role="tablist">'+tabs+'</div></div>'+
+      '<div class="ae-body" data-aid="'+x.id+'" data-akind="'+kind+'"><div class="ae-main">'+
+        '<div class="ae-view">'+pic+cap+'</div>'+
+        '<div class="ae-fields">'+
+          '<label class="ae-l">이름</label><input class="ae-in" data-aef="name" value="'+esc(x.name||"")+'" placeholder="이름" autocomplete="off">'+
+          '<label class="ae-l">묘사 <small>'+(kind==="char"?"외형·나이·의상·헤어":"공간 구조·소품·빛·분위기")+'. 이 '+w+'이 나오는 컷 그림 요청에 그대로 붙어요</small></label>'+
+          '<textarea class="ae-ta" data-aef="prompt" rows="5">'+esc(x.prompt||"")+'</textarea>'+
+          '<div class="ae-row"><button class="as2-btn" data-aeai="1">AI에게 묘사 맡기기</button></div>'+
+          '<label class="ae-l">프롬프트 <small>'+(kind==="char"?"캐릭터 시트":"장소 시트")+' 그림을 만들 때 쓰는 영어 문장</small></label>'+
+          '<textarea class="ae-ta" data-aef="imgPrompt" rows="4" placeholder="비워 두면 Claude가 묘사를 보고 써요">'+esc(x.imgPrompt||"")+'</textarea>'+
+          '<div class="ae-row"><button class="as2-btn" data-aecopy="1">복사</button><span class="grow"></span><button class="sse-imgp-btn ae-make" data-aemake="1">✦ AI에게 새 그림 맡기기</button></div>'+
+          (ap.length?'<div class="ae-appear"><span class="k">나오는 장면</span> '+esc(ap.join(", "))+'</div>':'')+
+        '</div></div>'+
+        '<div class="ae-vers sse-assets"><div class="sse-as-head"><span class="sse-as-title">이 '+w+'의 버전</span>'+(vers.length?'<span class="sse-as-count">'+vers.length+'</span>':'')+
+          '<span class="grow"></span><button class="sse-imgp-btn sse-as-up" data-aeup="1">'+UP_ICON+' 그림 올리기</button></div>'+
+          (vers.length?'<div class="sse-as-grid ae-grid">'+vers.map((z,i)=>({z,i})).reverse().map(({z,i})=>
+            '<button class="sse-as-item'+(z===rep?' rep':'')+(z===cur?' on':'')+'" data-aever="'+z.id+'"><div class="sse-as-img ae-img"><img src="'+z.img+'" alt=""></div>'+
+            '<div class="sse-as-cap"><span>'+verLabel(i+1)+(z===rep?' · 대표':'')+'</span><span class="sse-as-by">'+esc(aeWhere(z))+'</span></div></button>').join("")+'</div>'
+          :'<div class="sse-as-empty">아직 그림이 없어요. 캐릭터 시트·장소 사진을 올리거나 여기로 끌어다 놓으세요.</div>')+
+        '</div></div></div>';
+    v.innerHTML=h;
+    const on=v.querySelector(".ae-tabs .sse-tab.on"); if(on)on.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+  // 대표 그림 바꾸기 / 버전 지우기(휴지통)
+  function aeSetRep(x,ver){ x.img=ver.img; x.verSel=ver.id; persistLocal(); }
+  function aeDelVer(kind,x,ver){
+    const pos=x.vers.indexOf(ver); if(pos<0)return;
+    const wasRep=ver.id===x.verSel;
+    x.vers.splice(pos,1);
+    trash.unshift({tid:nid("t"),kind:"aver",label:(x.name||asWord(kind))+" "+verLabel(pos+1),ts:Date.now(),from:"자산",pos,
+      data:{assetKind:kind,assetId:x.id,assetName:x.name||"",ver,wasRep}});
+    if(wasRep){ const nx=x.vers[x.vers.length-1]; if(nx){ x.img=nx.img; x.verSel=nx.id; } else { delete x.img; x.verSel=""; } }
+    persistLocal(); renderTree();
+    toast(verLabel(pos+1)+"을 휴지통으로 옮겼어요."+(wasRep?(x.img?" 대표 그림은 "+asVerNo(x,asRep(x))+"로 바뀌었어요.":""):""));
+  }
+  function aeRestoreVer(t){
+    const d=t.data||{}, x=assetFind(d.assetKind,d.assetId);
+    if(!x){ toast("그 "+asWord(d.assetKind)+"을 찾을 수 없어 복원할 수 없어요.",true); return false; }
+    asVers(x); putBack(x.vers,d.ver,t.pos); if(d.wasRep||!x.img){ x.img=d.ver.img; x.verSel=d.ver.id; }
+    if($("#castpage").classList.contains("show")&&castView==="assets")renderAssets($("#cst-view"));
+    return true;
+  }
+  function aeTrashBody(t){
+    const d=t.data||{}, v=d.ver||{};
+    return { pic:'<div class="tp-thumb big" data-tplight="1"><img src="'+(v.img||"")+'" alt=""></div>',
+      main:tpPath([(projectTitle||"").trim()||"이 작품","자산",asWord(d.assetKind)+" ‘"+(d.assetName||"")+"’"])+
+        '<div class="tp-desc">'+esc(t.label||"")+(d.wasRep?" (대표였던 그림)":"")+'</div>'+(v.prompt?'<div class="tp-meta">'+esc(v.prompt.slice(0,140))+'</div>':'') };
+  }
+  // 새 그림 맡기기: 할 일 목록에 담는다. 결과 {"img":"data:image/…","prompt":"영어 프롬프트","site":"모델"} 또는 {"imgs":[…]}
+  async function delegateAssetImg(kind,x){
+    if(!(await ctNeedCloud()))return;
+    if(ctasks.some(t=>(t.status==="pending"||t.status==="draft")&&t.kind==="assetimg"&&t.assetId===x.id&&t.projectId===curProjectId)){ openTodo(); toast("이미 할 일 목록에 있어요."); return; }
+    saveActiveFromUI(); persistLocal();
+    const w=asWord(kind), ap=aeAppear(kind,x), rep=asRep(x), en=lookFixedEn();
+    const prompt="[작품] "+((projectTitle||"").trim()||"(제목 없음)")+(projectMeta.logline?"\n로그라인: "+projectMeta.logline:"")+
+      "\n\n["+w+"] "+x.name+"\n묘사: "+(String(x.prompt||"").trim()||"(없음 — 대본을 읽고 정함)")+
+      "\n프롬프트: "+(String(x.imgPrompt||"").trim()||"(비어 있음 — 묘사로 영어 프롬프트를 새로 씀)")+
+      (en?"\n\n[작품 룩 고정 문장 — 프롬프트 끝에 그대로 붙임]\n"+en:"")+
+      (ap.length?"\n\n[나오는 장면] "+ap.join(", "):"")+
+      (rep?"\n\n[지금 대표 그림 "+asVerNo(x,rep)+"] refImgs 1장. 얼굴·의상·공간을 이어 가는 참고로 쓴다(메모에 다르게 하라는 말이 있으면 메모대로).":"");
+    const guide=(kind==="char"
+      ?"이 인물의 캐릭터 시트 그림을 새로 만든다(Higgsfield 등 그림 생성). 한 장에 정면·측면·뒷모습 전신과 얼굴 클로즈업, 무늬 없는 밝은 단색 배경, 글자 없이. 16:9 가로."
+      :"이 장소의 로케이션 시트 그림을 새로 만든다(Higgsfield 등 그림 생성). 같은 공간을 와이드 한 컷과 다른 앵글 2~3개로, 사람 없이, 글자 없이. 16:9 가로.")+
+      " 프롬프트 칸이 있으면 그대로 쓰고, 비어 있으면 묘사를 영어 프롬프트로 쓴다. 룩 고정 문장이 있으면 끝에 그대로 붙인다(화면비·해상도 말은 넣지 않음)."+
+      " 만든 그림은 긴 변 1600px 이하 JPEG data URL로 넣는다. 새 그림은 새 버전(V..)으로 들어가고, 대표 그림은 사용자가 고른다. 사용자 메모가 있으면 지침보다 우선.";
+    const refs=[]; if(rep){ try{ refs.push(await aeSmall(rep.img,1024)); }catch(_){} }
+    await ctAdd({kind:"assetimg",assetKind:kind,assetId:x.id,assetName:x.name,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",
+      title:((projectTitle||"").trim()||"작품")+" · "+w+" ‘"+x.name+"’ 새 그림",guide,prompt,refImgs:refs,
+      output:"JSON 객체 {\"img\": \"data:image/jpeg;base64,…\", \"prompt\": \"실제로 쓴 영어 프롬프트\", \"site\": \"만든 곳·모델(예: Higgsfield seedream)\"} — 여러 장이면 {\"imgs\": [ {…}, {…} ]}"});
+  }
+  function aeSmall(src,max){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ let w=im.width,h=im.height; const s=Math.min(1,max/Math.max(w,h)); w=Math.round(w*s); h=Math.round(h*s);
+    const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(im,0,0,w,h); res(cv.toDataURL("image/jpeg",0.85)); }; im.onerror=rej; im.src=src; }); }
+  function applyAssetImgTask(t){
+    const r=t.result||{}, list=(Array.isArray(r.imgs)?r.imgs:[r]).filter(z=>z&&/^data:image\//.test(String(z.img||"")));
+    if(!list.length)throw new Error("Claude가 보낸 그림이 없어요.");
+    let added=[];
+    const pick=(cast,locs)=>{ const arr=t.assetKind==="char"?(cast&&cast.chars):(locs&&locs.locs); const x=(arr||[]).find(y=>y.id===t.assetId);
+      if(!x)throw new Error("그 "+asWord(t.assetKind)+"을 찾을 수 없어요(지워졌을 수 있어요).");
+      list.forEach(z=>{ const v=asAddVer(x,{img:z.img,prompt:z.prompt,by:"claude",site:z.site||""}); added.push(asVerNo(x,v)); });
+      if(!String(x.imgPrompt||"").trim()){ const p=list.map(z=>String(z.prompt||"").trim()).find(Boolean); if(p)x.imgPrompt=p; }
+      return x; };
+    if(t.projectId===curProjectId){ const x=pick(projectCast,projectLocs); persistLocal();
+      const tab=aeTabs.find(z=>z.id===x.id); if(tab)tab.view=x.vers[x.vers.length-1].id;
+      if($("#castpage").classList.contains("show")&&castView==="assets")renderAssets($("#cst-view")); }
+    else { const d=readProjectData(t.projectId); if(!d)throw new Error("작품을 찾을 수 없어요.");
+      pick(d.projectCast,d.projectLocs); Store.setItem(PDATA_PREFIX+t.projectId, JSON.stringify(d)); }
+    return (t.assetName||"")+" 새 그림 "+added.join(", ");
+  }
   /* --- 캐스팅 --- */
   function renderCasting(v){
     const cs=projectCast.chars;
@@ -8477,7 +8668,7 @@
       try{
         const r={p:curProjectId, doc:activeId, sel:selectedSceneId};
         if($("#index")&&!$("#index").classList.contains("hidden")) r.pg="home";
-        else if(shown("#castpage")){ r.pg="cast"; r.v=castView; }
+        else if(shown("#castpage")){ r.pg="cast"; r.v=castView; if(castView==="assets"&&aeCur)r.ae={k:aeCur.kind,id:aeCur.id}; }
         else if(shown("#locpage")){ r.pg="loc"; r.v=locView; }
         else if(shown("#trashpage")) r.pg="trash";
         else if(shown("#filepage")){ r.pg="files"; r.f=fpFolder; }
@@ -8501,7 +8692,7 @@
       if(r.doc&&r.doc!==activeId&&scenarios.some(s=>s.id===r.doc))switchScenario(r.doc);
       const a=active();
       if(r.sel&&a&&a.scenes.some(x=>x.id===r.sel)&&selectedSceneId!==r.sel)selectScene(r.sel);
-      if(r.pg==="cast")openCastPage(["casting","board","relations"].includes(r.v)?r.v:"casting");
+      if(r.pg==="cast"){ if(r.v==="assets"&&r.ae&&assetFind(r.ae.k,r.ae.id))aeOpen(r.ae.k,r.ae.id); else openCastPage(["assets","casting","board","relations"].includes(r.v)?r.v:"casting"); }
       else if(r.pg==="loc")openLocPage(["gen","board"].includes(r.v)?r.v:"gen");
       else if(r.pg==="trash")openTrashPage();
       else if(r.pg==="looks")openLookPage(r.l);
