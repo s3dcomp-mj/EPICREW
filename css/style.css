@@ -2770,8 +2770,8 @@ html[data-theme=light]{
   --bg:#f1f1ee; --panel:#f1f1ee; --panel-2:#e6e6e3;
   --line:#d9d9d5; --line-soft:#e2e2df;
   --chrome:#e7e7e4; --chrome-line:#d9d9d5;
-  --text:#1f1f1f; --text-2:#3a3a3a; --muted:#5e5e5e; --muted-2:#767676;
-  --accent:#c9c9c5; --accent-2:#555555; --accent-dim:rgba(90,90,90,.12); --accent-line:rgba(90,90,90,.45);
+  --text:#141414; --text-2:#2a2a2a; --muted:#474747; --muted-2:#5c5c5c;
+  --accent:#c9c9c5; --accent-2:#3a3a3a; --accent-dim:rgba(90,90,90,.12); --accent-line:rgba(90,90,90,.45);
   --danger:#d93636;
 }
 html[data-theme=light] *{scrollbar-color:#c2c2be transparent;}

@@ -55,12 +55,12 @@
     var L=lum(c);
     if(!neutral(c)){ // 밝은 색 글자(연두·노랑·연주황 등)는 같은 색을 진하게
       if(L<0.5)return null;
-      var k=0.42/L; if(k>0.75)k=0.75;
+      var k=0.34/L; if(k>0.65)k=0.65;
       return withA("rgb("+clamp(c.r*k)+", "+clamp(c.g*k)+", "+clamp(c.b*k)+")",c.a);
     }
     if(L<0.55)return null;
     if(c.r>=253&&c.g>=253&&c.b>=253)return null;
-    return withA(hex(Math.max(0.1,1.08-L)),c.a);
+    return withA(hex(Math.max(0.07,0.08+0.85*(0.94-L))),c.a);
   }
   function mapColorsIn(val,fn){
     return val.replace(/rgba?\([^)]*\)/g,function(m){ var r=fn(m); return r||m; });
