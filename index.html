@@ -901,10 +901,9 @@
   Store.ready
     .then(function(){
       if(!window.Cloud) return null;
-      // 이 브라우저에 작품이 이미 있으면 클라우드는 1초만 기다리고 목록부터 연다(새 내용은 뒤에서 받아 다시 그림).
-      // 새로고침으로 작업 화면에 바로 돌아가는 경우와 처음 쓰는 브라우저는 예전처럼 받기를 먼저 기다린다.
-      var quick=Store.getItem("epicrew_projects.v1")&&!document.documentElement.classList.contains("boot-route")?1000:0;
-      return Cloud.startup(8000, quick);
+      // 클라우드 새 내용은 다 받은 뒤에 앱을 연다(최대 8초). 앱이 먼저 열리면 할 일 결과가 받기 전의 옛 작품에
+      // 들어갔다가 받은 내용에 덮이는 일이 생겨서(2026-12-18), 목록 먼저 열기는 쓰지 않는다. 받기 자체는 가벼워져 보통 1~2초.
+      return Cloud.startup(8000);
     })
     .then(function(){ if(window.Cloud) Cloud.markAppStarted(); return loadScript("js/app.js"); })
     .then(function(){ document.documentElement.classList.remove("boot-route"); })
