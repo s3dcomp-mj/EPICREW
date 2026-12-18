@@ -127,12 +127,25 @@
   }
   var kvImgSt = { uploaded: {} };   // 할 일(kv) 그림: 이번 실행 중 이미 올린 파일
   var REF_RE = /epicrew-img:([A-Za-z0-9_\-]+\/[A-Za-z0-9]+\.[a-z0-9]+)/g;
-  function internalize(c, value, st) {
+  // 이 브라우저에 이미 있는 그림: 예전 값 속 그림의 Storage 경로(내용 해시) → 그림 데이터.
+  // 작품 하나가 조금 바뀌어도 그림 수십 장을 다시 받지 않도록, 같은 그림은 여기서 꺼내 쓴다.
+  function knownImages(c, oldValue) {
+    var known = {};
+    if (!oldValue || oldValue.indexOf("data:") < 0) return Promise.resolve(known);
+    var found = {}, m; IMG_RE.lastIndex = 0;
+    while ((m = IMG_RE.exec(oldValue))) found[m[0]] = m[1];
+    return Object.keys(found).reduce(function (p, full) {
+      return p.then(function () { return hashText(full).then(function (h) { known[c.user_id + "/" + h + "." + extFor(found[full])] = full; }); });
+    }, Promise.resolve()).then(function () { return known; }, function () { return known; });
+  }
+  function internalize(c, value, st, known) {
     var paths = {}, m; REF_RE.lastIndex = 0;
     while ((m = REF_RE.exec(value))) paths[m[1]] = 1;
     var list = Object.keys(paths); if (!list.length) return Promise.resolve(value);
     var map = {};
+    known = known || {};
     return Promise.all(list.map(function (p) {
+      if (known[p]) { map[p] = known[p]; st.uploaded = st.uploaded || {}; st.uploaded[p] = 1; return; }
       return call("/storage/v1/object/authenticated/" + BUCKET + "/" + p, { headers: hdr(c), raw: true })
         .then(function (r) { return r.blob(); })
         .then(function (b) { return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { res(""); }; fr.readAsDataURL(b); }); })
@@ -190,7 +203,9 @@
     st.remoteAt = st.remoteAt || {};
     return remoteValues(c, keys).then(function (rows) {
       return rows.reduce(function (p, r) {
-        return p.then(function () { return internalize(c, r.value || "", st).then(function (v) { Store.rawSet(r.key, v); Store.setModTime(r.key, ms(r.updated_at)); st.remoteAt[r.key] = ms(r.updated_at); }); });
+        return p.then(function () { return knownImages(c, Store.getItem(r.key)); })
+          .then(function (known) { return internalize(c, r.value || "", st, known); })
+          .then(function (v) { Store.rawSet(r.key, v); Store.setModTime(r.key, ms(r.updated_at)); st.remoteAt[r.key] = ms(r.updated_at); });
       }, Promise.resolve()).then(function () { Store.flush(); return rows.length; });
     });
   }
@@ -202,14 +217,19 @@
     // 이미 맞추는 중이면 끝난 뒤 한 번 더 맞춘다(그 사이 바뀐 내용이 빠지지 않게).
     if (running) { again = true; return Promise.resolve({ busy: true }); }
     running = true; again = false; setStatus("syncing", "동기화 중…");
-    var c, st = state(), result = { pushed: 0, pulled: 0, pending: [] };
+    var c, st = state(), result = { pushed: 0, pulled: 0, pending: [], pulledKeys: [] };
+    // 시작 동기화: 앱이 먼저 열리고 목록이 뒤에 도착할 수 있다. 앱이 열리면서 저장하는 값(목록 정리 등)이
+    // '이 브라우저에서 새로 고친 것'으로 오해받지 않도록, 앱이 열리기 전의 수정 시각으로 판단한다.
+    var t0 = null;
+    if (opts.startup) { t0 = {}; Store.keys().forEach(function (k) { t0[k] = Store.modTime(k); }); }
+    function localTime(k) { return t0 && (k in t0) ? t0[k] : Store.modTime(k); }
     return session().then(function (s) { c = s; return remoteList(c); }).then(function (rows) {
       if (!st.uid || st.uid !== c.user_id) { var e = new Error("FIRST_SYNC"); e.remoteCount = (rows || []).length; throw e; }
       st.remoteAt = st.remoteAt || {};
       var remote = {}; (rows || []).forEach(function (r) { remote[r.key] = ms(r.updated_at); });
       var local = Store.keys().filter(syncable), push = [], pull = [];
       local.forEach(function (k) {
-        var localAt = Store.modTime(k), seen = st.remoteAt[k] || 0, rAt = remote[k];
+        var localAt = localTime(k), seen = st.remoteAt[k] || 0, rAt = remote[k];
         if (rAt == null) { push.push(k); return; }
         var localChanged = localAt > seen, remoteChanged = rAt !== seen;
         if (remoteChanged && (!localChanged || rAt >= localAt)) pull.push(k);
@@ -219,16 +239,16 @@
       var del = [];
       Object.keys(remote).forEach(function (k) {
         if (!syncable(k) || Store.getItem(k) != null) return;
-        var goneAt = Store.modTime(k);
+        var goneAt = localTime(k);
         if (goneAt && goneAt > remote[k]) del.push(k); else pull.push(k);
       });
       var p = Promise.resolve();
       if (pull.length) {
-        if (opts.allowPull && (opts.force || !appStarted)) p = p.then(function () { return Store.takeSnapshot("클라우드에서 받기 전"); }).then(function () { return pullKeys(c, pull, st); }).then(function (n) { result.pulled = n; });
+        if (opts.allowPull && (opts.force || opts.startup || !appStarted)) p = p.then(function () { return Store.takeSnapshot("클라우드에서 받기 전", { keys: pull }); }).then(function () { return pullKeys(c, pull, st); }).then(function (n) { result.pulled = n; result.pulledKeys = pull; });
         else { result.pending = pull; push = push.filter(function (k) { return pull.indexOf(k) < 0; }); }
       }
       // 받을 것을 다 받았으면 알린다(앱 시작은 여기까지만 기다리고, 올리기·지우기는 앱이 열린 뒤 이어서 한다).
-      return p.then(function () { if (opts.onPulled) try { opts.onPulled(); } catch (_) {} return pushKeys(c, push, st); }).then(function () { result.pushed = push.length; return deleteKeys(c, del, st); });
+      return p.then(function () { if (opts.onPulled) try { opts.onPulled(result); } catch (_) {} return pushKeys(c, push, st); }).then(function () { result.pushed = push.length; return deleteKeys(c, del, st); });
     }).then(function () {
       st.lastSyncAt = Date.now(); saveState(st);
       setStatus(result.pending.length ? "pending" : "ok", result.pending.length ? "다른 기기에서 바뀐 내용이 있습니다." : "동기화 완료");
@@ -309,13 +329,29 @@
     // 앱 실행 중 다른 기기의 변경을 받아 적용하고 새로고침한다(화면의 옛 내용이 다시 저장되지 않게 먼저 잠근다).
     applyRemote: function () { Store.lock(); return sync({ allowPull: true, force: true }).then(function () { location.reload(); }, function (e) { location.reload(); throw e; }); },
     // 앱 시작 전: 클라우드에 새 내용이 있으면 먼저 받아 둔다(최대 timeoutMs 기다림).
-    startup: function (timeoutMs) {
+    // quickMs: 이 브라우저에 이미 작품이 있으면 그만큼만 기다리고 앱(작품 목록)을 먼저 연다.
+    //   받기는 뒤에서 이어지고, 끝나면 { state: "startupDone", late: true, keys } 알림 → 앱이 받은 내용으로 화면을 다시 그린다.
+    //   그동안 앱은 startupBusy를 보고 화면 조작을 잠깐 막는다(받은 내용과 화면 내용이 섞이지 않게).
+    startupBusy: false,
+    startup: function (timeoutMs, quickMs) {
+      var self = this;
       if (!isOn()) return Promise.resolve();
       // 시작할 때는 '클라우드에서 받기'까지만 기다린다. 이 브라우저의 바뀐 내용 올리기(큰 그림·소리 파일이면 몇 초)는
       // 앱이 열린 뒤 뒤에서 이어서 한다. 그래야 첫 화면 작품 목록이 늦게 뜨지 않는다.
       return new Promise(function (res) {
-        sync({ allowPull: true, onPulled: res }).catch(function (e) { console.warn("[Cloud] 시작 동기화 실패:", e.message); }).then(res);
-        setTimeout(res, timeoutMs || 8000);
+        var opened = false, pulledDone = false, result = null;
+        self.startupBusy = true;
+        function open() { if (opened) return; opened = true; res(); }
+        function done() {
+          if (pulledDone) return; pulledDone = true; self.startupBusy = false;
+          var late = opened && appStarted, keys = (result && result.pulledKeys) || [];
+          listeners.forEach(function (fn) { try { fn({ state: "startupDone", late: late, keys: keys }); } catch (_) {} });
+          open();
+        }
+        sync({ allowPull: true, startup: true, onPulled: function (r) { result = r; done(); } })
+          .then(function (r) { result = r; }, function (e) { console.warn("[Cloud] 시작 동기화 실패:", e.message); })
+          .then(done);
+        setTimeout(open, quickMs > 0 ? quickMs : (timeoutMs || 8000));
       });
     }
   };

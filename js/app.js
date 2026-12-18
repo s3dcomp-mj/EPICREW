@@ -3880,6 +3880,28 @@
     gutters.forEach(x=>x.classList.remove("active"));document.body.style.cursor="";document.body.style.userSelect="";drag=null;});
   window.addEventListener("resize",()=>{normalize();applyLayout();});
 
+  /* ===== 시작할 때 클라우드 새 내용을 뒤에서 받는 동안 =====
+     작품 목록을 먼저 보여 주고, 받기가 끝나면 받은 내용으로 화면을 다시 그린다.
+     받는 동안(보통 1~3초)은 화면 조작을 잠깐 막는다: 받은 내용과 화면에 띄운 옛 내용이 섞여 저장되지 않게. */
+  let bootInitDone=false;
+  function cloudBootBusy(on){ document.documentElement.classList.toggle("cloud-pulling",!!on); }
+  if(window.Cloud&&Cloud.startupBusy){ cloudBootBusy(true); setTimeout(()=>cloudBootBusy(false),20000); }
+  if(window.Cloud&&Cloud.onStatus) Cloud.onStatus(st=>{
+    if(!st||st.state!=="startupDone")return;
+    try{
+      if(st.late&&bootInitDone&&st.keys&&st.keys.length){
+        if(st.keys.indexOf(PIDX_KEY)>=0||st.keys.indexOf(PDATA_PREFIX+curProjectId)>=0){
+          const d=readProjectData(curProjectId);
+          if(d){ applyProjectData(d); lastSavedStr=""; }
+          else initProjects();
+          refreshProjectUI();
+        }
+        renderIndex();
+      }
+    }catch(e){ console.warn("[EPICREW] 받은 내용 다시 그리기 실패",e); }
+    cloudBootBusy(false);
+  });
+
   /* ===== Init ===== */
   requestAnimationFrame(()=>{
     const avail=availWidth();
@@ -3891,6 +3913,7 @@
     cleanSampleData();
     normalize(); renderTree(); applyLayout(); loadActiveIntoUI(); applyEdStyle(); updateHighlight();
     fillProjectForm(); renderIndex();
+    bootInitDone=true;
     setInterval(persistLocal, 4000);
     window.addEventListener("beforeunload", persistLocal);
     document.addEventListener("visibilitychange",()=>{ if(document.hidden) persistLocal(); });

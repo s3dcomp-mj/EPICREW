@@ -41,7 +41,7 @@
     Store.listSnapshots().then(function (list) {
       if (!list.length) { box.innerHTML = '<div class="set-empty">아직 스냅샷이 없습니다.</div>'; return; }
       box.innerHTML = list.map(function (s) {
-        return '<div class="set-snap"><span class="when">' + fmtTime(s.at) + '</span><span class="why">' + String(s.reason || "").replace(/[<>&]/g, "") + " · " + fmtSize(s.size) + '</span><button data-snap="' + s.id + '">이 시점으로 되돌리기</button></div>';
+        return '<div class="set-snap"><span class="when">' + fmtTime(s.at) + '</span><span class="why">' + String(s.reason || "").replace(/[<>&]/g, "") + (s.partial ? " · 바뀐 데이터 " + s.keys + "개만" : "") + " · " + fmtSize(s.size) + '</span><button data-snap="' + s.id + '">이 시점으로 되돌리기</button></div>';
       }).join("");
     });
   }
