@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261218ae1">
-<script src="js/theme.js?v=20261218ae1"></script>
+<link rel="stylesheet" href="css/style.css?v=20261218po1">
+<script src="js/theme.js?v=20261218po1"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -38,7 +38,7 @@
         <div class="idx-sections" id="idx-sections">
           <!-- 앱이 작품 목록을 그리기 전까지 보이는 자리 표시(renderIndex가 통째로 바꾼다) -->
           <div class="rp-section idx-loading"><div class="rp-h">내 프로젝트 <span class="idx-loading-msg">불러오는 중…</span></div>
-            <div class="rp-grid"><div class="idx-skel"></div><div class="idx-skel"></div><div class="idx-skel"></div><div class="idx-skel"></div></div>
+            <div class="rp-grid"><div class="idx-skel"></div><div class="idx-skel"></div><div class="idx-skel"></div><div class="idx-skel"></div><div class="idx-skel"></div><div class="idx-skel"></div></div>
           </div>
         </div>
       </main>
@@ -79,6 +79,16 @@
   <div id="pinfo">
     <div class="tt-panel">
       <div class="tt-head">작품 정보</div>
+      <div class="tt-field"><label>포스터 <span class="pi-hint">홈 화면 작품 카드에 보여요 (세로 2:3)</span></label>
+        <div class="pi-poster-row">
+          <div class="pi-poster" id="pi-poster"></div>
+          <div class="pi-poster-btns">
+            <button type="button" class="tt-btn" id="pi-poster-up">이미지 올리기</button>
+            <button type="button" class="tt-btn danger" id="pi-poster-clear">빼기</button>
+          </div>
+          <input type="file" id="pi-poster-file" accept="image/*" hidden>
+        </div>
+      </div>
       <div class="tt-field"><label>작품 제목</label><input type="text" id="pi-title" placeholder="작품 제목" autocomplete="off"></div>
       <div class="tt-field"><label>로그라인</label><textarea id="pi-logline" rows="3" placeholder="한 문장으로 된 작품 요약"></textarea></div>
       <div class="tt-field"><label>작품 유형 <span class="pi-hint" id="pi-format-tree"></span></label><select id="pi-format" class="pi-sel"></select></div>
@@ -880,13 +890,13 @@
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261218ae1"></script>
-<script src="js/cloud.js?v=20261218ae1"></script>
+<script src="js/store.js?v=20261218po1"></script>
+<script src="js/cloud.js?v=20261218po1"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261218ae1";
+  var ASSET_V="20261218po1";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){ return window.Cloud ? Cloud.startup(8000) : null; })
