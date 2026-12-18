@@ -2598,6 +2598,9 @@
   }
   async function pollTasks(){
     if(!ctOn()||ctBusy)return;
+    // 시작할 때 클라우드 새 내용을 아직 받는 중이면(8초 넘게 걸린 경우) 다 받은 뒤에 결과를 넣는다.
+    // 받기 전에 넣으면 옛 작품에 들어갔다가 곧 받은 내용에 덮여 결과가 사라진다.
+    if(window.Cloud&&Cloud.startupBusy){ setTimeout(pollTasks,1000); return; }
     ctBusy=true;
     try{
       const rows=await Cloud.kvList(TASK_PREFIX);
