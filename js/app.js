@@ -1728,13 +1728,29 @@
     const el=$("#tree-actions"); if(!el)return;
     el.innerHTML=
       '<button class="tact" data-settings="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13a7.7 7.7 0 0 0 0-2l1.8-1.3-1.8-3.1-2.1.8a7.5 7.5 0 0 0-1.8-1L15 3H9l-.4 2.4a7.5 7.5 0 0 0-1.8 1l-2.1-.8-1.8 3.1L4.6 11a7.7 7.7 0 0 0 0 2l-1.8 1.3 1.8 3.1 2.1-.8a7.5 7.5 0 0 0 1.8 1L9 21h6l.4-2.4a7.5 7.5 0 0 0 1.8-1l2.1.8 1.8-3.1z"/></svg></span><span class="tl">설정</span></button>'+
-      '<button class="tact adv" data-aichat="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.3 0-2.6-.3-3.7-.8L4 21l1.4-4.5A8.5 8.5 0 1 1 21 12z"/></svg></span><span class="tl">AI채팅</span></button>';
+      '<button class="tact adv" data-aichat="1"><span class="ti"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.3 0-2.6-.3-3.7-.8L4 21l1.4-4.5A8.5 8.5 0 1 1 21 12z"/></svg></span><span class="tl">AI채팅</span></button>'+
+      themeSwitchHTML();
   }
+  // 다크 / 라이트 모드 전환 (js/theme.js)
+  function themeSwitchHTML(){
+    const t=window.EpiTheme?EpiTheme.get():"dark";
+    return '<div class="theme-sw" role="group" aria-label="화면 모드">'+
+      '<button data-theme-set="dark" class="'+(t==="dark"?"on":"")+'" aria-pressed="'+(t==="dark")+'">'+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'+'다크</button>'+
+      '<button data-theme-set="light" class="'+(t==="light"?"on":"")+'" aria-pressed="'+(t==="light")+'">'+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>'+'라이트</button></div>';
+  }
+  function syncThemeUI(){
+    const t=window.EpiTheme?EpiTheme.get():"dark";
+    document.querySelectorAll("[data-theme-set]").forEach(b=>{const on=b.dataset.themeSet===t; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on);});
+    const ri=document.querySelector('.trail-ic[data-rail="theme"]'); if(ri){ ri.innerHTML=t==="light"?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>'; ri.title=t==="light"?"다크 모드로":"라이트 모드로"; }
+  }
+  document.addEventListener("epicrew-theme",syncThemeUI);
+  { const rail=$("#tree-rail"); if(rail&&!rail.querySelector('[data-rail="theme"]')){ const b=document.createElement("button"); b.className="trail-ic"; b.dataset.rail="theme"; rail.appendChild(b); syncThemeUI(); } }
   $("#tree-actions").addEventListener("click",e=>{
     if(e.target.closest("[data-trash]")){openTrashPage();return;}
     if(e.target.closest("[data-settings]")){openSettings();return;}
     if(e.target.closest("[data-guide]")){toast("제작 가이드는 준비 중입니다.");return;}
     if(e.target.closest("[data-aichat]")){const f=$("#ask-claude"); if(f)f.click(); return;}
+    const ts=e.target.closest("[data-theme-set]"); if(ts&&window.EpiTheme){EpiTheme.set(ts.dataset.themeSet);return;}
   });
   treeBody.addEventListener("click",e=>{
     if(e.target.closest(".docname-edit"))return;
@@ -3817,6 +3833,7 @@
   document.querySelectorAll(".trail-ic").forEach(b=>b.addEventListener("click",e=>{
     e.stopPropagation();
     const r=b.dataset.rail;
+    if(r==="theme"){ if(window.EpiTheme)EpiTheme.set(EpiTheme.get()==="light"?"dark":"light"); return; }
     if(r==="home"){goIndex();return;}
     if(r==="index"){openPlanPage();return;}
     if(r==="trash"){openTrashPage();return;}
