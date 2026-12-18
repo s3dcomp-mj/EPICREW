@@ -4561,8 +4561,8 @@
             if(f.size>15*1024*1024){toast("이미지가 너무 큽니다 (최대 15MB).",true); return;}
             const r=new FileReader();
             r.onload=()=>{ const im=new Image();
-              im.onload=()=>{ const maxH=1500; let w=im.width||1000, h=im.height||1500;
-                if(h>maxH){w=Math.round(w*maxH/h); h=maxH;}
+              im.onload=()=>{ const maxW=1600; let w=im.width||1600, h=im.height||900;
+                if(w>maxW){h=Math.round(h*maxW/w); w=maxW;}
                 try{ const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(im,0,0,w,h); piPoster=cv.toDataURL("image/jpeg",0.85); }
                 catch(_){ piPoster=r.result; }
                 piRenderPoster(); };
