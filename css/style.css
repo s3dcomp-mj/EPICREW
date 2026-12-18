@@ -2010,6 +2010,10 @@
   @keyframes idxSkel{0%,100%{background:var(--panel-2);}50%{background:#242424;}}
   /* 새로고침으로 작업 화면에 바로 돌아갈 때: 앱이 열릴 때까지 홈 대신 차분한 한 줄만 */
   #bootload{display:none;}
+  /* 작품 목록을 먼저 보여 주고 클라우드 새 내용을 뒤에서 받는 동안: 조작을 잠깐 막고 한 줄로 알린다 */
+  html.cloud-pulling{cursor:progress;}
+  html.cloud-pulling body{pointer-events:none;}
+  html.cloud-pulling #index .rp-section:first-child .rp-h::after{content:"새 내용 받는 중…";color:var(--muted-2);font-weight:400;margin-left:8px;}
   html.boot-route #index{visibility:hidden;}
   html.boot-route #bootload{display:flex;position:fixed;inset:0;z-index:300;align-items:center;justify-content:center;background:var(--bg);color:var(--muted-2);font-size:14px;}
   @media(max-width:1000px){.rp-grid{grid-template-columns:repeat(4,1fr);}}

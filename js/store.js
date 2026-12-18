@@ -200,33 +200,62 @@
 
   /* ----- 스냅샷 ----- */
   function snapTx(m) { return db.transaction(SNAP_STORE, m).objectStore(SNAP_STORE); }
+  // 어셋·소리 파일(epicrew_media.*)은 크고(한 개 수십 MB) 한 번 만들면 내용이 바뀌지 않는다(새로 올리면 새 이름).
+  // 그래서 스냅샷에는 넣지 않는다. 스냅샷을 되돌릴 때도 지금 있는 파일은 그대로 둔다.
+  var MEDIA_PREFIX = "epicrew_media.", SNAPV_KEY = "__snapVersion";
+  function isMedia(k) { return k.indexOf(MEDIA_PREFIX) === 0; }
+  // 스냅샷 id 앞 글자: d = 하루 1회, q = 클라우드에서 받기 전(받을 것만), s = 그 밖(수동·가져오기·복원 전 등).
+  // 정리할 때 내용을 읽지 않고 id만 보고 지운다(예전엔 모든 스냅샷 내용을 통째로 읽어서 몇 초씩 걸렸다).
+  var SNAP_KEEP_BY = { d: 3, q: 5, s: SNAP_KEEP };
+  function snapAt(id) { var n = parseInt(String(id).slice(1, 14), 10); return isNaN(n) ? 0 : n; }
+  function snapIds() { return db ? req(snapTx("readonly").getAllKeys()).then(function (a) { return (a || []).map(String); }) : Promise.resolve([]); }
+  function pruneSnapshots() {
+    return snapIds().then(function (ids) {
+      var groups = {};
+      ids.forEach(function (id) { var g = SNAP_KEEP_BY[id[0]] ? id[0] : "s"; (groups[g] = groups[g] || []).push(id); });
+      var os = null;
+      Object.keys(groups).forEach(function (g) {
+        groups[g].sort(function (a, b) { return snapAt(b) - snapAt(a); }).slice(SNAP_KEEP_BY[g]).forEach(function (id) { (os = os || snapTx("readwrite")).delete(id); });
+      });
+    });
+  }
   function listSnapshots() {
     if (!db) return Promise.resolve([]);
     return req(snapTx("readonly").getAll()).then(function (a) {
-      return a.map(function (s) { return { id: s.id, at: s.at, reason: s.reason, size: s.size, keys: Object.keys(s.data || {}).length }; })
+      return a.map(function (s) { return { id: s.id, at: s.at, reason: s.reason, size: s.size, partial: !!s.partial, keys: Object.keys(s.data || {}).length }; })
               .sort(function (x, y) { return y.at - x.at; });
     });
   }
-  function takeSnapshot(reason) {
+  // opts.keys: 이 키들만 남긴다(클라우드에서 받기 전엔 바뀔 것만 복사하면 충분하다).
+  function takeSnapshot(reason, opts) {
     if (!db) return Promise.resolve(null);
+    opts = opts || {};
     flush();
-    var data = collect(true), size = 0;
+    var data = {}, size = 0, all = collect(true);
+    (opts.keys ? opts.keys.filter(function (k) { return k in all; }) : Object.keys(all)).forEach(function (k) { if (!isMedia(k)) data[k] = all[k]; });
     for (var k in data) size += data[k].length;
     if (!Object.keys(data).length) return Promise.resolve(null);
-    var snap = { id: "s" + Date.now() + Math.random().toString(36).slice(2, 6), at: Date.now(), reason: reason || "수동", size: size, schema: SCHEMA_VERSION, data: data };
+    var pre = opts.keys ? "q" : (opts.daily ? "d" : "s");
+    var snap = { id: pre + Date.now() + Math.random().toString(36).slice(2, 6), at: Date.now(), reason: reason || "수동", size: size, schema: SCHEMA_VERSION, data: data };
+    if (opts.keys) snap.partial = true;
     return req(snapTx("readwrite").put(snap)).then(function () {
-      return listSnapshots().then(function (list) {
-        var os = snapTx("readwrite");
-        list.slice(SNAP_KEEP).forEach(function (s) { os.delete(s.id); });
-        return snap.id;
-      });
+      return pruneSnapshots().then(function () { return snap.id; });
     }).catch(function (e) { console.warn("[Store] 스냅샷 실패", e); return null; });
   }
   function getSnapshot(id) { return db ? req(snapTx("readonly").get(id)) : Promise.resolve(null); }
+  // 한 번만: 예전 방식 스냅샷(어셋·소리 파일까지 통째로, 한 개 수백 MB가 되기도 함)은 가장 최근 1개만 남긴다.
+  function trimLegacySnapshots() {
+    if (getRaw(SNAPV_KEY)) return Promise.resolve();
+    return snapIds().then(function (ids) {
+      var old = ids.sort(function (a, b) { return snapAt(b) - snapAt(a); }).slice(1);
+      if (old.length) { var os = snapTx("readwrite"); old.forEach(function (id) { os.delete(id); }); }
+      rawSet(SNAPV_KEY, "2"); flush();
+    });
+  }
   function dailySnapshot() {
-    return listSnapshots().then(function (list) {
-      var lastDaily = list.filter(function (s) { return s.reason === "자동(하루 1회)"; })[0];
-      if (!lastDaily || Date.now() - lastDaily.at > 20 * 3600 * 1000) return takeSnapshot("자동(하루 1회)");
+    return snapIds().then(function (ids) {
+      var last = 0; ids.forEach(function (id) { if (id[0] === "d") last = Math.max(last, snapAt(id)); });
+      if (Date.now() - last > 20 * 3600 * 1000) return takeSnapshot("자동(하루 1회)", { daily: true });
     });
   }
 
@@ -257,10 +286,13 @@
     return obj;
   }
   // 현재 데이터를 백업의 데이터로 통째로 바꾼다(스냅샷을 먼저 남김). API 키는 백업에 없으면 지금 것을 유지한다.
-  function replaceAll(data, schema, reason) {
+  function replaceAll(data, schema, reason, opts) {
+    opts = opts || {};
     return takeSnapshot(reason || "가져오기 전").then(function () {
       var keep = {};
       SECRET_KEYS.forEach(function (k) { if (!(k in data)) { var v = getRaw(k); if (v != null) keep[k] = v; } });
+      // 스냅샷에는 어셋·소리 파일이 없으므로, 되돌릴 때 지금 있는 파일은 그대로 둔다.
+      if (opts.keepMedia) allKeys().forEach(function (k) { if (k != null && isMedia(k) && !(k in data)) { var v = getRaw(k); if (v != null) keep[k] = v; } });
       allKeys().forEach(function (k) { if (k != null && !isInternal(k)) rawSet(k, null); });
       Object.keys(data).forEach(function (k) { if (!isInternal(k)) rawSet(k, String(data[k])); });
       Object.keys(keep).forEach(function (k) { rawSet(k, keep[k]); });
@@ -272,7 +304,18 @@
   }
   function importBackup(obj) { validateBackup(obj); return replaceAll(obj.data, obj.schemaVersion, "가져오기 전"); }
   function restoreSnapshot(id) {
-    return getSnapshot(id).then(function (s) { if (!s) throw new Error("스냅샷을 찾을 수 없습니다."); return replaceAll(s.data, s.schema, "스냅샷 복원 전"); });
+    return getSnapshot(id).then(function (s) {
+      if (!s) throw new Error("스냅샷을 찾을 수 없습니다.");
+      if (!s.partial) return replaceAll(s.data, s.schema, "스냅샷 복원 전", { keepMedia: true });
+      // 일부만 담긴 스냅샷(클라우드에서 받기 전): 담긴 데이터만 그때 값으로 되돌리고 나머지는 그대로 둔다.
+      var keys = Object.keys(s.data);
+      return takeSnapshot("스냅샷 복원 전", { keys: keys }).then(function () {
+        var now = Date.now();
+        keys.forEach(function (k) { if (!isInternal(k)) { rawSet(k, String(s.data[k])); modTimes[k] = now; } });
+        rawSet(MODTIME_KEY, JSON.stringify(modTimes));
+        return Store.settle();
+      });
+    });
   }
 
   var Store = {
@@ -327,7 +370,7 @@
     .then(runMigrations)
     // 하루 1회 스냅샷은 전체 데이터를 한 번 더 저장하는 일이라(소리·파일이 많으면 몇 초) 기다리지 않는다.
     // 복사할 내용은 부르는 순간 메모리에서 바로 모으므로, 앱이 먼저 열려도 스냅샷 내용은 시작 시점 그대로다.
-    .then(function () { dailySnapshot().catch(function () {}); })
+    .then(function () { trimLegacySnapshots().then(dailySnapshot).catch(function () {}); })
     .then(function () { Store.persist(); })
     .catch(function (e) { console.error("[Store] 시작 중 오류", e); });
 
