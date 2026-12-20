@@ -473,7 +473,15 @@
     set("#ps-runtime",projectMeta.runtime);
     updateTopDrawer();
   }
-  $("#tree-search").addEventListener("input",e=>{treeQuery=e.target.value;renderTree();});
+  /* 브라우저 비밀번호 자동 채우기가 이 검색칸에 로그인 이메일을 넣어 왼쪽 목록(에피소드·장면)이 몽땅 걸러져 사라지던 문제(2026-12-20):
+     읽기 전용으로 두었다가 사용자가 누를 때만 풀고, 사용자가 직접 치지 않은 값은 지운다. */
+  { const ts=$("#tree-search"); let typed=false;
+    const unlock=()=>ts.removeAttribute("readonly");
+    ts.addEventListener("pointerdown",unlock); ts.addEventListener("focus",unlock);
+    ts.addEventListener("keydown",()=>{typed=true;}); ts.addEventListener("paste",()=>{typed=true;});
+    ts.addEventListener("blur",()=>{ if(!ts.value)ts.setAttribute("readonly",""); });
+    ts.addEventListener("input",e=>{ if(!typed&&ts.value){ ts.value=""; } treeQuery=ts.value; renderTree(); });
+    ts.value=""; }
 
   /* 상단 메뉴바 */
   function subList(){return ["하위 1","하위 2","하위 3"];}
