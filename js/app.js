@@ -9333,14 +9333,15 @@
     $("#tl-full").addEventListener("click",()=>tlFull(!tlFullOn));
     $("#tl-listbtn").addEventListener("click",()=>{ const u=tlLoadUI(); u.fl=!u.fl; tlSaveUI(); tlRender(); });
     // 컷 목록 폭: 목록 오른쪽 가장자리를 끌기 (두 번 누르면 기본 폭)
+    // (손잡이가 없는 예전 index.html이 캐시에 남아 있어도 아래 버튼들이 멈추지 않게 없으면 건너뜀)
     const lrz=$("#tl-lrz");
-    lrz.addEventListener("mousedown",e=>{
+    if(lrz){ lrz.addEventListener("mousedown",e=>{
       if(!tlFullOn)return; e.preventDefault(); const x0=e.clientX, w0=tlListW(); document.body.classList.add("tl-lresizing");
       const mv=ev=>{ tlUI.lw=Math.max(TL_LW_MIN,Math.min(TL_LW_MAX,w0+(ev.clientX-x0))); tlReposition(); };
       const up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); document.body.classList.remove("tl-lresizing"); tlSaveUI(); };
       window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up);
     });
-    lrz.addEventListener("dblclick",()=>{ tlLoadUI().lw=230; tlSaveUI(); tlReposition(); });
+    lrz.addEventListener("dblclick",()=>{ tlLoadUI().lw=230; tlSaveUI(); tlReposition(); }); }
     const lst=$("#tl-list");
     lst.addEventListener("click",e=>{
       const r=e.target.closest("[data-sid]"); if(!r)return; const ci=r.dataset.ci;
