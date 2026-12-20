@@ -2542,19 +2542,31 @@
   .tl-list{display:none;}
   /* ----- 타임라인 전체 보기 (body.tl-full): 같은 #tl을 창 가득, 편집 프로그램처럼 배치 -----
      [컷 목록 | 재생 화면(가운데 크게)] / 높이 조절선 / 재생 줄 / 타임라인(아래 넓게). 할 일 목록(AI) 패널은 가려 둔다. */
-  body.tl-full #tl{left:0;right:0;top:0;bottom:0;height:auto;z-index:235;border-radius:0;background:var(--bg);
-    display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) 10px 40px var(--tlfh,40vh);padding:8px;box-sizing:border-box;}
+  body.tl-full #tl{left:0;right:0;top:0;bottom:0;height:auto;z-index:235;border-radius:0;background:#0a0a0a;
+    display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) 10px 40px var(--tlfh,40vh);padding:8px;box-sizing:border-box;}
   body.tl-full #ctask-pill,body.tl-full #aicost{display:none !important;}
   body.tl-full .tl-toggle{display:none;}
   body.tl-full .tl-listbtn{display:inline-flex;}
   body.tl-full .tl-fullbtn{order:99;}   /* 전체 보기에서는 '닫기'를 오른쪽 끝에 */
-  body.tl-full .tl-list{display:block;grid-row:1;grid-column:1;width:230px;margin-right:8px;overflow-y:auto;background:var(--panel);border-radius:10px;padding:6px;box-sizing:border-box;}
-  body.tl-full #tl.nolist .tl-list{display:none;}
-  body.tl-full .tl-mon{grid-row:1;grid-column:2;height:auto;max-width:none;aspect-ratio:auto;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size;}
+  body.tl-full .tl-list{display:block;grid-row:1;grid-column:1;width:var(--tllw,230px);overflow-y:auto;background:var(--panel);border-radius:10px;padding:6px;box-sizing:border-box;}
+  body.tl-full #tl.nolist .tl-list,body.tl-full #tl.nolist .tl-lrz{display:none;}
+  /* 컷 목록 폭 조절 손잡이(목록 오른쪽 가장자리) */
+  .tl-lrz{display:none;}
+  body.tl-full .tl-lrz{display:block;position:relative;grid-row:1;grid-column:2;width:10px;cursor:ew-resize;}
+  body.tl-full .tl-lrz::after{content:"";position:absolute;top:50%;left:4px;width:3px;height:44px;margin-top:-22px;border-radius:2px;background:#3a3a3a;}
+  body.tl-full .tl-lrz:hover::after,body.tl-lresizing .tl-lrz::after{background:#8a8a8a;}
+  body.tl-lresizing{cursor:ew-resize;user-select:none;}
+  body.tl-full .tl-mon{grid-row:1;grid-column:3;height:auto;max-width:none;aspect-ratio:auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;container-type:size;}
   body.tl-full .tl-mon{position:relative;overflow:hidden;}
   .tl-mz{position:absolute;right:12px;top:10px;z-index:2;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:#f0f0f0;font-variant-numeric:tabular-nums;pointer-events:none;}
   .tl-mz[hidden]{display:none;}
-  body.tl-full .tl-scr{flex:none;width:calc(min(100cqw,calc(100cqh * var(--frame-ar,16 / 9))) * var(--mz,1));aspect-ratio:var(--frame-ar,16 / 9);border-radius:6px;}
+  body.tl-full .tl-scr{flex:none;width:calc(min(100cqw,calc((100cqh - var(--capH)) * var(--frame-ar,16 / 9))) * var(--mz,1));aspect-ratio:var(--frame-ar,16 / 9);border-radius:6px;}
+  /* 그림 아래 컷 요약: 영상 자막처럼 가운데, 화면 크기에 맞춰. 자리(--capH)는 늘 비워 두어 컷이 바뀌어도 그림이 흔들리지 않게 */
+  body.tl-full .tl-mon{--capH:clamp(64px,13cqh,120px);}
+  .tl-cap{display:none;}
+  body.tl-full .tl-cap{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;flex:none;box-sizing:border-box;
+    width:min(100%,max(60%,calc(min(100cqw,calc((100cqh - var(--capH)) * var(--frame-ar,16 / 9))) * var(--mz,1))));
+    max-height:var(--capH);padding:12px 4% 0;text-align:center;color:#f0f0f0;line-height:1.5;font-size:clamp(14px,2.4cqh,22px);}
   body.tl-full .tl-sub{font-size:clamp(14px,3.6cqh,34px);bottom:4%;}   /* 자막은 화면 크기에 맞춰(영상 자막처럼) */
   body.tl-full .tl-rz{position:relative;grid-row:2;grid-column:1/-1;height:10px;}
   body.tl-full .tl-rz::after{content:"";position:absolute;left:50%;top:4px;width:44px;height:3px;margin-left:-22px;border-radius:2px;background:#3a3a3a;}
