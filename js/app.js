@@ -8862,10 +8862,11 @@
   var TL_PPS_MIN=1, TL_PPS_MAX=200, TL_UI_KEY="epicrew_tl_ui", TL_DEF_DUR=CUT_DEF_DUR, TL_SCENE_DUR=4, TL_MEDIA_PREFIX="epicrew_media.", TL_SND_MAX=50*1024*1024;
   var tlUI=null, tlT=0, tlPlaying=false, tlRaf=0, tlLast=0, tlSel=null, tlSegs=[], tlTotal=0, tlRenderRaf=0, tlDrag=null, tlCurSeg=-1;
   var tlEnd=0, tlSndSel=null, tlSndMove=null, tlAud={}, tlMediaURL={}, tlFullOn=false, tlListLast="", tlG=null, tlHeadsLast="";
+  const TL_LW_MIN=150, TL_LW_MAX=600;   // 전체 보기 왼쪽 컷 목록 폭(오른쪽 가장자리를 끌어 바꿈)
   function tlLoadUI(){ if(tlUI)return tlUI; let u=null; try{ u=JSON.parse(Store.getItem(TL_UI_KEY)||"null"); }catch(_){}
     tlUI={open:!!(u&&u.open),h:(u&&u.h>=180)?u.h:290,pps:(u&&u.pps>=TL_PPS_MIN&&u.pps<=TL_PPS_MAX)?+u.pps:22,fh:(u&&u.fh>=200)?u.fh:0,fl:!(u&&u.fl===false),
       vh:(u&&u.vh>=40)?u.vh:0, ah:(u&&Array.isArray(u.ah))?u.ah.map(v=>(+v>=18?+v:0)):[],
-      fvh:(u&&u.fvh>=40)?u.fvh:0, fah:(u&&Array.isArray(u.fah))?u.fah.map(v=>(+v>=18?+v:0)):[], mz:(u&&u.mz>=0.25&&u.mz<=3)?+u.mz:1}; return tlUI; }
+      fvh:(u&&u.fvh>=40)?u.fvh:0, fah:(u&&Array.isArray(u.fah))?u.fah.map(v=>(+v>=18?+v:0)):[], mz:(u&&u.mz>=0.25&&u.mz<=3)?+u.mz:1, lw:(u&&u.lw>=TL_LW_MIN&&u.lw<=TL_LW_MAX)?+u.lw:230}; return tlUI; }
   /* 줄 높이(이 브라우저 화면 설정): V1 = vh(0이면 남는 높이를 채움), 소리 줄 A1… = ah[줄](0이면 24px). 줄 이름표 아래 가장자리를 끌어 바꾼다.
      tlGeo(n) → {top: V1 위치, vh, ah[], aTop[](소리 줄 위치, 스크롤 영역 기준), total: 전체 높이} */
   var TL_TOP=52, TL_AGAP=3, TL_VGAP=10, TL_ADEF=24;
@@ -8891,6 +8892,7 @@
     a.tlMix[l]=Object.assign({},tlMix(l),ch); tlSndVol(); }
   function tlSndVol(){ const a=tlDoc(); if(!a)return; a.tlAudio.forEach(x=>{ const el=tlAud[x.id]; if(!el)return; const m=tlMix(x.lane|0); el.volume=m.mute?0:m.vol; }); }
   function tlOpen(){ return tlFullOn||tlLoadUI().open; }   // 전체 보기에서는 늘 펼친 상태
+  function tlListW(){ return Math.max(TL_LW_MIN,Math.min(TL_LW_MAX,window.innerWidth-480,tlLoadUI().lw)); }
   function tlFullH(){ const u=tlLoadUI(), H=window.innerHeight; return Math.max(200,Math.min(H-240,u.fh||Math.min(440,Math.round(H*0.4)))); }
   function tlSaveUI(){ try{ Store.setItem(TL_UI_KEY,JSON.stringify(tlUI)); }catch(_){} }
   function tlDoc(){ const a=(typeof active==="function")?active():null; if(a&&!Array.isArray(a.timeline))a.timeline=[]; if(a&&!Array.isArray(a.tlAudio))a.tlAudio=[]; return a; }
@@ -8954,7 +8956,7 @@
   function tlSegAt(t){ for(let i=0;i<tlSegs.length;i++){ const s=tlSegs[i]; if(t<s.start+s.dur)return i; } return tlSegs.length-1; }
   function tlReposition(){
     const tl=$("#tl"); if(!tl)return; const u=tlLoadUI();
-    if(tlFullOn){ tl.style.left=""; tl.style.height=""; tl.style.setProperty("--tlfh",tlFullH()+"px"); return; }
+    if(tlFullOn){ tl.style.left=""; tl.style.height=""; tl.style.setProperty("--tlfh",tlFullH()+"px"); tl.style.setProperty("--tllw",tlListW()+"px"); return; }
     const tr=$("#p-tree"); const left=tr?Math.max(6,Math.round(tr.getBoundingClientRect().right)+8):6;
     tl.style.left=left+"px";
     const h=u.open?Math.min(u.h,Math.max(180,window.innerHeight-260)):36;
@@ -9119,6 +9121,7 @@
     const mon=$("#tl-scr"), s=tlSegs[si];
     document.querySelectorAll("#tl-track .tl-clip.now").forEach(x=>x.classList.remove("now"));
     if(si<0)tlListMark();
+    const cap=$("#tl-cap"); if(cap)cap.textContent="";
     if(si===-2){ mon.innerHTML='<div class="tl-mtxt muted">'+cutWord()+' 없음 (소리만)</div>'; return; }
     if(!s){ mon.innerHTML='<div class="tl-mtxt muted">'+(tlEnd?cutWord()+' 없음 (소리만)':'장면이나 '+cutWord()+'을 올리면 여기서 재생돼요.')+'</div>'; return; }
     const clips=document.querySelectorAll("#tl-track .tl-clip"); if(clips[si])clips[si].classList.add("now");
@@ -9130,6 +9133,8 @@
     else body='<div class="tl-mtxt">'+esc(s.cut?(s.cut.description||"(설명 없음)"):(s.sc.summary||stripSlug(s.sc.title)))+'</div>';
     const dlg=s.cut&&s.cut.dialogue?'<div class="tl-sub">'+esc(s.cut.dialogue)+'</div>':'';
     mon.innerHTML=body+'<span class="tl-mlbl">'+esc(lbl)+'</span>'+dlg;
+    // 전체 보기: 그림 아래에 컷 요약(컷 설명)을 자막처럼. 그림이 없으면 화면 안에 이미 설명이 보이므로 비워 둔다.
+    if(cap&&pic)cap.textContent=s.cut?(s.cut.description||""):(s.sc.summary||"");
   }
   function tlFollow(){ const sc=$("#tl-scroll"), x=tlT*tlLoadUI().pps; if(x<sc.scrollLeft+20||x>sc.scrollLeft+sc.clientWidth-40)sc.scrollLeft=Math.max(0,x-60); }
   function tlTick(now){
@@ -9327,6 +9332,15 @@
     // 전체 보기 들어가기/나오기 · 왼쪽 컷 목록 펼치기/닫기
     $("#tl-full").addEventListener("click",()=>tlFull(!tlFullOn));
     $("#tl-listbtn").addEventListener("click",()=>{ const u=tlLoadUI(); u.fl=!u.fl; tlSaveUI(); tlRender(); });
+    // 컷 목록 폭: 목록 오른쪽 가장자리를 끌기 (두 번 누르면 기본 폭)
+    const lrz=$("#tl-lrz");
+    lrz.addEventListener("mousedown",e=>{
+      if(!tlFullOn)return; e.preventDefault(); const x0=e.clientX, w0=tlListW(); document.body.classList.add("tl-lresizing");
+      const mv=ev=>{ tlUI.lw=Math.max(TL_LW_MIN,Math.min(TL_LW_MAX,w0+(ev.clientX-x0))); tlReposition(); };
+      const up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); document.body.classList.remove("tl-lresizing"); tlSaveUI(); };
+      window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up);
+    });
+    lrz.addEventListener("dblclick",()=>{ tlLoadUI().lw=230; tlSaveUI(); tlReposition(); });
     const lst=$("#tl-list");
     lst.addEventListener("click",e=>{
       const r=e.target.closest("[data-sid]"); if(!r)return; const ci=r.dataset.ci;
