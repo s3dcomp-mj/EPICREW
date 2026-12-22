@@ -322,7 +322,7 @@
   const ws=$("#workspace");
   const pTree=$("#p-tree"), pScenario=$("#p-scenario"), pScenes=$("#p-scenes");
   const treeBody=$("#tree-body");
-  const editor=$("#editor"), editorHL=$("#editor-hl");
+  const editor=ScriptEditor.init($("#editor"));   // 문단 모양 편집기(js/script-editor.js). textarea처럼 value·selectionStart를 쓴다
   const scenesBody=$("#scenes-body");
   const sceneCount=$("#scene-count");
   const btnAnalyze=$("#btn-analyze");
@@ -560,38 +560,21 @@
     for(let j=idx+1;j<scenes.length;j++){const p=scenePos(full,scenes[j]);if(p>a){end=p;break;}}
     return {start:a,end};
   }
-  function isHdrLine(line){return /^\s*(?:s\s*#?\s*\d+|#\s*\d+|장면\s*\d+|씬\s*\d+)/i.test(line);}
-  function isNoteLine(line){return /^\s*※/.test(line);}
-  function isDivLine(line){return /^[\s\-─—_]{3,}$/.test(line)&&/[-─—_]/.test(line);}
-  function fmtBlock(t){
-    return t.split("\n").map(line=>{
-      if(isDivLine(line))return '<span class="hr"></span>';
-      if(isHdrLine(line))return '<span class="shl">'+esc(line)+'</span>';
-      if(isNoteLine(line))return '<span class="note">'+esc(line)+'</span>';
-      return esc(line);
-    }).join("\n");
-  }
+  const isHdrLine=ScriptEditor.isHead, isDivLine=ScriptEditor.isDiv;
   function updateHighlight(){
-    if(!editorHL)return;
-    const full=editor.value;
     const sc=scenes.find(s=>s.id===selectedSceneId);
-    const r=(highlightOn&&sc)?sceneRange(sc):null;
-    if(!r){editorHL.innerHTML=fmtBlock(full);}
-    else editorHL.innerHTML='<span class="dim">'+fmtBlock(full.slice(0,r.start))+'</span><span id="hl-active">'+fmtBlock(full.slice(r.start,r.end))+'</span><span class="dim">'+fmtBlock(full.slice(r.end))+'</span>';
-    editorHL.appendChild(document.createTextNode("\n"));   // 글 끝의 빈 줄까지 글칸과 높이를 같게(안 맞으면 맨 아래에서 커서가 어긋남)
-    editorHL.scrollTop=editor.scrollTop;
+    editor.setDim((highlightOn&&sc)?sceneRange(sc):null);
     queueSync();
   }
   function scrollEditorToScene(){
     requestAnimationFrame(()=>{
-      const m=editorHL&&editorHL.querySelector("#hl-active"); if(!m)return;
+      const sc=highlightOn&&scenes.find(s=>s.id===selectedSceneId), r=sc&&sceneRange(sc), m=r&&editor.lineAt(r.start); if(!m)return;
       const target=Math.max(0, m.offsetTop-28);
       try{ editor.scrollTo({top:target,behavior:"smooth"}); }
-      catch(_){ editor.scrollTop=target; editorHL.scrollTop=target; }
+      catch(_){ editor.scrollTop=target; }
     });
   }
   editor.addEventListener("input",()=>{updateHighlight();const a=active&&active();if(a)a.text=editor.value;});
-  editor.addEventListener("scroll",()=>{editorHL.scrollTop=editor.scrollTop;});
   function clearSceneSel(){
     if(!selectedSceneId&&!highlightOn)return;
     selectedSceneId=null;highlightOn=false;
@@ -606,10 +589,10 @@
   function applyEdStyle(st){
     edStyle={...edStyle,...(st||{})};
     const lh=Math.round(edStyle.size*2.34)+"px";
-    editor.style.fontSize=editorHL.style.fontSize=edStyle.size+"px";
-    editor.style.lineHeight=editorHL.style.lineHeight=lh;
-    editor.style.textAlign=editorHL.style.textAlign=edStyle.align;
-    editor.parentNode.classList.toggle("al-left",edStyle.align==="left");
+    editor.style.fontSize=edStyle.size+"px";
+    editor.style.lineHeight=lh;
+    editor.style.textAlign=edStyle.align;
+    editor.parentNode.classList.toggle("al-left",edStyle.align==="left"||edStyle.align==="justify"); editor.repaint();
     $("#ed-size").textContent=edStyle.size;
     document.querySelectorAll(".etool[data-align]").forEach(b=>b.classList.toggle("on",b.dataset.align===edStyle.align));
     const a=active&&active(); if(a)a.style={...edStyle};
@@ -654,7 +637,7 @@
     const st=ta.scrollTop;
     ta.value=full;
     const a=active(); if(a)a.text=full;
-    const caret=Math.min(ls,full.length);
+    const caret=renumberScenesInText(before+out.join("\n")).length;   // 바꾼 문단 끝에서 이어 쓰게
     ta.selectionStart=ta.selectionEnd=caret;
     try{ta.focus({preventScroll:true});}catch(_){ta.focus();}
     ta.scrollTop=st;
@@ -667,20 +650,19 @@
     const w=document.querySelector(".editor-wrap"), f=$("#scnfull");
     [w,f].forEach(el=>{if(!el)return;el.classList.remove("th-pc","th-letter");if(edTheme==="pc")el.classList.add("th-pc");else if(edTheme==="letter")el.classList.add("th-letter");});
   }
-  $("#ed-theme").addEventListener("change",e=>applyEdTheme(e.target.value));
+  $("#ed-theme").addEventListener("change",e=>{applyEdTheme(e.target.value);editor.repaint();sfEditor.repaint();});
 
   /* ===== 스토리 전체화면(확대) ===== */
-  const sfEditor=$("#sf-editor");
+  const sfEditor=ScriptEditor.init($("#sf-editor"));
+  const sfStyle=()=>{ sfEditor.style.fontSize=edStyle.size+"px"; sfEditor.style.textAlign=edStyle.align; sfEditor.repaint(); };
   function openScnFull(){
     const a=active();
     $("#sf-title").textContent=a?epLabel(a):"스토리";
-    sfEditor.value=editor.value;
-    sfEditor.style.fontSize=edStyle.size+"px";
-    sfEditor.style.textAlign=edStyle.align;
+    sfEditor.value=editor.value; sfEditor.resetHistory();
     $("#sf-size").textContent=edStyle.size;
     $("#scnfull").classList.add("show");
     const th=$("#ed-theme"); if(th)th.value=edTheme;
-    applyEdTheme(edTheme);
+    applyEdTheme(edTheme); sfStyle();
     requestAnimationFrame(()=>sfEditor.focus());
   }
   function closeScnFull(){
@@ -692,8 +674,8 @@
   $("#btn-expand").addEventListener("click",openScnFull);
   $("#sf-back").addEventListener("click",closeScnFull);
   sfEditor.addEventListener("input",()=>{editor.value=sfEditor.value;const a=active();if(a)a.text=editor.value;updateHighlight();});
-  $("#sf-dec").addEventListener("click",()=>{applyEdStyle({size:Math.max(11,edStyle.size-1)});sfEditor.style.fontSize=edStyle.size+"px";$("#sf-size").textContent=edStyle.size;});
-  $("#sf-inc").addEventListener("click",()=>{applyEdStyle({size:Math.min(28,edStyle.size+1)});sfEditor.style.fontSize=edStyle.size+"px";$("#sf-size").textContent=edStyle.size;});
+  $("#sf-dec").addEventListener("click",()=>{applyEdStyle({size:Math.max(11,edStyle.size-1)});sfStyle();$("#sf-size").textContent=edStyle.size;});
+  $("#sf-inc").addEventListener("click",()=>{applyEdStyle({size:Math.min(28,edStyle.size+1)});sfStyle();$("#sf-size").textContent=edStyle.size;});
 
   /* ===== Save / Load ===== */
   $("#btn-save").addEventListener("click",()=>{
@@ -1029,7 +1011,7 @@
     sel.addEventListener("change",e=>{e.stopPropagation();
       const sc=scenes.find(x=>x.id===sel.dataset.id); if(sc){sc.status=sel.value;sel.className="sstatus st-"+sel.value;}});
   }
-  function blurActiveEditable(){ const ae=document.activeElement; if(ae&&ae.isContentEditable){ try{ae.blur();}catch(_){} } }
+  function blurActiveEditable(){ const ae=document.activeElement; if(ae&&ae.isContentEditable&&!ae.classList.contains("scr")){   /* 시나리오 편집기는 쓰는 중에 커서를 뺏지 않는다 */ try{ae.blur();}catch(_){} } }
   function renderScenes(){
     blurActiveEditable();
     renderTree();
@@ -1136,13 +1118,15 @@
     });
   }
   function newScenarioObj(name){return {id:nid("doc"),name:name||"",
-    text:"",scenes:[],cutsByScene:{},style:{size:14,align:"left"}};}
+    text:"",scenes:[],cutsByScene:{},style:{size:14,align:"justify",v14:1,para:1}};}
   function loadActiveIntoUI(){
     const a=active(); if(!a)return;
-    editor.value=a.text||""; scenes=a.scenes; cutsByScene=a.cutsByScene; uiStale=false;
+    editor.value=a.text||""; editor.resetHistory(); scenes=a.scenes; cutsByScene=a.cutsByScene; uiStale=false;
     lastSyncKey=""; lastSyncSig=""; syncActive(); updateAnalyzeBtn();
     // 글자 크기를 14px로 통일하기 전에 저장된 작품은 한 번만 14로 맞춘다(이후 A−/A+ 로 바꾼 값은 유지).
     const st=a.style?{...a.style}:{size:14,align:"left"}; if(!st.v14){ if(!(st.size>=14)||st.size===15||st.size===16)st.size=14; st.v14=1; }
+    // 문단 형식(2026-12-22): 왼쪽 정렬이던 글은 한 번만 양쪽 정렬로 바꾼다(이후 고른 정렬은 유지).
+    if(!st.para){ if(st.align==="left")st.align="justify"; st.para=1; }
     applyEdStyle(st);
     selectedSceneId=null;editingSceneId=null;
     renderScenes();renderCuts();updateHighlight(); tlSoon();
@@ -3525,7 +3509,7 @@
   /* ===== Drag-select → unified AI ===== */
   function currentSelection(e){
     const ae=document.activeElement;
-    if(ae&&ae.tagName==="TEXTAREA"&&ae.selectionStart!==ae.selectionEnd){
+    if(ae&&(ae.tagName==="TEXTAREA"||ae.classList.contains("scr"))&&ae.selectionStart!==ae.selectionEnd){
       const start=ae.selectionStart,end=ae.selectionEnd;
       return {text:ae.value.slice(start,end).trim(),where:"스토리",target:{kind:"textarea",start,end}};
     }
