@@ -304,6 +304,7 @@
     if(fmt().noVideo&&swStage==="video")setSWStage("image");
   }
   let projectTitle="", treeQuery="";
+  let atScene={};   // 화마다 마지막으로 보던 장면 {화 id: 장면 id}. 스토리·스토리보드·영상 생성이 함께 쓴다(sceneAt)
   let projectMeta={genre:"",logline:"",cast:"",aspect:"",resolution:"",runtime:""};
   // 새 id: 시간+순번+임의 글자. 예전엔 순번만 써서(새로고침하면 다시 100001부터) 다른 시나리오와 id가 겹쳤고,
   // 그러면 새 시나리오를 열어도 예전 시나리오의 장면이 보였다.
@@ -1143,6 +1144,7 @@
   }
   // 장면 카드에서 지금 장면 표시. 읽는 중에는 읽는 자리, 쓰는 중에는 고른 장면(둘 다 stId)
   function markRow(show){
+    if(bootInitDone&&stId&&navKey().tab==="scn")atScene[activeId]=stId;
     let row=null; scenesBody.querySelectorAll(".scene.card[data-id]").forEach(r=>{ const on=r.dataset.id===stId; r.classList.toggle("sel",on); if(on)row=r; });
     if(show&&row){ const b=scenesBody.getBoundingClientRect(), r=row.getBoundingClientRect(); if(r.top<b.top+8)scenesBody.scrollTop-=b.top+8-r.top; else if(r.bottom>b.bottom-8)scenesBody.scrollTop+=Math.min(r.bottom-b.bottom+8,r.top-b.top-8); }
   }
@@ -1172,6 +1174,7 @@
     text:"",scenes:[],cutsByScene:{},style:{size:14,align:"justify",v14:1,para:1}};}
   function loadActiveIntoUI(){
     const a=active(); if(!a)return;
+    const at=atScene[a.id];   // 아래에서 글을 새로 채우는 동안 첫 장면으로 바뀌지 않게 잡아 둔다
     editor.value=a.text||""; editor.resetHistory(); scenes=a.scenes; cutsByScene=a.cutsByScene; uiStale=false;
     lastSyncKey=""; lastSyncSig=""; syncActive(); updateAnalyzeBtn();
     // 글자 크기를 14px로 통일하기 전에 저장된 작품은 한 번만 14로 맞춘다(이후 A−/A+ 로 바꾼 값은 유지).
@@ -1182,6 +1185,8 @@
     selectedSceneId=null;editingSceneId=null;
     renderScenes();renderCuts();updateHighlight(); tlSoon();
     if(bootInitDone)renderThings();   // 앞 화의 장면이 '지금 장면'으로 남지 않게
+    if(loadActiveIntoUI.id!==a.id){ loadActiveIntoUI.id=a.id; editor.scrollTop=0; }   // 앞 화에서 내려 둔 자리가 남지 않게
+    if(at)atScene[a.id]=at; if(bootInitDone)storyAt(sceneAt());
   }
   // uiStale: 데이터를 새로 불러왔지만 아직 편집기에 띄우기 전. 이때 편집기의 빈 값을 저장하면 글이 지워지므로 건너뛴다.
   let uiStale=false;
@@ -3823,7 +3828,7 @@
     cleanSampleData();
     splitEven(); renderTree(); applyLayout(); loadActiveIntoUI(); applyEdStyle(); updateHighlight();
     renderIndex();
-    bootInitDone=true;
+    bootInitDone=true; storyAt(sceneAt());   // 새로고침 전에 보던 장면
     setInterval(persistLocal, 4000);
     window.addEventListener("beforeunload", persistLocal);
     document.addEventListener("visibilitychange",()=>{ if(document.hidden) persistLocal(); });
@@ -4503,7 +4508,7 @@
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if($("#planpage").classList.contains("show"))closePlanPage();
     if(!sseBusy&&$("#sbshotedit").classList.contains("show"))closeSbShot(); // 목록에서 장면을 고르면 그 장면의 스토리보드를 보여 준다
-    swSceneId=id; swStage="storyboard"; sbSel.clear();
+    swSceneId=id; atScene[activeId]=id; swStage="storyboard"; sbSel.clear();
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
     setTopTitle();
      updateSWContext();
@@ -7713,7 +7718,7 @@
     const shown=sel=>{ const e=$(sel); return !!(e&&e.classList.contains("show")); };
     function snapRoute(){
       try{
-        const r={p:curProjectId, doc:activeId, sel:selectedSceneId};
+        const r={p:curProjectId, doc:activeId, sel:selectedSceneId, at:atScene};
         if($("#index")&&!$("#index").classList.contains("hidden")) r.pg="home";
         else if(shown("#castpage")){ r.pg="cast"; r.v=castView; if(castView==="assets"&&aeCur)r.ae={k:aeCur.kind,id:aeCur.id}; }
         else if(shown("#locpage")){ r.pg="loc"; r.v=locView; }
@@ -7735,7 +7740,7 @@
     try{
       if(r.p&&r.p!==curProjectId){ const idx=loadIdx(); if(!idx||!idx.items.some(x=>x.id===r.p))return; switchProject(r.p); }
       if(r.pg==="plan"){ openPlanPage(); return; }
-      enterWorkspace(); bootDoc={p:r.p,id:r.doc};
+      enterWorkspace(); bootDoc={p:r.p,id:r.doc}; atScene=r.at||{};
       if(r.doc&&r.doc!==activeId&&scenarios.some(s=>s.id===r.doc))switchScenario(r.doc);
       const a=active();
       if(r.sel&&a&&a.scenes.some(x=>x.id===r.sel)&&selectedSceneId!==r.sel)selectScene(r.sel);
@@ -8476,14 +8481,20 @@
     if(!scenes.length)return [];
     return scenes.some(sc=>(cutsByScene[sc.id]||[]).length)?["board","스토리보드로 가기",""]:["board","다음: "+cutWord()+" 나누기","go"];
   }
+  // 이 화에서 마지막으로 보던 장면. 스토리 → 스토리보드 → 영상 생성을 오가거나 다른 화에 다녀와도 같은 장면이 열린다(2026-12-22 사용자: 늘 첫 장면으로 감).
+  function sceneAt(){ const id=atScene[activeId]; return scenes.some(s=>s.id===id)?id:""; }
+  // 스토리에서 그 장면으로. 이미 그 장면을 보던 중이면 읽던 자리를 그대로 둔다.
+  function storyAt(id){ if(!id||id===stId||navKey().tab!=="scn")return; stSel=null; selectScene(id,true); markRow(true); }
   function navGo(sec){
+    const at=sceneAt();
+    if(sec==="video"&&at&&at!==vdScene){ vdScene=at; vgOpen=""; vgSel.clear(); }
     if(sec==="video"||sec==="plan"){ openMp(sec); return; }
     if(sec==="board"){
-      const id=[swSceneId,vdScene,selectedSceneId].find(x=>x&&scenes.some(s=>s.id===x))||(scenes[0]&&scenes[0].id);
+      const id=at||(scenes[0]&&scenes[0].id);
       if(id){ openSceneWorkspace(id); navSync(); return; }
       openMp("board"); return;   // 장면이 없는 화: 스토리로 튕기지 않고 그 화의 빈 스토리보드 안내
     }
-    navLeave(); navSync();
+    navLeave(); storyAt(at); navSync();
   }
   // 메뉴를 누르면 왼쪽 메뉴부터 바로 바꿔 그리고, 오래 걸리는 화면 바꾸기는 그 모습이 보인 다음에 한다(2026-12-22 사용자: 누르고 바뀌기까지 느림).
   function treeGo(id,sec,fn){
@@ -8688,6 +8699,7 @@
     if(vgDrag)return;
     vdStop();
     if(!scenes.some(s=>s.id===vdScene))vdScene=(scenes.find(s=>s.id===swSceneId||s.id===selectedSceneId)||scenes.find(s=>(cutsByScene[s.id]||[]).length)||scenes[0]||{}).id||null;
+    if(vdScene)atScene[activeId]=vdScene;
     const x=vgCtx(), cw=cutWord();
     if(!x){ $("#mpage").innerHTML='<div class="mp-wrap"><div class="mp-empty">아직 장면이 없어요.<br>시나리오와 스토리보드를 먼저 만들면 여기서 '+cw+'들을 이어 영상을 만들 수 있어요.<br><button class="btn" data-vt="scn">시나리오로 가기</button></div></div>'; return; }
     const {sc,arr,g}=x; applyFrameAspect(sc);
