@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261222n1">
-<script src="js/theme.js?v=20261222n1"></script>
+<link rel="stylesheet" href="css/style.css?v=20261222n2">
+<script src="js/theme.js?v=20261222n2"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -269,18 +269,6 @@
     <button class="selpara" data-para="note">주석</button>
   </div>
 
-  <div id="scrim">
-    <div class="modal">
-      <header>
-        <span class="tag">AI</span>
-        <span class="ttl">분석 · 개선</span>
-        <button class="x" id="m-close" aria-label="닫기">×</button>
-      </header>
-      <div class="src" id="m-src"></div>
-      <div class="out" id="m-out"></div>
-      <footer><button class="btn" id="m-ok">닫기</button></footer>
-    </div>
-  </div>
 
   <div id="planpage">
     <div class="pp-resize" id="pp-resize"></div>
@@ -430,12 +418,6 @@
     </div>
   </div>
 
-  <div id="epics">
-    <div class="epics-modal">
-      <header><span class="tag">Epics Asset</span><span class="ttl">레퍼런스 선택</span><button class="x" id="epics-x" aria-label="닫기">×</button></header>
-      <div class="epics-grid" id="epics-grid"></div>
-    </div>
-  </div>
 
   <div id="trashpage">
     <div class="cst-top">
@@ -697,22 +679,6 @@
     <div class="nl-text">워크스페이스로 이동중입니다</div>
   </div>
 
-  <div id="charpage">
-    <div class="cp-head">
-      <button class="sw-back" id="cp-back">← 돌아가기</button>
-      <div class="sw-title">인물 · 노드 캔버스<span class="sub" id="cp-scn"></span></div>
-      <span class="grow"></span>
-      <button class="cp-seed" id="cp-seed">장면 인물 불러오기</button>
-      <button class="cp-add" id="cp-add">＋ 인물 노드</button>
-    </div>
-    <div class="cp-body">
-      <div class="cp-canvas" id="cp-canvas">
-        <svg class="cp-edges" id="cp-edges"><g id="cp-eg"></g></svg>
-        <div class="cp-world" id="cp-world"></div>
-        <div class="cp-hint">빈 곳을 드래그해 이동 · 노드 헤더를 끌어 배치 · 오른쪽 점에서 다른 노드로 드래그해 연결</div>
-      </div>
-    </div>
-  </div>
 
   <div id="scnfull">
     <div class="sf-head">
@@ -751,9 +717,6 @@
     <div class="co-note">API 비용 없이 Claude 구독으로 처리해요</div>
     <button class="co-api adv" id="rp-api" title="API 키로 지금 바로 실행해요 (크레딧 사용)">API로 바로 실행</button>
   </div>
-  <div id="menupop"></div>
-  <div id="menupop2"></div>
-  <div id="swshotpop" class="swshotpop"></div>
   <div id="lightbox"><button class="lb-close" id="lb-close" aria-label="닫기">✕</button><div class="lb-main" id="lb-main"><div class="lb-view"><div class="lb-stage" id="lb-stage"></div><button class="fp-nav prev" id="lb-prev" title="이전 버전 (←)" hidden>‹</button><button class="fp-nav next" id="lb-next" title="다음 버전 (→)" hidden>›</button></div><div class="lb-strip" id="lb-strip" hidden></div></div><aside class="lb-info" id="lb-info" hidden></aside></div>
   <div id="confirm"><div class="cf-box"><div class="cf-msg" id="confirm-msg"></div><div class="cf-btns"><button class="cf-no" id="confirm-no">취소</button><button class="cf-ok" id="confirm-ok">계속</button></div></div></div>
   <div id="tip"></div>
@@ -785,7 +748,6 @@
               <div class="ac-capmenu-h">캡처할 패널</div>
               <button data-cap="scenario">스토리</button>
               <button data-cap="scenes">장면</button>
-              <button data-cap="cuts">컷</button>
               <div class="ac-capmenu-sep"></div>
               <button data-cap="region">영역 직접 지정 ✦</button>
             </div>
@@ -898,13 +860,13 @@
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261222n1"></script>
-<script src="js/cloud.js?v=20261222n1"></script>
+<script src="js/store.js?v=20261222n2"></script>
+<script src="js/cloud.js?v=20261222n2"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261222n1";
+  var ASSET_V="20261222n2";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
