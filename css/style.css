@@ -195,8 +195,8 @@
   #p-tree .tree-foot{grid-area:3/2;margin:0;border-top:0;border-left:1px solid var(--line-soft);padding:8px 8px 14px;}
   #p-tree.collapsed{cursor:default;}
   #p-tree.collapsed .pbody,#p-tree.collapsed .tree-foot{display:none;}
-  /* 찾을 목록이 없는 어셋·휴지통에서는 검색칸을 숨긴다 */
-  #p-tree:has(#tree-body:is([data-pg="asset"],[data-pg="trash"])) .tsearch{visibility:hidden;}
+  /* 찾을 목록이 없는 기획·어셋·휴지통에서는 검색칸을 숨긴다 */
+  #p-tree:has(#tree-body:is([data-pg="plan"],[data-pg="asset"],[data-pg="trash"])) .tsearch{visibility:hidden;}
   .tree-rail::-webkit-scrollbar{display:none;}
   /* 프로젝트 목록·설정·화면 모드는 줄 맨 아래로 모은다 */
   .trail-end{flex:none;margin-top:auto;padding-top:6px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:8px;}
