@@ -1334,7 +1334,7 @@
     setTopTitle();
     const fq=treeQuery.trim().toLowerCase();
     // 2차 메뉴: 위 = 그 묶음의 메뉴, 아래 = 고른 메뉴의 목록(2026-12-22 사용자 구성)
-    //   스토리 → 기획 + 화마다 스토리·스토리보드·영상 생성 / 어셋 → 룩 가이드·캐릭터·로케이션·소품 / 스토리지 → 폴더
+    //   기획 → 기획·룩 가이드 / 스토리 → 화마다 스토리·스토리보드·영상 생성 / 어셋 → 캐릭터·로케이션·소품 / 스토리지 → 폴더
     const curId=treeGo.hint?treeGo.hint.id:activeId, key=menuKey();
     if(railPick&&railPick.key!==key)railPick=null;   // 다른 화면으로 옮겨 가면 2차 메뉴도 그 화면을 따라간다
     const pg=railPick?railPick.pg:railOf(key);
@@ -1343,22 +1343,23 @@
     const title=(t,add,tip)=>head(t,add,tip).replace('"tsec"','"tsec ptitle"');
     const menu=(attr,list)=>list.map(([k,l])=>'<div class="tnode menu'+(k===key?" active":"")+'" '+attr+'="'+k+'"><span class="tw">'+icSvg(k)+'</span><span class="tlbl">'+l+'</span></div>').join("");
     const item=(attr,on,label,no,right)=>'<div class="tnode leaf'+(on?" active":"")+'" '+attr+' title="'+fpA(label)+'">'+(no?'<span class="tno">'+no+'</span>':"")+'<span class="tlbl">'+esc(label)+'</span>'+(right?'<span class="gcount">'+right+'</span>':"")+'</div>';
-    const none=t=>'<div class="tnone">'+t+'</div>', gap='<div class="tdiv"></div>';
+    const none=t=>'<div class="tnone">'+t+'</div>';
     let h='<div class="tree">';
     if(pg==="asset"){   // 이름은 하나하나 적지 않는다(2026-12-22 사용자 결정). 추가·고르기는 오른쪽 화면에서
-      h+=title("어셋")+menu("data-asmenu",[["looks","룩 가이드"],["char","캐릭터"],["loc","로케이션"],["prop","소품"]]);
+      h+=title("어셋")+menu("data-asmenu",[["char","캐릭터"],["loc","로케이션"],["prop","소품"]]);
     }
+    else if(pg==="plan")h+=title("기획")+menu("data-nav",[["plan","기획"]])+menu("data-asmenu",[["looks","룩 가이드"]]);   // 작품 전체의 방향(화마다 있는 것은 스토리에)
     else if(pg==="files"){ const n=id=>projectFiles.items.filter(x=>(x.folder||null)===id).length;
       const sub=(par,d)=>d>8?"":projectFiles.folders.filter(f=>(f.parent||null)===par).map(f=>item('data-gofolder="'+fpA(f.id)+'" style="padding-left:'+(10+d*14)+'px"',key==="files"&&fpFolder===f.id,f.name||"폴더","",n(f.id)||"")+sub(f.id,d+1)).join("");
       h+=title("스토리지","folder","새 폴더")+item('data-gofolder=""',key==="files"&&!fpFolder,"모든 파일","",projectFiles.items.length||"")+sub(null,0); }
     else if(pg==="trash")h+=title("휴지통")+item('data-gotrash="1"',key==="trash","지운 항목","",(trash.length+projectFiles.trash.length)||"")+none("지운 장면·"+cutWord()+"·파일이<br>여기로 모여요");
     else {
-      // 화가 큰 묶음: 고른 화만 펼쳐서 그 화의 세 화면을 보여 준다(2026-12-22 사용자 결정). 한 편짜리는 세 화면이 바로 나온다. 기획은 작품 공용이라 맨 위.
+      // 화가 큰 묶음: 고른 화만 펼쳐서 그 화의 세 화면을 보여 준다(2026-12-22 사용자 결정). 한 편짜리는 세 화면이 바로 나온다.
       const NAV3=[["story","스토리"],["board","스토리보드"],["video","영상 생성"]], showDocs=scenarios.length>1||!!fmt().unit, tip=unitGroupLabel()+" 추가";
-      h+=(showDocs?title("스토리"):title("스토리","scn",tip))+menu("data-nav",[["plan","기획"]]);
+      h+=(showDocs?title("스토리"):title("스토리","scn",tip));
       if(!showDocs)h+=menu("data-nav",NAV3);
       else {
-        h+=gap+head(unitGroupLabel(),"scn",tip);
+        h+=head(unitGroupLabel(),"scn",tip);
         scenarios.forEach(sc=>{ const on=sc.id===curId, nm=(renamingDocId===sc.id)?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(sc)))+'">':'<span class="tlbl">'+esc(epLabel(sc))+'</span>';
           h+='<div class="tnode doc" data-doc="'+sc.id+'" title="'+fpA(epLabel(sc))+'"><span class="tw"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(on?"M6 9l6 6 6-6":"M9 6l6 6-6 6")+'"/></svg></span>'+nm+'<span class="docbtns"><button class="dbtn menu" data-docmenu="'+sc.id+'" title="메뉴">⋯</button></span></div>'+
             (on?'<div class="tsub" data-sub="'+sc.id+'">'+menu("data-nav",NAV3)+'</div>':""); });
@@ -3731,7 +3732,7 @@
   document.querySelectorAll(".fold[data-panel]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();toggleFold(b.dataset.panel);}));
   ORDER.forEach(k=>panelMap[k].addEventListener("click",e=>{
     if(k!=="tree"&&collapsed[k]&&!e.target.closest(".fold"))toggleFold(k);}));
-  /* 1차 메뉴(왼쪽 아이콘 줄) = 스토리 · 어셋 · 스토리지 · 휴지통, 아래에 홈 · 설정 · 화면 모드. 2차 메뉴(옆 목록)는 renderTree.
+  /* 1차 메뉴(왼쪽 아이콘 줄) = 기획 · 스토리 · 어셋 · 스토리지 · 휴지통, 아래에 홈 · 설정 · 화면 모드. 2차 메뉴(옆 목록)는 renderTree.
      1차를 누르면 2차 메뉴만 바뀌고 보던 화면은 그대로다(2026-12-22 사용자 결정). 화면은 2차 메뉴에서 고를 때 바뀐다. 2차가 닫혀 있으면 함께 열린다. */
   var railPick=null;   // 1차에서 고른 묶음 {pg, key: 그때 보던 화면}. 화면이 바뀌면 지워진다
   document.querySelectorAll("#tree-rail [data-rail]").forEach(b=>{
@@ -3753,7 +3754,7 @@
     if(pgShown("castpage"))return aeCur?aeCur.kind:asTab;
     return ({lookpage:"looks",filepage:"files",trashpage:"trash"})[["lookpage","filepage","trashpage"].find(pgShown)]||"";
   }
-  function railOf(k){ return /^(looks|char|loc|prop)$/.test(k)?"asset":k==="files"||k==="trash"?k:"story"; }
+  function railOf(k){ return k==="plan"||k==="looks"?"plan":/^(char|loc|prop)$/.test(k)?"asset":k==="files"||k==="trash"?k:"story"; }
   function goAssetMenu(k){ if(k==="looks")openLookPage(); else { asTab=k; aeCur=null; openCastPage("assets"); } renderTree(); }
   function syncRail(k){
     $("#tree-rail").querySelectorAll("[data-rail]").forEach(b=>{ const n=b.dataset.rail;
@@ -8432,7 +8433,7 @@
     try{ const r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(r&&r.tlf)tlFull(true); }catch(_){}
   })();
   /* ===== 세 묶음 메뉴와 새 화면 (2026-12-22 절충안) =====
-     메뉴: 1차(아이콘 줄) = 스토리 · 어셋 · 스토리지 · 휴지통, 2차(옆 목록) = 고른 묶음의 메뉴와 목록(renderTree)
+     메뉴: 1차(아이콘 줄) = 기획 · 스토리 · 어셋 · 스토리지 · 휴지통, 2차(옆 목록) = 고른 묶음의 메뉴와 목록(renderTree)
      - 스토리 = 시나리오 + 장면 리스트(카드/목록 보기, scView). 스토리보드는 컷 아래에 타임라인(#tl)이 붙는다.
      - 새 화면 세 개(기획 plan · 장면 정리 table · 영상 생성 video)는 #mpage 하나를 나눠 쓴다. 다른 화면을 열면 mpClose()로 닫힌다.
      - 타임라인은 스토리보드 화면에서만 보인다. 다른 화면으로 가면 재생을 멈춘다(navSync).
@@ -8445,7 +8446,8 @@
   function icSvg(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+navIc(k)+'</svg>'; }
   // 메뉴 아이콘. r- 로 시작하는 것은 1차 메뉴
   function navIc(k){ return {
-    plan:'<path d="M9.5 18h5M10.5 21h3"/><path d="M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1.1-1 1.8h-5c0-.7-.4-1.3-1-1.8z"/>',
+    plan:'<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3.4H9zM8.8 11.5h6.4M8.8 15.5h4.2"/>',
+    "r-plan":'<path d="M9.5 18h5M10.5 21h3"/><path d="M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1.1-1 1.8h-5c0-.7-.4-1.3-1-1.8z"/>',
     story:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     board:'<rect x="3" y="3.5" width="8" height="6" rx="1.2"/><rect x="3" y="14" width="8" height="6" rx="1.2"/><path d="M14.5 5h6.5M14.5 8h4M14.5 15.5h6.5M14.5 18.5h4"/>',
     video:'<rect x="2.5" y="6" width="13" height="12" rx="2.2"/><path d="M15.5 10.8 21.5 7.5v9l-6-3.3z"/>',
