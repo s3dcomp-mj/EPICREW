@@ -1797,11 +1797,9 @@
       if($("#charpage").classList.contains("show"))closeCharPage();
       if($("#sw").classList.contains("show"))closeSceneWorkspace();
       if(id!==activeId)switchScenario(id);
-      // 보고 있던 화면(장면 정리·컷·타임라인·영상)을 그대로 두고 문서만 바꾼다
-      if(was.sec==="story"&&was.tab==="table")openMp("table");
-      else if(was.sec==="board"&&was.tab==="cuts"&&scenes.length)navGo("board");
-      else if(was.sec==="board"&&was.tab==="tl")boardTab("tl");
-      else if(was.sec==="video"){ vdScene=null; openMp("video"); }
+      // 문서 줄은 '스토리' 아래에 있으니 어느 화면에서 누르든 그 문서의 스토리를 연다(장면 정리를 보고 있었으면 장면 정리로).
+      // 예전에는 스토리보드·영상 화면을 그대로 두어서, 이미 열린 문서를 누르면 아무 반응이 없어 보였다.
+      if(was.sec==="story"&&was.tab==="table")openMp("table"); else navSync();
       renderTree();
       return;}
     const node=e.target.closest(".tnode.scene");
