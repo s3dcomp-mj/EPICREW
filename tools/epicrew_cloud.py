@@ -238,6 +238,19 @@ def check_result(t, res):
         if not isinstance(res, dict) or not str(res.get("title") or "").strip():
             sys.exit('장면 정리 결과는 {"title": "S#1. 장소 / 시간", "summary": ..., ...} 객체여야 합니다.')
         return None
+    if t.get("kind") == "sceneset":
+        arr = res if isinstance(res, list) else (res or {}).get("scenes") if isinstance(res, dict) else None
+        need = {str(x.get("number")): x.get("need") or [] for x in t.get("items") or []}
+        if not isinstance(arr, list) or not arr:
+            sys.exit('장면 설정 결과는 [{"scene": 번호, "lighting": "...", ...}, ...] 배열이어야 합니다.')
+        for x in arr:
+            no = str(x.get("scene")) if isinstance(x, dict) else ""
+            if no not in need:
+                sys.exit(f"scene 번호 {no} 는 이 할 일의 장면({', '.join(need)})이 아닙니다.")
+            miss = [k for k in need[no] if not str(x.get(k) or "").strip()]
+            if miss:
+                sys.exit(f"장면 {no}에 {', '.join(miss)} 가 비어 있습니다.")
+        return len(arr)
     if t.get("kind") == "draft":
         if not isinstance(res, dict) or not str(res.get("text") or "").strip():
             sys.exit('초안 결과는 {"text": "본문"} 객체여야 합니다.')
