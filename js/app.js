@@ -589,7 +589,7 @@
   function scrollEditorToScene(){
     requestAnimationFrame(()=>{
       const sc=highlightOn&&scenes.find(s=>s.id===selectedSceneId), r=sc&&sceneRange(sc), m=r&&editor.lineAt(r.start); if(!m)return;
-      m.classList.remove("stk"); const target=m.offsetTop;
+      m.classList.remove("stk"); const target=editor.headTop(m);
       try{ editor.scrollTo({top:target,behavior:"smooth"}); }
       catch(_){ editor.scrollTop=target; }
     });
