@@ -40,6 +40,8 @@
   영상 요청(note, vidCuts=[컷 번호]): 컷 그림·인물·장소 시트는 "참고 그림"으로 받아진다. vidNode가 있으면 적힌 컷 전체로 영상 하나를 만들어
   "cut"에 output이 알려 준 번호 하나만 적는다(앱이 그 영상 칸의 새 버전으로 넣음). 만든 영상은 결과에 "vids": [{"cut": 번호, "file": "/경로/영상.mp4"}] 로 넣으면
   task-done이 파일을 올리고 앱이 그 컷의 영상으로 넣는다(50MB 이하).
+  3D 가이드(guides): 사용자가 앱에서 3D로 잡은 구도·카메라 움직임 영상. /tmp/epicrew-shots/<id>-file-N-3D-C02.mp4 로 받아 경로를 출력한다.
+  prompt의 [3D 가이드]대로 구도와 움직임만 따르고 마네킹의 생김새는 쓰지 않는다.
   프롬프트·요청 글의 @이름(또는 (@이름)) = 그 이름의 인물·장소·소품 시트. 앱이 작은 그림으로 보여 주는 표시라 영어 그림 프롬프트를 쓸 때도 묘사 뒤에 (@이름)으로 남긴다.
   그림·영상 모델에 실제로 보낼 때는 @이름을 빼고, 그 시트를 참고 이미지로 넣어 "the woman in reference image 2"처럼 가리킨다.
   화면 캡처 요청(note, target "shot"): 사용자가 Alt+C로 앱 화면 일부를 찍어 보낸 것. task/tasks --full 이 그림을 /tmp/epicrew-shots/<id>.jpg 로
@@ -393,6 +395,10 @@ def print_task(t):
     if rimgs:
         paths = [fetch_img(v, f"{t['id']}-ref-{i + 1}.jpg") for i, v in enumerate(rimgs)]
         print(f"\n## 참고 그림 {len(rimgs)}장(지금 대표 그림) — 먼저 Read 도구로 열어 볼 것\n" + "\n".join(paths))
+    guides = t.get("guides") or []
+    if guides:
+        paths = [fetch_asset(t, i, f) + f"  ({f.get('name')})" for i, f in enumerate(guides)]
+        print(f"\n## 3D 가이드 영상 {len(guides)}개 — 몇 장면을 그림으로 뽑아 먼저 보고, 영상 모델에 참고 영상으로 넣을 것\n" + "\n".join(paths))
     locks = t.get("locks") or []
     if locks:
         ok = [str(n) for n in (t.get("lockOk") or [])]

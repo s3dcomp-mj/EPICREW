@@ -2576,3 +2576,41 @@ html[data-theme=light] .scene .no{background:#dcdcd7;border-color:#c9c9c4;}
 .slist .sl-who{flex:1 1 0;min-width:0;text-align:right;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .slist .sl-n{flex:none;color:var(--muted);white-space:nowrap;}
 @container (max-width:430px){ .slist .sl-who{visibility:hidden;} }
+
+/* 3D로 잡기 (js/previz.js, 영상 생성 캔버스의 3D 가이드 칸) */
+.vg-cut>video{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;pointer-events:none;}
+.vg-3d{position:absolute;right:7px;bottom:7px;height:24px;padding:0 8px;border:0;border-radius:6px;background:#f0f0f0;color:#121212;font-size:14px;line-height:24px;}
+.vg-3d:hover{background:#fff;}
+span.vg-port,span.vg-in{pointer-events:none;}
+.g3{height:100%;display:flex;flex-direction:column;}
+.g3-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-soft);}
+.g3-head .btn{height:32px;white-space:nowrap;}
+.g3-head .grow{flex:1;}
+.g3-head .g3-save{background:var(--text);border-color:var(--text);color:var(--bg);}
+#g3-box{flex:1;min-height:0;}
+.pv{display:flex;height:100%;min-height:0;font-size:14px;color:var(--text)}
+.pv button,.pv input{font:inherit;color:inherit}
+.pv button{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer}
+.pv button:hover{border-color:var(--accent-line)}.pv button.on{background:var(--text);border-color:var(--text);color:var(--bg)}.pv button:disabled{opacity:.4;cursor:default}
+.pv-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.pv-stage{flex:1;min-height:0;position:relative;overflow:hidden;background:#0a0a0a}
+.pv-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.pv.shot canvas{cursor:move}
+.pv-add,.pv-undo{position:absolute;top:12px;display:flex;gap:6px;flex-wrap:wrap}.pv-add{left:12px;right:110px}.pv-undo{right:12px}.pv.shot .pv-add{visibility:hidden}
+.pv-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pv-labels span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:0 7px;border-radius:6px;background:#121212;color:#f0f0f0;line-height:22px}.pv-labels .on{background:#f0f0f0;color:#121212}
+.pv-stage .pv-in{position:absolute;padding:0;background:none;border:1px solid #f0f0f0;border-radius:0;color:#f0f0f0}
+.pv-in span{position:absolute;left:0;top:-26px;background:#121212;padding:0 8px;line-height:24px;border-radius:6px}
+.pv-in i{position:absolute;right:6px;bottom:6px;font-style:normal;background:#121212;padding:0 8px;line-height:24px;border-radius:6px;opacity:0}.pv-in:hover i,.pv-in:focus-visible i{opacity:1}
+.pv-mask{position:absolute;pointer-events:none;border:1px solid #f0f0f0}
+.pv-tip{position:absolute;left:12px;bottom:10px;max-width:calc(100% - 350px);color:#fff;pointer-events:none}
+.pv-time{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.pv-u{flex:1;min-width:60px}.pv input[type=range]{accent-color:#c96236}.pv-play{width:44px}
+.pv-dur{display:flex;align-items:center;gap:4px}.pv-dur input,.pv-n input{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-width:0}.pv-dur input{width:56px}
+.pv-side{width:264px;flex:none;border-left:1px solid var(--line);padding:14px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.pv-list,.pv-chips{display:flex;flex-wrap:wrap;gap:6px}.pv-list{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.pv-list i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.pv-side .k{color:var(--muted);margin-bottom:-6px}.pv-side .s{color:var(--muted)}
+.pv-r{display:grid;grid-template-columns:44px minmax(0,1fr) 46px;gap:8px;align-items:center}.pv-r b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}.pv-r input{width:100%}
+.pv-n{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center}.pv-b{align-self:flex-start}
+@media(max-width:760px){.pv{flex-direction:column}.pv-side{width:auto;border-left:0;border-top:1px solid var(--line);max-height:38%}.pv-tip{display:none}}
