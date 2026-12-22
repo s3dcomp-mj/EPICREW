@@ -1146,6 +1146,7 @@
     applyEdStyle(st);
     selectedSceneId=null;editingSceneId=null;
     renderScenes();renderCuts();updateHighlight(); tlSoon();
+    if(bootInitDone)renderThings();   // '이 장면에 나오는 것'에 앞 화의 장면이 남지 않게
   }
   // uiStale: 데이터를 새로 불러왔지만 아직 편집기에 띄우기 전. 이때 편집기의 빈 값을 저장하면 글이 지워지므로 건너뛴다.
   let uiStale=false;
@@ -1290,29 +1291,31 @@
     setTopTitle();
     const fq=treeQuery.trim().toLowerCase();
     let h='<div class="tree">';
-    // 스토리 · 비주얼 · 영상 세 묶음 (2026-12-22 절충안)
+    // 기획 / 에피소드(화) / 작품 공용 (2026-12-22 사용자 제안)
     const nk=navKey(), ic=p=>'<span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg></span>';
     const sec=t=>'<div class="tsec">'+t+'</div>';
     const row=(attr,on,icon,label,right,title)=>'<div class="tnode group'+(on?" active":"")+'" '+attr+' style="padding-left:6px"'+(title?' title="'+fpA(title)+'"':'')+'>'+ic(icon)+'<span class="tlbl">'+label+'</span>'+(right||'')+'</div>';
-    // 화·버전처럼 문서가 여러 개일 때만 스토리 아래에 문서 목록을 보여 준다(한 편짜리는 메뉴가 짧게).
+    // 화·버전처럼 문서가 여러 개로 나뉘는 작품만 문서 줄을 보여 준다(한 편짜리는 메뉴가 짧게).
     const showDocs=scenarios.length>1||!!fmt().unit;
-    h+=sec("스토리");
-    h+=row('data-nav="story"',nk.sec==="story"&&!showDocs,navIc("story"),"스토리",'<button class="grp-add" data-grpadd="scn" title="'+unitGroupLabel()+' 추가">＋</button>');
-    if(showDocs)scenarios.forEach(sc=>{
-      const nm=(renamingDocId===sc.id)?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(sc)))+'">':'<span class="tlbl">'+esc(epLabel(sc))+'</span>';
-      h+='<div class="tnode doc'+(sc.id===activeId&&nk.sec==="story"?" active":sc.id===activeId?" cur":"")+'" data-doc="'+sc.id+'" style="padding-left:28px">'+nm+
-         '<span class="docbtns"><button class="dbtn menu" data-docmenu="'+sc.id+'" title="메뉴">⋯</button></span></div>';
-    });
-    h+=row('data-nav="board"',nk.sec==="board",navIc("board"),"스토리보드");
-    h+=sec("비주얼");
+    if(nk.sec&&nk.sec!=="plan")docSec=nk.sec;
+    // 화가 큰 묶음: 고른 화만 펼쳐서 그 화의 세 화면을 보여 준다. 한 편짜리는 세 화면이 바로 나온다. 기획은 작품 공용이라 맨 위.
+    const addBtn='<button class="grp-add" data-grpadd="scn" title="'+unitGroupLabel()+' 추가">＋</button>';
+    const NAV3=[["story","스토리"],["board","스토리보드"],["video","영상 생성"]];
+    const steps=pad=>NAV3.map(x=>row('data-nav="'+x[0]+'"',nk.sec===x[0],navIc(x[0]),x[1],x[0]==="story"&&!showDocs?addBtn:"").replace("padding-left:6px","padding-left:"+pad+"px")).join("");
+    h+='<div class="tgap"></div>'+row('data-nav="plan"',nk.sec==="plan",navIc("plan"),"기획");
+    if(showDocs){
+      h+='<div class="tsec eps">'+unitGroupLabel()+addBtn+'</div>';
+      scenarios.forEach(sc=>{ const on=sc.id===activeId;
+        const nm=(renamingDocId===sc.id)?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(sc)))+'">':'<span class="tlbl">'+esc(epLabel(sc))+'</span>';
+        h+='<div class="tnode doc" data-doc="'+sc.id+'" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(on?"M6 9l6 6 6-6":"M9 6l6 6-6 6")+'"/></svg></span>'+nm+
+          '<span class="docbtns"><button class="dbtn menu" data-docmenu="'+sc.id+'" title="메뉴">⋯</button></span></div>'+(on?steps(28):""); });
+    } else h+=steps(6);
+    h+=sec(showDocs?"작품 공용":"비주얼");
     { const onAs=$("#castpage")&&$("#castpage").classList.contains("show")&&castView==="assets";
       h+=row('data-assets="1"',onAs,navIc("assets"),"자산",'<span class="gcount">'+(projectCast.chars.length+projectLocs.locs.length+assetList("prop").length)+'</span>',"인물 · 장소 · 소품"); }
     { const onL=$("#lookpage")&&$("#lookpage").classList.contains("show"), cl=curLook();
       h+=row('data-looks="1"',onL,'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/>',"룩 가이드",'<span class="gcount">'+((projectMeta.looks||[]).length)+'</span>',cl?"적용 중인 룩: "+(cl.name||"룩"):"적용한 룩 없음"); }
-    h+=sec("영상");
-    h+=row('data-nav="video"',nk.sec==="video",navIc("video"),"영상 생성");
     { const onF=$("#filepage")&&$("#filepage").classList.contains("show");
-      h+='<div class="tdiv"></div>';
       h+='<div class="tnode group'+(onF?" active":"")+'" data-files="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="tlbl">어셋</span><span class="gcount">'+projectFiles.items.length+'</span></div>'; }
     h+='<div class="tdiv"></div>';
     h+='<div class="tnode group trashbtn" data-trash="1" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg></span><span class="tlbl">휴지통</span><span class="gcount">'+(trash.length+projectFiles.trash.length)+'</span></div>';
@@ -1704,8 +1707,12 @@
     if(e.target.closest("[data-aichat]")){const f=$("#ask-claude"); if(f)f.click(); return;}
     const ts=e.target.closest("[data-theme-set]"); if(ts&&window.EpiTheme){EpiTheme.set(ts.dataset.themeSet);return;}
   });
+  // 화를 누르면 목록이 접히고 펴지면서 줄이 움직인다. 두 번째 누름은 엉뚱한 줄에 닿을 수 있어 무시하고, 이름 고치기는 처음 누른 화로 한다.
+  let docClicked=null;
   treeBody.addEventListener("click",e=>{
     if(e.target.closest(".docname-edit"))return;
+    if(e.detail>1&&!e.target.closest("button"))return;
+    { const d=e.target.closest(".tnode.doc"); docClicked=d&&!e.target.closest("button")?d.dataset.doc:null; }
     const scren=e.target.closest("[data-scren]");
     if(scren){e.stopPropagation();renamingDocId=null;renamingScene={doc:scren.dataset.scdoc,id:scren.dataset.scren};renderTree();return;}
     const car=e.target.closest(".caret");
@@ -1730,17 +1737,7 @@
     const grp=e.target.closest(".tnode.group");
     if(grp){tog(grp.dataset.toggle);return;}
     const doc=e.target.closest(".tnode.doc");
-    if(doc){const id=doc.dataset.doc, was=navKey();
-      mpClose();
-      if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
-      if($("#planpage").classList.contains("show"))closePlanPage();
-      if($("#sw").classList.contains("show"))closeSceneWorkspace();
-      if(id!==activeId)switchScenario(id);
-      // 문서 줄은 '스토리' 아래에 있으니 어느 화면에서 누르든 그 문서의 스토리를 연다(장면 정리를 보고 있었으면 장면 정리로).
-      // 예전에는 스토리보드·영상 화면을 그대로 두어서, 이미 열린 문서를 누르면 아무 반응이 없어 보였다.
-      if(was.sec==="story"&&was.tab==="table")openMp("table"); else navSync();
-      renderTree();
-      return;}
+    if(doc){ goDoc(doc.dataset.doc); return; }
     const node=e.target.closest(".tnode.scene");
     if(!node)return;
     const docId=node.dataset.doc, id=node.dataset.id;
@@ -1750,9 +1747,8 @@
     openSceneWorkspace(id);
   });
   treeBody.addEventListener("dblclick",e=>{
-    const doc=e.target.closest(".tnode.doc");
-    if(!doc||e.target.closest(".caret")||e.target.closest("[data-docmenu]"))return;
-    renamingDocId=doc.dataset.doc; renderTree();
+    if(!docClicked||e.target.closest("button,.docname-edit"))return;
+    renamingDocId=docClicked; renderTree();
   });
   let docMenuId=null;
   function openDocMenu(btn,id){
@@ -3722,7 +3718,7 @@
     if(r==="files"){openFilePage();return;}
     if(r==="looks"){openLookPage();return;}
     if(r==="scn"){navGo("story");return;}
-    if(r==="board"||r==="video"){navGo(r);return;}
+    if(r==="plan"||r==="board"||r==="video"){navGo(r);return;}
     collapsed.tree=false; splitEven(treeKeepW); applyLayout();
     if($("#sw").classList.contains("show"))swReposition();
     treeOpen.add("grp-scn"); renderTree();
@@ -4477,6 +4473,7 @@
     setSWStage("storyboard");
     renderSBBoard();
     $("#sw").classList.add("show"); document.body.classList.add("sw-open");
+    document.querySelectorAll("#sb-sceneinfo textarea").forEach(mpGrow);   // 화면이 숨어 있는 동안 그린 칸은 높이가 0이라 보인 뒤 다시 잰다
     if(activeId)treeOpen.add(activeId); renderTree();
     requestAnimationFrame(()=>swReposition());
   }
@@ -5959,7 +5956,7 @@
     const s1=$("#tt-sep1"), s2=$("#tt-sep2"), s3=$("#tt-sep3");
     const show=(el,on)=>{ if(el)el.hidden=!on; };
     // 시나리오
-    if(a&&scn)scn.textContent=epLabel(a);
+    if(a&&scn)scn.textContent=mpView==="plan"?"기획":epLabel(a);   // 기획은 작품 공용
     // 작품 홈에서는 경로가 작품 제목까지만(왼쪽 메뉴에 작품 홈이 없어서, 여기가 작품 홈이라는 표시가 된다)
     const home=pgShown("planpage");
     show(scn,!!a&&!home); show(s1,!!a&&!home);
@@ -5977,7 +5974,11 @@
     // 지금 보는 곳이 장면이면 제목을 눌러 장면 목록을 편다(컷 편집 중에는 누르면 스토리보드로 돌아간다)
     show($("#tt-dd"),!!s&&!cutTxt);
     if(tscn)tscn.title=!s?"":cutTxt?"스토리보드로":"다른 장면 고르기";
-    if(!s||cutTxt)closeSceneMenu();
+    // 화가 여러 개면 화 이름을 눌러 다른 화의 같은 화면으로 바로 간다
+    const eps=epPickable()&&!scn.hidden;
+    show($("#tb-scn-dd"),eps);
+    if(scn)scn.title=eps?"다른 "+unitGroupLabel()+" 고르기":"";
+    { const m=$("#scmenu"); if(m&&(m.dataset.kind==="ep"?!eps:(!s||cutTxt)))closeSceneMenu(); }
     // 지금 페이지(맨 끝 항목)는 더 굵게
     const crumbs=[t,scn,tscn,tcut].filter(el=>el&&!el.hidden);
     [t,scn,tscn,tcut].forEach(el=>{ if(el)el.classList.toggle("cur",el===crumbs[crumbs.length-1]); });
@@ -6072,17 +6073,23 @@
   $("#confirm-ok").addEventListener("click",()=>cfClose(true));
   $("#confirm-no").addEventListener("click",()=>cfClose(false));
   $("#confirm").addEventListener("mousedown",e=>{if(e.target===$("#confirm"))cfClose(false);});
-  /* 경로 줄의 장면 제목을 누르면 펴지는 장면 목록 */
+  /* 경로 줄의 화 이름·장면 제목을 누르면 펴지는 목록 (kind: "ep" 화, "scene" 장면) */
   function closeSceneMenu(){ const m=$("#scmenu"); if(m)m.classList.remove("show"); }
-  function toggleSceneMenu(){
+  function epPickable(){ const s=navKey().sec; return scenarios.length>1&&!!s&&s!=="plan"; }
+  function toggleSceneMenu(kind){
     let m=$("#scmenu");
     if(!m){ m=document.createElement("div"); m.id="scmenu"; m.className="ctxmenu"; document.body.appendChild(m);
-      document.addEventListener("mousedown",e=>{ if(!e.target.closest("#scmenu,#tt-scene,#tt-dd"))closeSceneMenu(); });
+      document.addEventListener("mousedown",e=>{ if(!e.target.closest("#scmenu,#tt-scene,#tt-dd,#tb-scn,#tb-scn-dd"))closeSceneMenu(); });
       document.addEventListener("keydown",e=>{ if(e.key==="Escape")closeSceneMenu(); });
-      m.addEventListener("click",e=>{ const b=e.target.closest("[data-scgo]"); if(!b)return; closeSceneMenu(); if(b.dataset.scgo!==swSceneId)openSceneWorkspace(b.dataset.scgo); }); }
-    if(m.classList.contains("show")){ closeSceneMenu(); return; }
-    m.innerHTML=scenes.map(s=>'<button data-scgo="'+fpA(s.id)+'"'+(s.id===swSceneId?' class="on"':'')+'><b>'+scNo(s.number)+'</b>'+esc(stripSlug(s.title))+'</button>').join("");
-    const r=$("#tt-scene").getBoundingClientRect(); m.classList.add("show");
+      m.addEventListener("click",e=>{ const b=e.target.closest("[data-scgo],[data-epgo]"); if(!b)return; closeSceneMenu();
+        if(b.dataset.epgo){ if(b.dataset.epgo!==activeId)goDoc(b.dataset.epgo); }
+        else if(b.dataset.scgo!==swSceneId)openSceneWorkspace(b.dataset.scgo); }); }
+    if(m.classList.contains("show")&&m.dataset.kind===kind){ closeSceneMenu(); return; }
+    m.dataset.kind=kind;
+    m.innerHTML=kind==="ep"
+      ?scenarios.map(d=>'<button data-epgo="'+fpA(d.id)+'"'+(d.id===activeId?' class="on"':'')+'>'+esc(epLabel(d))+'</button>').join("")
+      :scenes.map(s=>'<button data-scgo="'+fpA(s.id)+'"'+(s.id===swSceneId?' class="on"':'')+'><b>'+scNo(s.number)+'</b>'+esc(stripSlug(s.title))+'</button>').join("");
+    const r=$(kind==="ep"?"#tb-scn":"#tt-scene").getBoundingClientRect(); m.classList.add("show");
     m.style.top=(r.bottom+8)+"px"; m.style.left=Math.max(8,Math.min(r.left-14,innerWidth-m.offsetWidth-8))+"px";
     const on=m.querySelector(".on"); if(on)on.scrollIntoView({block:"nearest"});
   }
@@ -6090,13 +6097,13 @@
     const c=e.target.closest("[data-tb]"); if(!c)return;
     const k=c.dataset.tb;
     if(k==="proj"){ openPlanPage(); }
+    else if(k==="scn"&&epPickable())toggleSceneMenu("ep");
     else if(k==="scn"){
       mpClose();
-      
       if($("#sw").classList.contains("show"))closeSceneWorkspace();
       if($("#planpage").classList.contains("show"))closePlanPage();
     }
-    else if(k==="scene"&&!$("#tt-dd").hidden)toggleSceneMenu();
+    else if(k==="scene"&&!$("#tt-dd").hidden)toggleSceneMenu("scene");
     else if(k==="scene"){ const id=swSceneId||selectedSceneId; if(id)openSceneWorkspace(id); }
   });
   document.querySelectorAll("#sw-stepper .sw-step").forEach(b=>b.addEventListener("click",()=>{setSWStage(b.dataset.stage);}));
@@ -6212,7 +6219,7 @@
         const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId);
         return sc?("스토리보드 · "+scNo(sc.number)):"스토리보드";
       }
-      if(mpView==="plan")return "스토리 · 기획"; if(mpView==="table")return "스토리 · 장면 정리"; if(tlFullOn)return "스토리보드 · 타임라인";
+      if(mpView==="board")return "스토리보드"; if(mpView==="plan")return "기획"; if(mpView==="table")return "스토리 · 장면 정리"; if(tlFullOn)return "스토리보드 · 타임라인";
       if(mpView==="video"){ const a=active(), sc=a&&a.scenes.find(x=>x.id===vdScene); return "영상 생성"+(sc?" · "+scNo(sc.number):""); }
       if($("#planpage")&&$("#planpage").classList.contains("show"))return "작품 홈";
       if($("#index")&&!$("#index").classList.contains("hidden"))return "홈";
@@ -7665,6 +7672,7 @@
   })();
   /* ===== 새로고침해도 보던 화면 그대로 =====
      떠나기 직전 지금 화면(작품·화·페이지·장면)을 이 탭의 sessionStorage에 적어 두고, 다시 열리면 그 화면으로 돌아간다. */
+  let mpRestore=null;   // 기획·장면 정리·영상 생성은 이 아래에서 준비되는 코드를 쓰므로, 맨 끝에서 다시 연다
   (function(){
     const RK="epicrew.route.v1";
     const shown=sel=>{ const e=$(sel); return !!(e&&e.classList.contains("show")); };
@@ -7702,7 +7710,7 @@
       else if(r.pg==="looks")openLookPage(r.l);
       else if(r.pg==="files"){ openFilePage(); if(r.f&&projectFiles.folders.some(x=>x.id===r.f)){ fpFolder=r.f; renderFilePage(); } }
       else if(r.pg==="sw"&&r.sc&&a&&a.scenes.some(x=>x.id===r.sc))openSceneWorkspace(r.sc);
-      else if(r.pg==="mp"&&["plan","table","video"].includes(r.v)){ vdScene=r.sc||null; openMp(r.v); }
+      else if(r.pg==="mp"&&["plan","table","video","board"].includes(r.v))mpRestore=()=>{ vdScene=r.sc||null; openMp(r.v); };
       updateAiCtx();
     }catch(e){ console.warn("[route] 화면 복원 실패",e); try{goIndex();}catch(_){} }
   })();
@@ -8390,8 +8398,8 @@
     try{ const r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(r&&r.tlf)tlFull(true); }catch(_){}
   })();
   /* ===== 세 묶음 메뉴와 새 화면 (2026-12-22 절충안) =====
-     메뉴: 스토리(스토리 · 스토리보드) / 비주얼(자산 · 룩 가이드) / 영상(영상 생성)
-     - 스토리 = 기획 · 시나리오 · 장면 정리 탭, 탭 줄은 #vtabs. 스토리보드는 탭 없이 컷 아래에 타임라인(#tl)이 붙는다.
+     메뉴: 기획(작품 공용) / 화마다 스토리 · 스토리보드 · 영상 생성 / 작품 공용(자산 · 룩 가이드 · 어셋)
+     - 스토리 = 시나리오 · 장면 정리 탭, 탭 줄은 #vtabs. 스토리보드는 탭 없이 컷 아래에 타임라인(#tl)이 붙는다.
      - 새 화면 세 개(기획 plan · 장면 정리 table · 영상 생성 video)는 #mpage 하나를 나눠 쓴다. 다른 화면을 열면 mpClose()로 닫힌다.
      - 타임라인은 스토리보드 화면에서만 보인다. 다른 화면으로 가면 재생을 멈춘다(navSync).
      새 데이터는 칸만 더한다(옛 앱은 모르는 칸을 그대로 지켜 준다):
@@ -8399,48 +8407,59 @@
        scene.props / propsOff (쉼표 글자)                     장면 소품, 자동으로 잡힌 소품 중 뺀 것
        cut.vids[{id,mid,name,type,size,ts}] / vidSel          예전 컷 영상. 파일은 Store 키 epicrew_media.<mid>
        cut.cid, scene.vg                                       영상 생성 노드(아래 '영상 생성 (노드 방식)') */
-  var mpView="", vdScene=null, navLast="", stId=null, stSel=null, stRaf=0, vdPlay=null, vdUp=null;
+  var mpView="", docSec="story", vdScene=null, navLast="", stId=null, stSel=null, stRaf=0, vdPlay=null, vdUp=null;
   function navIc(k){ return {
+    plan:'<path d="M9.5 18h5M10.5 21h3"/><path d="M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1.1-1 1.8h-5c0-.7-.4-1.3-1-1.8z"/>',
     story:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     board:'<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
     assets:'<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6h5M16 10h5M17 14h4"/>',
     video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l4.8-2.8z"/>'}[k]||""; }
   function pgShown(id){ const e=$("#"+id); return !!(e&&e.classList.contains("show")); }
-  // 지금 보고 있는 자리 → {sec: story|board|video|"" , tab}
+  // 지금 보고 있는 자리 → {sec: plan|story|board|video|"" , tab}
   function navKey(){
     if(!$("#index").classList.contains("hidden"))return {sec:"",tab:""};
-    if(mpView)return mpView==="video"?{sec:"video",tab:""}:{sec:"story",tab:mpView};
+    if(mpView)return mpView==="video"||mpView==="board"||mpView==="plan"?{sec:mpView,tab:""}:{sec:"story",tab:mpView};
     if(["planpage","castpage","locpage","trashpage","filepage","lookpage"].some(pgShown))return {sec:"",tab:""};
     return pgShown("sw")?{sec:"board",tab:""}:{sec:"story",tab:"scn"};
   }
   function navSync(){
     const k=navKey(), nx=navNext(k), s=k.sec+"/"+k.tab+"/"+nx.join("/"); if(s===navLast)return; navLast=s;
     if(k.sec==="board")tlSoon(); else if(tlPlaying)tlStop();   // 타임라인은 스토리보드에서만 보인다(보일 때 크기를 다시 잰다)
-    const el=$("#vtabs"), on=k.sec==="story";
+    const el=$("#vtabs"), on=k.sec==="story"||k.sec==="plan";
     document.body.classList.toggle("vt-on",on);
-    if(on)el.innerHTML=[["plan","기획"],["scn","시나리오"],["table","장면 정리"]]
+    if(on)el.innerHTML=(k.sec==="plan"?[]:[["scn","시나리오"],["table","장면 정리"]])
       .map(t=>'<button class="vt-tab'+(t[0]===k.tab?" on":"")+'" role="tab" aria-selected="'+(t[0]===k.tab)+'" data-vt="'+t[0]+'">'+t[1]+'</button>').join("")
       +(nx.length?'<button class="vt-next'+(nx[2]?" go":"")+'" data-vnext="'+nx[0]+'"><span>'+nx[1]+'</span> →</button>':"");
-    document.querySelectorAll("#tree-rail [data-rail]").forEach(b=>b.classList.toggle("on",({scn:"story",board:"board",video:"video"})[b.dataset.rail]===k.sec));
+    document.querySelectorAll("#tree-rail [data-rail]").forEach(b=>b.classList.toggle("on",({plan:"plan",scn:"story",board:"board",video:"video"})[b.dataset.rail]===k.sec));
     renderTree(); if(typeof updateAiCtx==="function")updateAiCtx();
     if(bootInitDone&&on&&k.tab==="scn"&&!editingSceneId)renderScenes();   // 자산에서 바꾼 그림이 장면 카드 이름표에도 바로 보이게
   }
   // 스토리 화면의 '다음 단계' 버튼 → [갈 곳, 글자, 강조]. 할 일이 없으면 [].
   // 기획 → 시나리오 → 스토리보드 순서를 알려 준다. 장면이 없으면 스토리보드로 갈 수 없으니 버튼도 없다.
   function navNext(k){
+    if(k.sec==="plan")return ["scn","다음: 시나리오 쓰기",""];
     if(k.sec!=="story")return [];
-    if(k.tab==="plan")return ["scn","다음: 시나리오 쓰기",""];
     if(!scenes.length)return [];
     return scenes.some(sc=>(cutsByScene[sc.id]||[]).length)?["board","스토리보드로 가기",""]:["board","다음: 스토리보드에서 "+cutWord()+" 나누기","go"];
   }
   function navGo(sec){
-    if(sec==="video"){ openMp("video"); return; }
+    if(sec==="video"||sec==="plan"){ openMp(sec); return; }
     if(sec==="board"){
       const id=[swSceneId,vdScene,selectedSceneId].find(x=>x&&scenes.some(s=>s.id===x))||(scenes[0]&&scenes[0].id);
       if(id){ openSceneWorkspace(id); navSync(); return; }
-      toast("아직 장면이 없어요. 시나리오를 쓰면 장면이 생기고, 그다음 "+cutWord()+"을 만들 수 있어요.");
+      openMp("board"); return;   // 장면이 없는 화: 스토리로 튕기지 않고 그 화의 빈 스토리보드 안내
     }
     navLeave(); navSync();
+  }
+  // 다른 화(문서)로: 보고 있던 화면 종류는 그대로 두고 그 화의 것을 연다. 자산처럼 화와 상관없는 화면에서는 목록이 달린 메뉴의 화면으로.
+  function goDoc(id){
+    const was=navKey(), sec=was.sec&&was.sec!=="plan"?was.sec:docSec;
+    if(id===activeId&&was.sec&&was.sec!=="plan")return;   // 이미 보고 있는 화(두 번 눌러 이름 고칠 때 다시 그리지 않게)
+    mpClose(); navLeave();
+    [["castpage",closeCastPage],["locpage",closeLocPage],["trashpage",closeTrashPage],["filepage",closeFilePage],["lookpage",closeLookPage],["planpage",closePlanPage]].forEach(([p,f])=>{ if(pgShown(p))f(); });
+    if(id!==activeId)switchScenario(id);
+    if(sec==="story"&&was.tab==="table")openMp("table"); else navGo(sec);
+    renderTree(); persistLocal();   // 바로 저장해야 곧이어 새로고침해도 이 화가 다시 열린다
   }
   function navLeave(){ ctCloseOverlays(); if(pgShown("sw"))closeSceneWorkspace(); }
   function mpClose(){
@@ -8450,7 +8469,13 @@
   function openMp(v){
     navLeave(); mpView=v; $("#mpage").classList.add("show"); renderMp(); $("#mpage").scrollTop=0; navSync();
   }
-  function renderMp(){ if(mpView==="plan")renderPlanTab(); else if(mpView==="table")renderSceneTable(); else if(mpView==="video")renderVideo(); }
+  function renderMp(){ if(mpView==="plan")renderPlanTab(); else if(mpView==="table")renderSceneTable(); else if(mpView==="video")renderVideo(); else if(mpView==="board")renderNoBoard(); }
+  // 장면이 하나도 없는 화의 스토리보드 자리. 그사이 장면이 생기면 스토리보드를 연다.
+  function renderNoBoard(){
+    if(scenes.length){ setTimeout(()=>{ if(mpView==="board"&&scenes.length)navGo("board"); },0); return; }
+    const a=active();
+    $("#mpage").innerHTML='<div class="mp-wrap"><div class="mp-empty">'+(scenarios.length>1?esc(unitNoLabel(epNo(a)))+'에는 ':'')+'아직 장면이 없어요.<br>시나리오를 쓰고 장면으로 나누면 여기서 '+cutWord()+'을 만들 수 있어요.<br><button class="btn" data-vt="scn">시나리오 쓰러 가기</button></div></div>';
+  }
 
   /* ----- 기획 ----- */
   const PLAN_F=[["logline","로그라인","한두 문장으로 쓴 이야기 전체",2],["genre","톤·장르","예: 잔잔한 드라마, 따뜻하고 쓸쓸한",1],["intent","기획 의도","왜 이 이야기를 하려는지",4],
@@ -8939,6 +8964,7 @@
     // 어떤 화면이 열리고 닫히든 탭 줄·메뉴 표시를 맞춘다
     const mo=new MutationObserver(navSync);
     ["index","sw","planpage","castpage","locpage","trashpage","filepage","lookpage","mpage"].forEach(id=>{ const el=$("#"+id); if(el)mo.observe(el,{attributes:true,attributeFilter:["class"]}); });
+    if(mpRestore)try{ mpRestore(); }catch(e){ console.warn("[route] 화면 복원 실패",e); }
   })();
 
   /* 데이터 패널(js/datapanel.js)에서 쓰는 도구 */
