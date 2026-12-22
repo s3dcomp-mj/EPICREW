@@ -2976,3 +2976,13 @@ body.tl-full.tl-tab #tl{left:var(--menur,0px);right:var(--aiw,0px);top:86px;bott
 .tnode.group.active::before{background:#262626;}
 /* 설정 창은 다크 모드에서도 흰 바탕이라 글자는 어두운 색으로 */
 #settings{--text:#141414;--text-2:#2a2a2a;--muted:#474747;--muted-2:#5c5c5c;}
+/* 스토리 → 스토리보드로 이어지는 다음 단계 버튼, 컷이 없는 스토리보드의 안내 */
+.vt-next{margin-left:auto;height:32px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font-size:14px;white-space:nowrap;min-width:0;display:flex;gap:6px;align-items:center;}
+.vt-next span{overflow:hidden;text-overflow:ellipsis;}
+.vt-next:hover{background:var(--panel-2);}
+.vt-next.go{background:var(--text);border-color:var(--text);color:var(--bg);}
+.vt-next.go:hover{opacity:.88;}
+.vt-tab{flex:none;}
+.sb-empty.guide .big{color:var(--text);margin-bottom:6px;}
+.sb-empty.guide .sb-topbtn{margin-top:18px;height:36px;padding:0 18px;}
+#sw.sb-none #sb-look,#sw.sb-none #sw-export,#sw.sb-none .sb-viewtoggle,#sw.sb-none .sb-si-tag{display:none;}

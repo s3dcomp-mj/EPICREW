@@ -2758,6 +2758,7 @@
     sel.hidden=!show||$("#ai-pane-todo").hidden;
   }
   function ctPaint(){
+    const em=$("#sb-grid .sb-empty.guide"); if(em&&pgShown("sw")){ const sc=scenes.find(x=>x.id===swSceneId), t=sc&&sbCutsTask(sc); if(sc&&em.dataset.st!==(t?t.status:""))renderSBBoard(); }
     ctMarkSoon(); if(typeof lkAiPaint==="function"){ lkAiPaint(); lkEnPaint(); }
     const drafts=ctDrafts(), pend=ctasks.filter(t=>t.status==="pending"), rest=ctasks.filter(t=>t.status!=="draft"&&t.status!=="pending").sort((a,b)=>(b.doneAt||b.createdAt||0)-(a.doneAt||a.createdAt||0));
     const n=$("#ai-todo-n"); if(n){ const c=drafts.length+pend.length; n.hidden=!c; n.textContent=c; }
@@ -4747,6 +4748,16 @@
     let vi=(typeof st._view==="number")?st._view:st.versions.length-1; vi=Math.max(0,Math.min(vi,st.versions.length-1));
     return st.versions[vi];
   }
+  // 컷이 없는 장면의 안내. 맡긴 뒤에는 버튼 대신 지금 어디까지 왔는지 알려 준다.
+  let sbGenAt=()=>{};
+  function sbCutsTask(sc){ return ctasks.find(t=>t.kind==="cuts"&&t.sceneId===sc.id&&t.projectId===curProjectId&&(t.status==="draft"||t.status==="pending")); }
+  function sbEmptyHTML(sc){
+    const cw=cutWord(), t=sbCutsTask(sc);
+    return '<div class="sb-empty guide" data-st="'+(t?t.status:"")+'"><div class="big">'+(!t?scNo(sc.number)+' 장면을 '+cw+'으로 나누는 곳이에요':t.status==="draft"?'할 일 목록에 담았어요':'Claude에게 맡겼어요')+'</div>'+
+      '<div class="sub">'+(!t?'스토리에서 쓴 장면을 화면 하나하나('+cw+')로 나눠요.<br>나눈 '+cw+'마다 그림을 붙이면 스토리보드가 돼요.'
+        :t.status==="draft"?'오른쪽 할 일 목록에서 ‘전달하기’를 누르면 Claude에게 보내져요.<br>다른 장면도 담아서 한꺼번에 보내도 돼요.':'다 되면 '+cw+'이 여기에 나타나요.')+'</div>'+
+      (t?'':'<button class="sb-topbtn accent" id="sb-gencuts">✦ AI에게 '+cw+' 나누기 맡기기</button>')+'</div>';
+  }
   function renderSBBoard(){
     if(typeof sseSyncTabs==="function")sseSyncTabs();
     const grid=$("#sb-grid"); if(!grid)return;
@@ -4793,7 +4804,7 @@
             '<button class="sb-topbtn'+(sbInfoEdit?" accent":"")+'" id="sb-siedit">'+(sbInfoEdit?"완료":"장면 정보 수정")+'</button>'+
             (cuts.length?'<button class="sb-topbtn" id="sb-upload" title="Higgsfield·Flova 등에서 만든 그림 파일을 컷에 올려요. 그림 파일을 컷 카드에 바로 끌어놓아도 돼요">'+(sbSel.size?"선택 "+sbSel.size+"개에 ":"")+'그림 올리기</button>':'')+
             (cuts.length?'<button class="sb-topbtn accent" id="sb-ai" title="Claude에게 맡길 일을 골라 할 일 목록에 담아요">✦ AI에게 맡기기 ▾</button>'
-                        :'<button class="sb-topbtn accent" id="sb-gencuts">＋ '+cutWord()+' 만들기</button>');
+                        :"");   // 컷이 없을 때는 아래 빈 화면 안내에 버튼을 하나만 둔다
         const sa=$("#sb-aspect"); if(sa)sa.addEventListener("change",()=>{ if(sa.value)sc.aspect=sa.value; else delete sc.aspect; persistLocal(); renderSBBoard(); toast("이 장면 화면비: "+frameAspect(sc).raw+" — 다음 생성부터 적용돼요."); });
         const genAt=anchor=>{ sbSel.clear(); selectedSceneId=swSceneId; splitTarget=null;
           if($("#cutopts").classList.contains("show")){ closeCutOpts(); return; } openCutOpts("gen",anchor); };
@@ -4801,7 +4812,7 @@
           const idxs=sbSel.size?[...sbSel].filter(i=>i<n).sort((a,b)=>a-b):[...Array(n).keys()].filter(i=>!swCutArr()[i].off);   // 꺼 둔 컷은 한꺼번에 할 때 뺀다
           const empty=idxs.filter(i=>!String(swCutArr()[i].imgPrompt||"").trim()).length;
           imgPromptRoute(idxs,anchor,(sbSel.size?"선택 "+idxs.length+"개":"이 장면 "+cutWord()+" "+idxs.length+"개")+" 프롬프트"+(!sbSel.size&&empty<idxs.length?" (있는 것도 새로)":"")); };
-        const gc=$("#sb-gencuts"); if(gc)gc.addEventListener("click",()=>genAt(gc));
+        sbGenAt=genAt;
         // AI에게 맡기기 ▾ : 컷 다시 만들기 / 그림 프롬프트 만들기 (한 버튼에 모음)
         const aib=$("#sb-ai"); if(aib)aib.addEventListener("click",e=>{ e.stopPropagation();
           let m=$("#sbaimenu"); if(!m){ m=document.createElement("div"); m.id="sbaimenu"; m.className="sbaimenu"; document.body.appendChild(m);
@@ -4825,7 +4836,9 @@
         if(sbInfoEdit)info.querySelectorAll("[data-sf]").forEach(x=>x.addEventListener("blur",()=>{ if(!x.isConnected)return; sc[x.dataset.sf]=x.innerText.trim(); persistLocal(); }));
       }
     }
-    if(!cuts.length){ grid.className="sb-grid"; grid.innerHTML='<div class="sb-empty">이 장면에 컷이 없습니다.<br>위의 ‘＋ 컷 만들기’로 이 장면을 컷으로 나눠 주세요.</div>'; return; }
+    $("#sw").classList.toggle("sb-none",!cuts.length);
+    if(!cuts.length){ grid.className="sb-grid"; grid.innerHTML=sc?sbEmptyHTML(sc):"";
+      const gc=$("#sb-gencuts"); if(gc)gc.addEventListener("click",()=>sbGenAt(gc)); return; }
     if(sbView==="list"){ renderSBTable(grid,cuts,sc,sceneNo); return; }
     if(sbView==="cuts"){ renderSBCutList(grid,cuts,sc); return; }
     grid.className="sb-grid";
@@ -9613,13 +9626,22 @@
     return pgShown("sw")?{sec:"board",tab:"cuts"}:{sec:"story",tab:"scn"};
   }
   function navSync(){
-    const k=navKey(), s=k.sec+"/"+k.tab; if(s===navLast)return; navLast=s;
+    const k=navKey(), nx=navNext(k), s=k.sec+"/"+k.tab+"/"+nx.join("/"); if(s===navLast)return; navLast=s;
     const el=$("#vtabs"), on=k.sec==="story"||k.sec==="board";
     document.body.classList.toggle("vt-on",on);
     if(on)el.innerHTML=(k.sec==="story"?[["plan","기획"],["scn","시나리오"],["table","장면 정리"]]:[["cuts",cutWord()],["tl","타임라인"]])
-      .map(t=>'<button class="vt-tab'+(t[0]===k.tab?" on":"")+'" role="tab" aria-selected="'+(t[0]===k.tab)+'" data-vt="'+t[0]+'">'+t[1]+'</button>').join("");
+      .map(t=>'<button class="vt-tab'+(t[0]===k.tab?" on":"")+'" role="tab" aria-selected="'+(t[0]===k.tab)+'" data-vt="'+t[0]+'">'+t[1]+'</button>').join("")
+      +(nx.length?'<button class="vt-next'+(nx[2]?" go":"")+'" data-vnext="'+nx[0]+'"><span>'+nx[1]+'</span> →</button>':"");
     document.querySelectorAll("#tree-rail [data-rail]").forEach(b=>b.classList.toggle("on",({scn:"story",board:"board",video:"video"})[b.dataset.rail]===k.sec));
     renderTree(); if(typeof updateAiCtx==="function")updateAiCtx();
+  }
+  // 스토리 화면의 '다음 단계' 버튼 → [갈 곳, 글자, 강조]. 할 일이 없으면 [].
+  // 기획 → 시나리오 → 스토리보드 순서를 알려 준다. 장면이 없으면 스토리보드로 갈 수 없으니 버튼도 없다.
+  function navNext(k){
+    if(k.sec!=="story")return [];
+    if(k.tab==="plan")return ["scn","다음: 시나리오 쓰기",""];
+    if(!scenes.length)return [];
+    return scenes.some(sc=>(cutsByScene[sc.id]||[]).length)?["board","스토리보드로 가기",""]:["board","다음: 스토리보드에서 "+cutWord()+" 나누기","go"];
   }
   function navGo(sec){
     if(sec==="video"){ openMp("video"); return; }
@@ -9687,7 +9709,7 @@
 
   /* ----- 이 장면에 나오는 것 (시나리오 오른쪽 위) ----- */
   function stSoon(){ if(!stRaf)stRaf=requestAnimationFrame(()=>{ stRaf=0;
-    renderThings(); if(mpView&&mpView!=="plan"&&!$("#mpage").contains(document.activeElement)&&!vdPlay)renderMp(); }); }
+    navSync(); renderThings(); if(mpView&&mpView!=="plan"&&!$("#mpage").contains(document.activeElement)&&!vdPlay)renderMp(); }); }
   function stFromCursor(){
     const p=editor.selectionStart, i=textBlocks(editor.value).findIndex(b=>p>=b.start&&p<b.end);
     if(i>=0&&scenes[i]&&scenes[i].id!==stId){ stId=scenes[i].id; renderThings(); }
@@ -9791,7 +9813,8 @@
 
   (function(){
     const mp=$("#mpage");
-    $("#vtabs").addEventListener("click",e=>{ const b=e.target.closest("[data-vt]"); if(b)vtGo(b.dataset.vt); });
+    $("#vtabs").addEventListener("click",e=>{ const nx=e.target.closest("[data-vnext]"); if(nx){ if(nx.dataset.vnext==="board")navGo("board"); else vtGo(nx.dataset.vnext); return; }
+      const b=e.target.closest("[data-vt]"); if(b)vtGo(b.dataset.vt); });
     function vtGo(t){ if(t==="scn")navGo("story"); else if(t==="cuts")navGo("board"); else if(t==="tl")boardTab("tl"); else openMp(t); }
     $("#sw-chips").addEventListener("click",e=>{ const b=e.target.closest("[data-swsc]"); if(b&&b.dataset.swsc!==swSceneId)openSceneWorkspace(b.dataset.swsc); });
     const fi=document.createElement("input"); fi.type="file"; fi.accept="video/*,.mp4,.mov,.webm"; fi.multiple=true; fi.hidden=true; document.body.appendChild(fi);
