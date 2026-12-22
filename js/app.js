@@ -8493,7 +8493,7 @@
     setTimeout(()=>{ if(mpView!=="video"||vdPlay||vgDrag||$("#mpage").contains(document.activeElement)&&/^(TEXTAREA|VIDEO)$/.test(document.activeElement.tagName))return; vgSig=k; renderVideo(); },0); }
   function vdDur(c){ return normSec(c.duration)||CUT_DEF_DUR; }
   function vdPicHTML(c){ const p=c?tlPic(c):""; return p?'<img alt="" draggable="false" src="'+frameDataURI(p)+'">':'<div class="vd-none">아직 그림이 없어요</div>'; }
-  function scChips(cur,attr,named){ return scenes.map(s=>'<button class="sc-chip'+(s.id===cur?" on":"")+'" '+attr+'="'+s.id+'" '+(named?'aria-label="'+scNo(s.number)+' ':'title="')+fpA(stripSlug(s.title))+'">'+scNo(s.number)+(named&&s.id===cur&&stripSlug(s.title)?' <span>'+esc(stripSlug(s.title))+'</span>':'')+'</button>').join(""); }
+  function scChips(cur,attr,tip){ return scenes.map(s=>'<button class="sc-chip'+(s.id===cur?" on":"")+'" '+attr+'="'+s.id+'" '+(tip?'aria-label="'+scNo(s.number)+' ':'title="')+fpA(stripSlug(s.title))+'">'+scNo(s.number)+'</button>').join(""); }
   function swChips(){ const el=$("#sw-chips"); if(el)el.innerHTML=scChips(swSceneId,"data-swsc",true); }
   function vgCids(arr){ const seen=new Set(); arr.forEach(c=>{ if(!c.cid||seen.has(c.cid))c.cid=nid("c"); seen.add(c.cid); }); }
   function vgDefault(arr){
