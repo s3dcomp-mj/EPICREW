@@ -997,6 +997,12 @@
   .ctxmenu.show{display:flex;}
   .ctxmenu button{text-align:left;background:transparent;border:0;color:var(--text);font-family:inherit;font-size:14px;font-weight:400;padding:8px 11px;border-radius:6px;cursor:pointer;}
   .ctxmenu button:hover{background:var(--panel-2);}
+  /* 장면 목록(경로 줄의 장면 제목을 누르면 펴짐) */
+  .tt-dd{margin-left:-9px;flex:0 0 auto;}
+  #scmenu{max-height:70vh;overflow-y:auto;max-width:min(520px,calc(100vw - 16px));}
+  #scmenu button{flex:0 0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #scmenu b{display:inline-block;min-width:28px;font-weight:400;color:var(--muted);margin-right:10px;}
+  #scmenu .on,#scmenu .on:hover,#scmenu .on b{background:var(--text);color:var(--bg);}
   .ctxmenu button[data-act="delete"]{color:var(--danger);}
   .dbtn{width:18px;height:18px;border:1px solid var(--line);border-radius:5px;background:var(--panel-2);color:var(--muted);
     font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;}
@@ -2380,8 +2386,6 @@ body.vt-on .workspace>.panel:not(#p-tree),body.vt-on .workspace>.gutter:not([dat
 .mp-table td.n button{border:0;background:transparent;color:var(--text-2);padding:7px 6px;white-space:nowrap;font-size:14px;}
 .mp-table td.n button:hover{color:var(--text);text-decoration:underline;}
 .sc-chips{display:flex;flex-wrap:wrap;gap:6px;}
-#sw-chips{padding:10px 16px 0;flex:0 0 auto;}
-#sw-chips:empty{display:none;}
 .mp-wrap .sc-chips{margin-bottom:16px;}
 .sc-chip{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--muted);font-size:14px;}
 .sc-chip:hover{color:var(--text);}

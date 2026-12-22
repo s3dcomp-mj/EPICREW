@@ -4458,8 +4458,7 @@
     requestAnimationFrame(()=>swReposition());
   }
   function updateSWContext(){
-    swChips();
-
+    setTopTitle();
   }
   function switchSWScene(id){
     if(!id||id===swSceneId)return;
@@ -5952,6 +5951,10 @@
     { const ed=$("#sbshotedit"); if(s&&ed&&ed.classList.contains("show")&&typeof sseCur!=="undefined"&&sseCur&&sseCur.sceneId===sceneId)cutTxt=cutNo(sseCur.cut.number); }
     if(tcut)tcut.textContent=cutTxt;
     show(tcut,!!cutTxt); show(s3,!!cutTxt);
+    // 지금 보는 곳이 장면이면 제목을 눌러 장면 목록을 편다(컷 편집 중에는 누르면 스토리보드로 돌아간다)
+    show($("#tt-dd"),!!s&&!cutTxt);
+    if(tscn)tscn.title=!s?"":cutTxt?"스토리보드로":"다른 장면 고르기";
+    if(!s||cutTxt)closeSceneMenu();
     // 지금 페이지(맨 끝 항목)는 더 굵게
     const crumbs=[t,scn,tscn,tcut].filter(el=>el&&!el.hidden);
     [t,scn,tscn,tcut].forEach(el=>{ if(el)el.classList.toggle("cur",el===crumbs[crumbs.length-1]); });
@@ -6046,6 +6049,20 @@
   $("#confirm-ok").addEventListener("click",()=>cfClose(true));
   $("#confirm-no").addEventListener("click",()=>cfClose(false));
   $("#confirm").addEventListener("mousedown",e=>{if(e.target===$("#confirm"))cfClose(false);});
+  /* 경로 줄의 장면 제목을 누르면 펴지는 장면 목록 */
+  function closeSceneMenu(){ const m=$("#scmenu"); if(m)m.classList.remove("show"); }
+  function toggleSceneMenu(){
+    let m=$("#scmenu");
+    if(!m){ m=document.createElement("div"); m.id="scmenu"; m.className="ctxmenu"; document.body.appendChild(m);
+      document.addEventListener("mousedown",e=>{ if(!e.target.closest("#scmenu,#tt-scene,#tt-dd"))closeSceneMenu(); });
+      document.addEventListener("keydown",e=>{ if(e.key==="Escape")closeSceneMenu(); });
+      m.addEventListener("click",e=>{ const b=e.target.closest("[data-scgo]"); if(!b)return; closeSceneMenu(); if(b.dataset.scgo!==swSceneId)openSceneWorkspace(b.dataset.scgo); }); }
+    if(m.classList.contains("show")){ closeSceneMenu(); return; }
+    m.innerHTML=scenes.map(s=>'<button data-scgo="'+fpA(s.id)+'"'+(s.id===swSceneId?' class="on"':'')+'><b>'+scNo(s.number)+'</b>'+esc(stripSlug(s.title))+'</button>').join("");
+    const r=$("#tt-scene").getBoundingClientRect(); m.classList.add("show");
+    m.style.top=(r.bottom+8)+"px"; m.style.left=Math.max(8,Math.min(r.left-14,innerWidth-m.offsetWidth-8))+"px";
+    const on=m.querySelector(".on"); if(on)on.scrollIntoView({block:"nearest"});
+  }
   $(".top-titlewrap").addEventListener("click",e=>{
     const c=e.target.closest("[data-tb]"); if(!c)return;
     const k=c.dataset.tb;
@@ -6056,6 +6073,7 @@
       if($("#sw").classList.contains("show"))closeSceneWorkspace();
       if($("#planpage").classList.contains("show"))closePlanPage();
     }
+    else if(k==="scene"&&!$("#tt-dd").hidden)toggleSceneMenu();
     else if(k==="scene"){ const id=swSceneId||selectedSceneId; if(id)openSceneWorkspace(id); }
   });
   document.querySelectorAll("#sw-stepper .sw-step").forEach(b=>b.addEventListener("click",()=>{setSWStage(b.dataset.stage);}));
@@ -8493,8 +8511,7 @@
     setTimeout(()=>{ if(mpView!=="video"||vdPlay||vgDrag||$("#mpage").contains(document.activeElement)&&/^(TEXTAREA|VIDEO)$/.test(document.activeElement.tagName))return; vgSig=k; renderVideo(); },0); }
   function vdDur(c){ return normSec(c.duration)||CUT_DEF_DUR; }
   function vdPicHTML(c){ const p=c?tlPic(c):""; return p?'<img alt="" draggable="false" src="'+frameDataURI(p)+'">':'<div class="vd-none">아직 그림이 없어요</div>'; }
-  function scChips(cur,attr,tip){ return scenes.map(s=>'<button class="sc-chip'+(s.id===cur?" on":"")+'" '+attr+'="'+s.id+'" '+(tip?'aria-label="'+scNo(s.number)+' ':'title="')+fpA(stripSlug(s.title))+'">'+scNo(s.number)+'</button>').join(""); }
-  function swChips(){ const el=$("#sw-chips"); if(el)el.innerHTML=scChips(swSceneId,"data-swsc",true); }
+  function scChips(cur,attr){ return scenes.map(s=>'<button class="sc-chip'+(s.id===cur?" on":"")+'" '+attr+'="'+s.id+'" title="'+fpA(stripSlug(s.title))+'">'+scNo(s.number)+'</button>').join(""); }
   function vgCids(arr){ const seen=new Set(); arr.forEach(c=>{ if(!c.cid||seen.has(c.cid))c.cid=nid("c"); seen.add(c.cid); }); }
   function vgDefault(arr){
     const nodes=[]; let run=null;
@@ -8832,12 +8849,6 @@
     $("#vtabs").addEventListener("click",e=>{ const nx=e.target.closest("[data-vnext]"); if(nx){ if(nx.dataset.vnext==="board")navGo("board"); else vtGo(nx.dataset.vnext); return; }
       const b=e.target.closest("[data-vt]"); if(b)vtGo(b.dataset.vt); });
     function vtGo(t){ if(t==="scn")navGo("story"); else openMp(t); }
-    // 번호만 보이는 장면 버튼에 마우스를 올리면 바로 아래에 제목이 뜬다
-    $("#sw-chips").addEventListener("mouseover",e=>{ const b=e.target.closest("[data-swsc]"), sc=b&&!b.classList.contains("on")&&scenes.find(x=>x.id===b.dataset.swsc), t=sc&&stripSlug(sc.title);
-      if(!t){ hideTip(); return; }
-      showTip(b,t); const tip=$("#tip"), r=b.getBoundingClientRect(); tip.style.left=Math.max(8,Math.min(r.left,innerWidth-tip.offsetWidth-8))+"px"; tip.style.top=(r.bottom+6+tip.offsetHeight/2)+"px"; });
-    $("#sw-chips").addEventListener("mouseleave",hideTip);
-    $("#sw-chips").addEventListener("click",e=>{ hideTip(); const b=e.target.closest("[data-swsc]"); if(b&&b.dataset.swsc!==swSceneId)openSceneWorkspace(b.dataset.swsc); });
     const fi=document.createElement("input"); fi.type="file"; fi.accept="video/*,.mp4,.mov,.webm"; fi.multiple=true; fi.hidden=true; document.body.appendChild(fi);
     fi.addEventListener("change",()=>{ const fs=[...(fi.files||[])], c=vdUp; vdUp=null; fi.value=""; if(c&&fs.length)vdAdd(c,fs); });   // c = 영상 칸 id
     const nodeAt=t=>{ const d=t.closest&&t.closest("[data-vn]"); return d?d.dataset.vn:""; };
