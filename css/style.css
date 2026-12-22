@@ -186,23 +186,21 @@
   #tip.show{opacity:1;}
 
   /* 왼쪽 메뉴 두 단: ① 늘 보이는 줄(접기 단추·아이콘+이름) ② 옆 목록. 접으면 ②만 닫힌다 */
-  #p-tree{display:grid;grid-template-columns:66px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;}
+  #p-tree{display:grid;grid-template-columns:50px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;}
   #p-tree .phead{grid-area:1/1;justify-content:center;padding:0;}
-  #p-tree .tree-rail{grid-area:2/1/4/2;display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 0 12px;min-height:0;overflow-y:auto;scrollbar-width:none;}
+  #p-tree .tree-rail{grid-area:2/1/4/2;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 12px;min-height:0;overflow-y:auto;scrollbar-width:none;}
   #p-tree .pbody{grid-area:1/2/3/3;border-left:1px solid var(--line-soft);}
   #p-tree .tree-foot{grid-area:3/2;margin:0;border-top:0;border-left:1px solid var(--line-soft);padding:8px 8px 14px;}
   #p-tree.collapsed{cursor:default;}
   #p-tree.collapsed .pbody,#p-tree.collapsed .tree-foot{display:none;}
+  /* 찾을 목록이 없는 어셋·휴지통에서는 검색칸을 숨긴다 */
+  #p-tree:has(#tree-body:is([data-pg="asset"],[data-pg="trash"])) .tsearch{visibility:hidden;}
   .tree-rail::-webkit-scrollbar{display:none;}
   /* 프로젝트 목록·설정·화면 모드는 줄 맨 아래로 모은다 */
-  .trail-end{flex:none;margin-top:auto;padding-top:6px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:3px;}
-  /* 아이콘 아래 이름 */
-  .trail-ic{flex:none;width:54px;height:48px;border:0;background:transparent;border-radius:9px;color:var(--text-2);padding:0;cursor:pointer;font:inherit;font-size:13px;line-height:1.2;letter-spacing:0;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:color .12s,background .12s;}
+  .trail-end{flex:none;margin-top:auto;padding-top:6px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .trail-ic{flex:none;width:38px;height:38px;border:0;background:transparent;border-radius:9px;color:var(--text-2);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .12s,background .12s;}
   .trail-ic:hover{background:var(--panel-2);color:var(--text);}
   .trail-ic svg{width:21px;height:21px;}
-  /* 창이 낮으면 조금 촘촘하게 */
-  @media (max-height:760px){ .trail-ic{height:42px;gap:1px;} .trail-ic svg{width:19px;height:19px;} #p-tree .tree-rail,.trail-end{gap:1px;} }
 
   .pbody{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#525252 transparent;}
   .pbody::-webkit-scrollbar{width:10px;height:10px;}
@@ -976,7 +974,8 @@
   /* 인물 노드 캔버스 */
 
   /* tree navigator */
-  .tree{padding:6px 6px 14px;font-size:14px;}
+  .tree{padding:0 6px 14px;font-size:14px;}
+  .tsec.ptitle{height:40px;margin-bottom:6px;padding:0 4px 0 10px;color:var(--text);font-size:15px;}
   .tdiv{height:1px;background:var(--line-soft);margin:9px 6px;}
   .tsearch{display:flex;align-items:center;gap:8px;padding:0 11px;height:33px;border-radius:9px;
     background:#1c1c1c;border:1px solid #2c2c2c;color:var(--text-2);}
@@ -2363,8 +2362,9 @@ body:not(:has(#sw.show)){--tlh:0px;}    /* 타임라인은 스토리보드 화�
 body.vt-on{--vt:40px;}
 body:not(:has(#sw.show)) #tl{display:none;}
 .tsec{display:flex;align-items:center;min-height:30px;padding:4px 4px 2px 10px;color:var(--muted-2);}
-.tnode .tno{flex:none;min-width:27px;color:var(--muted);font-variant-numeric:tabular-nums;}
-.tnode.leaf.active::before{background:#262626;}
+.tnode.leaf.active::before,.tnode.menu.active::before{background:#262626;}
+.tsub{padding-left:18px;}
+.tnode.menu .tw{flex:0 0 18px;} .tnode.menu .tw svg{width:17px;height:17px;} .tnode.menu.active .tw{color:var(--text);}
 .tnone{padding:6px 10px;color:var(--muted-2);line-height:1.5;}
 .tnode.group{margin-top:2px;}
 .tnode .grp-add{margin-left:auto;}
