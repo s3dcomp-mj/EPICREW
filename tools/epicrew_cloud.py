@@ -40,6 +40,9 @@
   영상 요청(note, vidCuts=[컷 번호]): 컷 그림·인물·장소 시트는 "참고 그림"으로 받아진다. vidNode가 있으면 적힌 컷 전체로 영상 하나를 만들어
   "cut"에 output이 알려 준 번호 하나만 적는다(앱이 그 영상 칸의 새 버전으로 넣음). 만든 영상은 결과에 "vids": [{"cut": 번호, "file": "/경로/영상.mp4"}] 로 넣으면
   task-done이 파일을 올리고 앱이 그 컷의 영상으로 넣는다(50MB 이하).
+  끝 그림(endimg, 영상 생성 칸의 마지막 화면): 참고 그림 1(시작 그림)을 고쳐서 만든다. 결과={"file": "/경로/끝그림.jpg", "prompt": "영어 프롬프트"}.
+  배경이 시작 그림과 달라지면 영상 중간에 배경이 튀므로 자세·표정만 바꾼다. 영상 요청에 [끝 그림]이 있으면 시작·끝 프레임을 받는 모델로 만들고,
+  "아직 그림이 없다"고 적혀 있으면 끝 그림부터 만들어 결과에 "end": {"file": …, "prompt": …} 도 넣는다.
   3D 가이드(guides): 사용자가 앱에서 3D로 잡은 구도·카메라 움직임 영상. /tmp/epicrew-shots/<id>-file-N-3D-C02.mp4 로 받아 경로를 출력한다.
   prompt의 [3D 가이드]대로 구도와 움직임만 따르고 마네킹의 생김새는 쓰지 않는다.
   프롬프트·요청 글의 @이름(또는 (@이름)) = 그 이름의 인물·장소·소품 시트. 앱이 작은 그림으로 보여 주는 표시라 영어 그림 프롬프트를 쓸 때도 묘사 뒤에 (@이름)으로 남긴다.
@@ -71,7 +74,7 @@
    "scenarios": [{"id": "doc1", "name": "", "text": "S#1. ...", "scenes": [], "cutsByScene": {}}],
    "activeId": "doc1", "trash": [], "projectCast": {"chars": [], "rels": [], "relpos": {}}, "projectLocs": {"locs": []}}
 """
-import hashlib, json, mimetypes, os, random, string, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, json, mimetypes, os, random, string, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 TABLE, PIDX_KEY, PDATA_PREFIX = "epicrew_kv", "epicrew_projects.v1", "epicrew_project."
@@ -270,6 +273,9 @@ def check_result(t, res):
         if not ok:
             sys.exit('자산 그림 결과는 {"img": "data:image/jpeg;base64,...", "prompt": "영어 프롬프트", "site": "모델"} 또는 {"imgs": [...]} 이어야 합니다.')
         return len(ok)
+    if t.get("kind") == "endimg":
+        embed_img(res)
+        return None
     if t.get("kind") == "lookdesc":
         keys = ("tone", "light", "dof", "camera", "color", "texture", "people", "desc", "avoid", "en")
         if not isinstance(res, dict) or not any(str(res.get(k) or "").strip() for k in keys):
@@ -289,6 +295,8 @@ def check_result(t, res):
             for v in vids:
                 if not (mimetypes.guess_type(v["file"])[0] or "").startswith("video/") or os.path.getsize(v["file"]) > 50 * 1024 * 1024:
                     sys.exit(f"{v['file']} 는 50MB 이하의 영상 파일(mp4·mov·webm)이어야 합니다.")
+        if res.get("end") is not None:
+            embed_img(res["end"])
         cuts = res.get("cuts")
         if cuts is None:
             return len(vids) if vids else None
@@ -307,6 +315,17 @@ def check_result(t, res):
                 print(f"참고: cuts {i + 1}번째 항목의 {extra} 는 앱이 쓰지 않는 칸이라 버려집니다.")
         return len(cuts)
     return None
+
+
+def embed_img(r):
+    """끝 그림 결과의 file을 앱이 읽을 data URL(img)로 바꾼다."""
+    path = str(r.get("file") or "") if isinstance(r, dict) else ""
+    kind = mimetypes.guess_type(path)[0] or ""
+    if not os.path.isfile(path) or kind not in ("image/jpeg", "image/png", "image/webp") or os.path.getsize(path) > 5 * 1024 * 1024:
+        sys.exit('끝 그림은 {"file": "있는 그림 파일 경로(jpg·png·webp, 5MB 이하)", "prompt": "영어 프롬프트"} 여야 합니다.')
+    with open(path, "rb") as f:
+        r["img"] = f"data:{kind};base64," + base64.b64encode(f.read()).decode()
+    del r["file"]
 
 
 def upload_vids(res):
