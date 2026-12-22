@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261222card">
-<script src="js/theme.js?v=20261222card"></script>
+<link rel="stylesheet" href="css/style.css?v=20261222view2">
+<script src="js/theme.js?v=20261222view2"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -248,11 +248,13 @@ S#1. 장소 / 시간
         <span class="t">장면</span>
         <span class="count" id="scene-count">0</span>
         <span class="grow"></span>
+        <div class="sb-viewtoggle" id="scn-view"><button data-scview="card" class="on" title="카드 보기"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3" width="11" height="4" rx="1"/><rect x="2.5" y="9" width="11" height="4" rx="1"/></svg></button>
+          <button data-scview="list" title="목록 보기"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 4h9M5 8h9M5 12h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="2.4" cy="4" r="1" fill="currentColor"/><circle cx="2.4" cy="8" r="1" fill="currentColor"/><circle cx="2.4" cy="12" r="1" fill="currentColor"/></svg></button></div>
+        <span id="scn-next"></span>
         <button class="fold" data-panel="scenes" data-side="left" aria-label="패널 접기">‹</button>
         <span class="picon" data-panel="scenes" data-side="left">🎬</span>
       </div>
       <div class="collabel">장면 리스트 <span class="num" id="cl-scenes">0</span></div>
-      <div id="scn-things" hidden></div>
       <div class="pbody" id="scenes-body">
         <div class="empty">
           <div class="big">아직 분석된 장면이 없습니다</div>
@@ -845,13 +847,13 @@ S#1. 장소 / 시간
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261222card"></script>
-<script src="js/cloud.js?v=20261222card"></script>
+<script src="js/store.js?v=20261222view2"></script>
+<script src="js/cloud.js?v=20261222view2"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261222card";
+  var ASSET_V="20261222view2";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
