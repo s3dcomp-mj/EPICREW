@@ -185,10 +185,12 @@
     transform:translateY(-50%);transition:opacity .1s;box-shadow:0 6px 18px rgba(0,0,0,.45);}
   #tip.show{opacity:1;}
 
-  /* 왼쪽 메뉴 두 단: ① 늘 보이는 줄(접기 단추·아이콘+이름) ② 옆 목록. 접으면 ②만 닫힌다 */
-  #p-tree{display:grid;grid-template-columns:50px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;}
+  /* 왼쪽 메뉴: 1차(아이콘 줄) + 2차(옆 목록). 접으면 2차만 닫힌다. 접기 단추는 2차 제목 줄 오른쪽 끝, 접었을 때는 1차 맨 위 */
+  /* 메뉴가 위로 쏠려 보이지 않게 줄 사이를 넓히고, 제목 아래를 조금 띄워 시작한다(2026-12-22 사용자 결정). */
+  #p-tree{--menu-top:14px;display:grid;grid-template-columns:50px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;}
   #p-tree .phead{grid-area:1/1;justify-content:center;padding:0;}
-  #p-tree .tree-rail{grid-area:2/1/4/2;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 12px;min-height:0;overflow-y:auto;scrollbar-width:none;}
+  #p-tree:not(.collapsed) .phead{grid-area:1/2;justify-self:end;padding:0 10px 0 0;z-index:3;background:none;border:0;}
+  #p-tree .tree-rail{grid-area:2/1/4/2;display:flex;flex-direction:column;align-items:center;gap:14px;padding:var(--menu-top) 0 12px;min-height:0;overflow-y:auto;scrollbar-width:none;}
   #p-tree .pbody{grid-area:1/2/3/3;border-left:1px solid var(--line-soft);}
   #p-tree .tree-foot{grid-area:3/2;margin:0;border-top:0;border-left:1px solid var(--line-soft);padding:8px 8px 14px;}
   #p-tree.collapsed{cursor:default;}
@@ -197,8 +199,8 @@
   #p-tree:has(#tree-body:is([data-pg="asset"],[data-pg="trash"])) .tsearch{visibility:hidden;}
   .tree-rail::-webkit-scrollbar{display:none;}
   /* 프로젝트 목록·설정·화면 모드는 줄 맨 아래로 모은다 */
-  .trail-end{flex:none;margin-top:auto;padding-top:6px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:4px;}
-  .trail-ic{flex:none;width:38px;height:38px;border:0;background:transparent;border-radius:9px;color:var(--text-2);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .12s,background .12s;}
+  .trail-end{flex:none;margin-top:auto;padding-top:6px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:8px;}
+  .trail-ic{flex:none;width:42px;height:42px;border:0;background:transparent;border-radius:9px;color:var(--text-2);padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .12s,background .12s;}
   .trail-ic:hover{background:var(--panel-2);color:var(--text);}
   .trail-ic svg{width:21px;height:21px;}
 
@@ -975,7 +977,7 @@
 
   /* tree navigator */
   .tree{padding:0 6px 14px;font-size:14px;}
-  .tsec.ptitle{height:40px;margin-bottom:6px;padding:0 4px 0 10px;color:var(--text);font-size:15px;}
+  .tsec.ptitle{height:40px;margin-bottom:var(--menu-top);padding:0 40px 0 10px;color:var(--text);font-size:15px;position:sticky;top:0;z-index:2;background:var(--panel);}
   .tdiv{height:1px;background:var(--line-soft);margin:9px 6px;}
   .tsearch{display:flex;align-items:center;gap:8px;padding:0 11px;height:33px;border-radius:9px;
     background:#1c1c1c;border:1px solid #2c2c2c;color:var(--text-2);}
@@ -2364,6 +2366,7 @@ body:not(:has(#sw.show)) #tl{display:none;}
 .tsec{display:flex;align-items:center;min-height:30px;padding:4px 4px 2px 10px;color:var(--muted-2);}
 .tnode.leaf.active::before,.tnode.menu.active::before{background:#262626;}
 .tsub{padding-left:18px;}
+#tree-body .tnode{height:42px;margin-top:2px;} #tree-body .tsec:not(.ptitle){min-height:38px;} #tree-body .tdiv{margin:16px 6px;}
 .tnode.menu .tw{flex:0 0 18px;} .tnode.menu .tw svg{width:17px;height:17px;} .tnode.menu.active .tw{color:var(--text);}
 .tnone{padding:6px 10px;color:var(--muted-2);line-height:1.5;}
 .tnode.group{margin-top:2px;}
