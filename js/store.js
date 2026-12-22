@@ -80,7 +80,7 @@
       if (found.length) S.set("epicrew_assets.v1", JSON.stringify(A));
     } },
     // v6 (2026-12-16): 레퍼런스(링크 즐겨찾기, 모든 작품 공용) 새 키 "epicrew_refs.v1" = {folders, items, trash}.
-    // 새 키만 생겨서 옛 데이터는 고칠 것이 없다.
+    // 새 키만 생겨서 옛 데이터는 고칠 것이 없다. 레퍼런스 기능은 2026-12-22에 삭제(저장된 링크는 지우지 않고 남겨 둠).
     { to: 6, note: "레퍼런스(epicrew_refs.v1) 추가", run: function () {} },
   ];
 
