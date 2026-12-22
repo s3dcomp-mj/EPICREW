@@ -4549,7 +4549,7 @@
       (t?'':'<button class="sb-topbtn accent" id="sb-gencuts">✦ AI에게 '+cw+' 나누기 맡기기</button>')+'</div>';
   }
   /* ===== 스토리보드 위쪽: 장면 내용과 설정 =====
-     펼치면 왼쪽에 설명·시나리오 원문, 오른쪽에 설정. 칸을 눌러 그 자리에서 고친다(저장 버튼 없음).
+     펼치면 왼쪽에 설명·시나리오 원문, 오른쪽에 설정. 칸을 눌러 그 자리에서 고친다(저장 버튼 없음). 요약은 읽기 전용.
      접으면 한 줄(요약 + 자동으로 붙는 자산). 컷 편집 화면은 첫 줄 아래부터 덮는다(ssePlace). */
   const SI_KEY="epicrew.sceneinfo.v1";
   let siOpen=(()=>{ let v=null; try{ v=localStorage.getItem(SI_KEY); }catch(_){} return v==null?innerHeight>=760:v==="1"; })();
@@ -4574,7 +4574,7 @@
       set[x.k]=row(x.k,x.label,scSetGet(sc,x.k),ph,x.k!=="timeOfday"&&x.k!=="weather"); });
     const blank=scSetBlank(sc).length, stale=siStale().length, src=(sceneSourceText(sc)||String(sc.src||"")).trim();
     const asked=ctasks.some(t=>t.kind==="sceneset"&&t.projectId===curProjectId&&(t.status==="draft"||t.status==="pending")&&(t.items||[]).some(x=>x.sceneId===sc.id));
-    box.innerHTML='<div class="sb-si-line top">'+ta("summary",sc.summary,"이 장면을 한 줄로 적어요")+fold+'</div>'+
+    box.innerHTML='<div class="sb-si-line top">'+(String(sc.summary||"").trim()?'<div class="sb-si-summary" title="시나리오를 보고 쓴 요약이에요. 이야기는 스토리의 시나리오에서 고쳐 주세요">'+esc(sc.summary)+'</div>':'<div class="sb-si-empty">아직 장면 요약이 없어요.</div>')+fold+'</div>'+
       '<div class="sc-cols"><div class="sc-story">'+ta("description",sc.description,"장면 설명을 적어요")+
         (src?'<div class="sc-src" title="시나리오에서 쓴 글이에요. 고치려면 스토리의 시나리오에서 고쳐 주세요"><span class="k">시나리오</span>'+esc(src)+'</div>':'')+'</div>'+
       '<div class="sc-side"><div class="sc-set">'+
