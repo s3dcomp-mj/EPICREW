@@ -224,7 +224,7 @@
   .scr .g2{margin-top:1lh;} .scr .gp{margin-top:.55lh;}
   .scr .k-body+.k-body,.scr .k-head+.ln{margin-top:.3lh;}
   /* 대사는 말풍선(대화창처럼). 인물이 여럿이라 좌우로 나누지 않고 모두 같은 쪽에 두고 맨 앞 이름을 색으로 구분한다 */
-  .scr .k-dlg{--h:var(--hang,0px);width:fit-content;max-width:calc(100% - 2.8em);box-sizing:border-box;margin-left:1.4em;padding:.18em .5em .18em calc(.5em + var(--h) + var(--under,0px));line-height:1.7;
+  .scr .k-dlg{--h:var(--hang,0px);width:fit-content;max-width:calc(100% - 2.8em);box-sizing:border-box;margin-left:1.4em;padding:.18em 1.1em .18em calc(1.1em + var(--h) + var(--under,0px));line-height:1.7;
     text-indent:calc(var(--h) * -1);tab-size:0;background:var(--bub);border-radius:12px;}
   .scr .k-dlg+.k-dlg{margin-top:.35em;}
   .scr .k-dlg.up,.scr .k-dlg.dn{width:calc(100% - 2.8em);}
@@ -2563,6 +2563,8 @@ html[data-theme=light] .scene .no{background:#dcdcd7;border-color:#c9c9c4;}
 .scene .as-chip:hover .mx,.scene .as-chip .mx:focus-visible{opacity:1;} .scene .as-chip .mx:hover{color:var(--text);}
 .scene .mchips .madd{height:24px;padding:0 7px;border-radius:12px;color:var(--muted);opacity:0;}
 .scene.card:hover .madd,.scene.card.sel .madd,.scene .madd:focus-visible{opacity:1;} .scene .mchips .madd:hover{color:var(--text);background:rgba(127,127,127,.14);}
+/* 장면 리스트의 글자 밝기는 시나리오 글과 같게, 장면 제목은 1px 크게(2026-12-22 사용자 요청) */
+#p-scenes .scene{--text:var(--ink);} #p-scenes .scene .title{font-size:15px;}
 /* 이름 넣기: 작은 글칸 + 자산에 있는 이름 목록 */
 .scene .mpick{position:relative;flex:0 0 auto;} .scene #st-prop{display:block;box-sizing:border-box;width:150px;height:26px;padding:0 10px;line-height:24px;border:1px solid var(--line);border-radius:13px;background:var(--panel-2);resize:none;overflow:hidden;white-space:nowrap;letter-spacing:inherit;}
 .scene #st-prop:focus{border-color:var(--muted-2);}
