@@ -288,8 +288,6 @@ def check_result(t, res):
             sys.exit('요청(note) 결과는 {"reply": "사용자에게 보여 줄 글"} 이어야 합니다.')
         vids = res.get("vids")
         if vids is not None:
-            if not BETA:
-                sys.exit("영상(vids)은 아직 시험판 앱만 받을 수 있습니다(--beta).")
             if not isinstance(vids, list) or not vids or any(not isinstance(v, dict) or v.get("cut") is None or not os.path.isfile(str(v.get("file") or "")) for v in vids):
                 sys.exit('vids는 [{"cut": 번호, "file": "있는 영상 파일 경로"}, ...] 배열이어야 합니다.')
             for v in vids:
