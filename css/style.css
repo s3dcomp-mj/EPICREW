@@ -135,9 +135,8 @@
   .sf-tools{display:flex;align-items:center;gap:5px;}
   .sf-body{flex:1;min-height:0;display:flex;justify-content:center;padding:26px 24px 30px;overflow:auto;}
   #sf-editor{width:100%;max-width:920px;height:100%;background:#141414;border:1px solid var(--line);border-radius:12px;
-    color:var(--text);font-family:inherit;font-size:14px;line-height:1.85;padding:30px 34px;outline:0;resize:none;
+    color:var(--text);font-family:inherit;font-size:14px;line-height:2.1;padding:30px 34px;
     scrollbar-width:thin;scrollbar-color:#2c2c2c #141414;}
-  #sf-editor::placeholder{color:var(--muted-2);}
   .phead .count{font-size:14px;font-weight:400;color:var(--muted-2);background:var(--panel-2);
     border:1px solid var(--line);padding:1px 7px;border-radius:20px;font-variant-numeric:tabular-nums;}
   .phead .grow{flex:1;}
@@ -213,28 +212,24 @@
   .pbody::-webkit-scrollbar-thumb{background:#2c2c2c;border-radius:8px;border:2px solid var(--panel);}
   .pbody::-webkit-scrollbar-thumb:hover{background:#383838;}
 
-  .editor-wrap{position:relative;height:100%;}
-  /* 시나리오 글은 읽기 편한 폭(46em)까지. 왼쪽 정렬일 때는 왼쪽에 붙이고(.al-left), 가운데·오른쪽 정렬은 가운데에 둔다.
-     #editor(투명한 글칸, 커서)와 .editor-hl(보이는 글)은 글자 크기·폭·줄 높이가 똑같아야 커서가 제자리에 보인다.
-     그래서 .editor-hl 안에서는 줄마다 font-size·굵기·자간을 바꾸지 말 것. */
-  .editor-hl,#editor{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;box-sizing:border-box;
+  .editor-wrap{position:relative;height:100%;container-type:inline-size;}
+  /* 시나리오 글은 읽기 편한 폭(46em)까지. 왼쪽·양쪽 정렬은 왼쪽에 붙이고(.al-left), 가운데·오른쪽 정렬은 가운데에 둔다. */
+  #editor{position:absolute;inset:0;box-sizing:border-box;padding:18px max(18px, calc((100% - 46em) / 2)) 60px;
     font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:2.34;font-weight:400;
-    letter-spacing:-.01em;padding:18px max(18px, calc((100% - 46em) / 2)) 60px;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;tab-size:22px;-moz-tab-size:22px;}
-  .editor-wrap.al-left .editor-hl,.editor-wrap.al-left #editor{padding-left:24px;padding-right:max(18px, calc(100% - 46em - 24px));}
-  .editor-hl{z-index:1;color:var(--text);pointer-events:none;overflow-y:scroll;overflow-x:hidden;user-select:none;
-    scrollbar-width:thin;scrollbar-color:transparent transparent;}
-  .editor-hl .dim{opacity:.35;}
-  .editor-hl .shl{color:var(--text);-webkit-text-stroke:.35px currentColor;}   /* 장면 제목: 글자 폭이 안 변하는 방법으로만 또렷하게 */
-  .editor-hl .note{color:var(--muted);}
-  .editor-hl .hr{display:inline-block;width:100%;height:1px;vertical-align:middle;
-    background:repeating-linear-gradient(90deg,var(--muted-2) 0 7px,transparent 7px 14px);}
-  #editor{z-index:2;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--text);
-    overflow-y:scroll;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#2c2c2c #121212;}
-  #editor::placeholder{color:var(--muted-2);}
-  #editor::-webkit-scrollbar{width:10px;height:10px;}
-  #editor::-webkit-scrollbar-track{background:#121212;}
-  #editor::-webkit-scrollbar-thumb{background:#2c2c2c;border-radius:8px;border:2px solid #121212;}
-  #editor::-webkit-scrollbar-thumb:hover{background:#383838;}
+    letter-spacing:-.01em;color:var(--text);caret-color:var(--text);scrollbar-width:thin;scrollbar-color:#2c2c2c #121212;}
+  .editor-wrap.al-left #editor{padding-left:24px;padding-right:max(18px, calc(100% - 46em - 24px));}
+  /* 문단 모양(js/script-editor.js가 줄마다 k-… 를 붙인다). 보이는 글을 바로 고치는 방식이라 줄마다 크기·굵기가 달라도 커서가 맞는다. */
+  .scr{outline:0;overflow-y:scroll;overflow-x:hidden;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;tab-size:22px;cursor:text;}
+  .scr.no-text::before{content:attr(data-ph);position:absolute;color:var(--muted-2);white-space:pre-wrap;pointer-events:none;}
+  .scr .k-head{font-weight:700;font-size:1.15em;text-align:left;}
+  .scr .g1{margin-top:1lh;} .scr .g2{margin-top:2lh;} .scr .gp{margin-top:.85lh;}
+  .scr .k-dlg{--h:var(--hang,0px);padding-left:calc(var(--ind,1.4em) + var(--h) + var(--under,0px));text-indent:calc(var(--h) * -1);tab-size:0;}
+  .al-left .k-dlg,#scnfull .k-dlg{text-align:left;}
+  @container (max-width:500px){ .al-left .k-body{text-align:left;} }   /* 칸이 좁으면 양쪽 정렬은 낱말 사이가 너무 벌어져서 왼쪽 정렬로 보인다 */
+  .scr .k-note{padding-left:1.4em;tab-size:0;color:var(--muted);}
+  .scr .k-hr{color:transparent;text-align:left;overflow:hidden;white-space:pre;
+    background:repeating-linear-gradient(90deg,var(--muted-2) 0 7px,transparent 7px 14px) center/100% 1px no-repeat;}
+  .scr .dim{opacity:.35;}
 
   .para-toolbar{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:6px 10px;
     border-bottom:1px solid var(--line-soft);background:var(--panel);}
@@ -251,22 +246,22 @@
   .editor-wrap{transition:background .2s;}
   /* PC통신 */
   .editor-wrap.th-pc{background:#00008f;}
-  .editor-wrap.th-pc .editor-hl{color:var(--text);text-shadow:0 0 1.6px rgba(150,190,255,.65);}
-  .editor-wrap.th-pc #editor,.editor-wrap.th-pc .editor-hl{font-family:"Galmuri11","Galmuri9",monospace;letter-spacing:0;font-weight:400;}
+  .editor-wrap.th-pc #editor{text-shadow:0 0 1.6px rgba(150,190,255,.65);}
+  .editor-wrap.th-pc #editor{font-family:"Galmuri11","Galmuri9",monospace;letter-spacing:0;font-weight:400;}
   .editor-wrap.th-pc #editor{caret-color:#9fefff;}
-  .editor-wrap.th-pc .editor-hl .shl{color:#fff06a;text-shadow:0 0 2px rgba(255,225,90,.6);}
-  .editor-wrap.th-pc .editor-hl .note{color:#9fdcff;}
-  .editor-wrap.th-pc .editor-hl .hr{background:repeating-linear-gradient(90deg,#8aa0ff 0 7px,transparent 7px 14px);}
+  .th-pc .scr .k-head{color:#fff06a;text-shadow:0 0 2px rgba(255,225,90,.6);}
+  .th-pc .scr .k-note{color:#9fdcff;}
+  .th-pc .scr .k-hr{background-image:repeating-linear-gradient(90deg,#8aa0ff 0 7px,transparent 7px 14px);}
   /* 편지 */
   .editor-wrap.th-letter{background:#e6d9b6;
     background-image:repeating-linear-gradient(180deg,transparent 0 31px,rgba(110,92,52,.2) 31px 32px);}
-  .editor-wrap.th-letter .editor-hl{color:#3b3326;}
-  .editor-wrap.th-letter #editor,.editor-wrap.th-letter .editor-hl{font-family:"Nanum Pen Script","Gaegu",cursive;letter-spacing:.01em;line-height:1.872 !important;}
+  .editor-wrap.th-letter #editor{color:#3b3326;}
+  .editor-wrap.th-letter #editor{font-family:"Nanum Pen Script","Gaegu",cursive;letter-spacing:.01em;line-height:1.872 !important;}
   .editor-wrap.th-letter #editor{caret-color:#3b3326;}
-  .editor-wrap.th-letter .editor-hl .shl{color:#8a2f2f;}
-  .editor-wrap.th-letter .editor-hl .note{color:#857743;}
-  .editor-wrap.th-letter .editor-hl .hr{background:repeating-linear-gradient(90deg,#a8945f 0 7px,transparent 7px 14px);}
-  .editor-wrap.th-letter .editor-hl .dim{opacity:.45;}
+  .th-letter .scr .k-head{color:#8a2f2f;}
+  .th-letter .scr .k-note{color:#857743;}
+  .th-letter .scr .k-hr{background-image:repeating-linear-gradient(90deg,#a8945f 0 7px,transparent 7px 14px);}
+  .th-letter .scr .dim{opacity:.45;}
   /* 전체화면 에디터 테마 */
   #scnfull.th-pc{background:#00006e;}
   #scnfull.th-pc .sf-head{background:#000060;border-bottom-color:#2a2a8a;}

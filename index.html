@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261222xd">
-<script src="js/theme.js?v=20261222xd"></script>
+<link rel="stylesheet" href="css/style.css?v=20261222xe">
+<script src="js/theme.js?v=20261222xe"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -214,9 +214,8 @@
           <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M4 8h8M3 12h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
         <button class="etool" data-align="right" title="오른쪽 정렬">
           <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M6 8h8M3 12h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
-        <span class="edivider"></span>
-        <button class="etool" id="ed-divider" title="구분선 추가">
-          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 8h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        <button class="etool" data-align="justify" title="양쪽 정렬 (칸이 좁으면 왼쪽 정렬로 보여요)">
+          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
         <span class="etool-spacer"></span>
         <button class="btn xs" id="btn-load" title="txt·json 파일에서 스토리 불러오기">파일 불러오기</button>
         <button class="btn xs" id="btn-save">저장</button>
@@ -224,16 +223,17 @@
       <div class="para-toolbar">
         <button class="ptool" data-para="scene">장면</button>
         <button class="ptool" data-para="dlg">대사</button>
-        <button class="ptool" data-para="note">주석</button>
         <button class="ptool" data-para="body">지문</button>
+        <button class="ptool" data-para="note">주석</button>
+        <button class="ptool" id="ed-divider" title="구분선 넣기">구분</button>
       </div>
       <div class="pbody">
         <div class="editor-wrap">
-          <div id="editor-hl" class="editor-hl" aria-hidden="true"></div>
-          <textarea id="editor" spellcheck="false" placeholder="여기에 스토리를 작성하세요.
+          <div id="editor" spellcheck="false" aria-label="시나리오" data-ph="여기에 시나리오를 작성하세요.
 
-· 글을 드래그하면 장면·대사·지문·주석으로 지정할 수 있어요.
-· 다 쓰면 아래 ‘장면으로 나누기’를 누르세요."></textarea>
+S#1. 장소 / 시간
+지문은 그냥 쓰면 돼요.
+이름 : 대사는 이렇게 쓰면 저절로 들여 써져요."></div>
         </div>
       </div>
       <input type="file" id="file-load" accept="application/json,.json,.txt" style="display:none">
@@ -683,7 +683,7 @@
       </div>
     </div>
     <div class="sf-body">
-      <textarea id="sf-editor" spellcheck="false" placeholder="여기에 스토리를 작성하세요."></textarea>
+      <div id="sf-editor" spellcheck="false" aria-label="시나리오" data-ph="여기에 시나리오를 작성하세요."></div>
     </div>
   </div>
   <div id="cutopts">
@@ -844,13 +844,13 @@
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261222xd"></script>
-<script src="js/cloud.js?v=20261222xd"></script>
+<script src="js/store.js?v=20261222xe"></script>
+<script src="js/cloud.js?v=20261222xe"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261222xd";
+  var ASSET_V="20261222xe";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
@@ -859,7 +859,8 @@
       // 들어갔다가 받은 내용에 덮이는 일이 생겨서(2026-12-18), 목록 먼저 열기는 쓰지 않는다. 받기 자체는 가벼워져 보통 1~2초.
       return Cloud.startup(8000);
     })
-    .then(function(){ if(window.Cloud) Cloud.markAppStarted(); return loadScript("js/app.js"); })
+    .then(function(){ if(window.Cloud) Cloud.markAppStarted(); return loadScript("js/script-editor.js"); })
+    .then(function(){ return loadScript("js/app.js"); })
     .then(function(){ document.documentElement.classList.remove("boot-route"); })
     .then(function(){ return loadScript("js/datapanel.js"); });
 </script>
