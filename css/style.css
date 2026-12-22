@@ -2384,9 +2384,12 @@ body.vt-on .workspace>.panel:not(#p-tree),body.vt-on .workspace>.gutter:not([dat
 #sw-chips:empty{display:none;}
 .mp-wrap .sc-chips{margin-bottom:16px;}
 .sc-chip{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--muted);font-size:14px;}
-#sw-chips .sc-chip{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .sc-chip:hover{color:var(--text);}
 .sc-chip.on{background:var(--panel-2);border-color:var(--muted-2);color:var(--text);}
+/* 고른 장면은 흰 배경으로 뚜렷하게 */
+.sc-chips .sc-chip.on{background:var(--text);border-color:var(--text);color:var(--bg);}
+/* 스토리보드 장면 버튼: 줄이 늘지 않게 고른 장면만 제목을 보여 준다(나머지는 마우스를 올리면 제목) */
+#sw-chips .sc-chip.on{max-width:min(420px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* 이 장면에 나오는 것 */
 #scn-things{flex:0 0 auto;margin:10px 12px 4px;padding:12px 14px;border:1px solid var(--line-soft);border-radius:11px;background:var(--panel);}
 #scn-things[hidden],.panel.collapsed #scn-things{display:none;}

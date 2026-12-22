@@ -8493,7 +8493,7 @@
     setTimeout(()=>{ if(mpView!=="video"||vdPlay||vgDrag||$("#mpage").contains(document.activeElement)&&/^(TEXTAREA|VIDEO)$/.test(document.activeElement.tagName))return; vgSig=k; renderVideo(); },0); }
   function vdDur(c){ return normSec(c.duration)||CUT_DEF_DUR; }
   function vdPicHTML(c){ const p=c?tlPic(c):""; return p?'<img alt="" draggable="false" src="'+frameDataURI(p)+'">':'<div class="vd-none">아직 그림이 없어요</div>'; }
-  function scChips(cur,attr,named){ return scenes.map(s=>'<button class="sc-chip'+(s.id===cur?" on":"")+'" '+attr+'="'+s.id+'" title="'+fpA(stripSlug(s.title))+'">'+scNo(s.number)+(named&&stripSlug(s.title)?' <span>'+esc(stripSlug(s.title))+'</span>':'')+'</button>').join(""); }
+  function scChips(cur,attr,named){ return scenes.map(s=>'<button class="sc-chip'+(s.id===cur?" on":"")+'" '+attr+'="'+s.id+'" '+(named?'aria-label="'+scNo(s.number)+' ':'title="')+fpA(stripSlug(s.title))+'">'+scNo(s.number)+(named&&s.id===cur&&stripSlug(s.title)?' <span>'+esc(stripSlug(s.title))+'</span>':'')+'</button>').join(""); }
   function swChips(){ const el=$("#sw-chips"); if(el)el.innerHTML=scChips(swSceneId,"data-swsc",true); }
   function vgCids(arr){ const seen=new Set(); arr.forEach(c=>{ if(!c.cid||seen.has(c.cid))c.cid=nid("c"); seen.add(c.cid); }); }
   function vgDefault(arr){
@@ -8832,7 +8832,12 @@
     $("#vtabs").addEventListener("click",e=>{ const nx=e.target.closest("[data-vnext]"); if(nx){ if(nx.dataset.vnext==="board")navGo("board"); else vtGo(nx.dataset.vnext); return; }
       const b=e.target.closest("[data-vt]"); if(b)vtGo(b.dataset.vt); });
     function vtGo(t){ if(t==="scn")navGo("story"); else openMp(t); }
-    $("#sw-chips").addEventListener("click",e=>{ const b=e.target.closest("[data-swsc]"); if(b&&b.dataset.swsc!==swSceneId)openSceneWorkspace(b.dataset.swsc); });
+    // 번호만 보이는 장면 버튼에 마우스를 올리면 바로 아래에 제목이 뜬다
+    $("#sw-chips").addEventListener("mouseover",e=>{ const b=e.target.closest("[data-swsc]"), sc=b&&!b.classList.contains("on")&&scenes.find(x=>x.id===b.dataset.swsc), t=sc&&stripSlug(sc.title);
+      if(!t){ hideTip(); return; }
+      showTip(b,t); const tip=$("#tip"), r=b.getBoundingClientRect(); tip.style.left=Math.max(8,Math.min(r.left,innerWidth-tip.offsetWidth-8))+"px"; tip.style.top=(r.bottom+6+tip.offsetHeight/2)+"px"; });
+    $("#sw-chips").addEventListener("mouseleave",hideTip);
+    $("#sw-chips").addEventListener("click",e=>{ hideTip(); const b=e.target.closest("[data-swsc]"); if(b&&b.dataset.swsc!==swSceneId)openSceneWorkspace(b.dataset.swsc); });
     const fi=document.createElement("input"); fi.type="file"; fi.accept="video/*,.mp4,.mov,.webm"; fi.multiple=true; fi.hidden=true; document.body.appendChild(fi);
     fi.addEventListener("change",()=>{ const fs=[...(fi.files||[])], c=vdUp; vdUp=null; fi.value=""; if(c&&fs.length)vdAdd(c,fs); });   // c = 영상 칸 id
     const nodeAt=t=>{ const d=t.closest&&t.closest("[data-vn]"); return d?d.dataset.vn:""; };
