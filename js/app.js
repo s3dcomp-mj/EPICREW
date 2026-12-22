@@ -1292,7 +1292,7 @@
     const fq=treeQuery.trim().toLowerCase();
     let h='<div class="tree">';
     // 기획 / 에피소드(화) / 작품 공용 (2026-12-22 사용자 제안)
-    const nk=navKey(), ic=p=>'<span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg></span>';
+    const nk=treeGo.hint?{sec:treeGo.hint.sec,tab:""}:navKey(), curId=treeGo.hint?treeGo.hint.id:activeId, ic=p=>'<span class="tw"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg></span>';
     const sec=t=>'<div class="tsec">'+t+'</div>';
     const row=(attr,on,icon,label,right,title)=>'<div class="tnode group'+(on?" active":"")+'" '+attr+' style="padding-left:6px"'+(title?' title="'+fpA(title)+'"':'')+'>'+ic(icon)+'<span class="tlbl">'+label+'</span>'+(right||'')+'</div>';
     // 화·버전처럼 문서가 여러 개로 나뉘는 작품만 문서 줄을 보여 준다(한 편짜리는 메뉴가 짧게).
@@ -1305,7 +1305,7 @@
     h+='<div class="tgap"></div>'+row('data-nav="plan"',nk.sec==="plan",navIc("plan"),"기획");
     if(showDocs){
       h+='<div class="tsec eps">'+unitGroupLabel()+addBtn+'</div>';
-      scenarios.forEach(sc=>{ const on=sc.id===activeId;
+      scenarios.forEach(sc=>{ const on=sc.id===curId;
         const nm=(renamingDocId===sc.id)?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(sc)))+'">':'<span class="tlbl">'+esc(epLabel(sc))+'</span>';
         h+='<div class="tnode doc" data-doc="'+sc.id+'" style="padding-left:6px"><span class="tw"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(on?"M6 9l6 6 6-6":"M9 6l6 6-6 6")+'"/></svg></span>'+nm+
           '<span class="docbtns"><button class="dbtn menu" data-docmenu="'+sc.id+'" title="메뉴">⋯</button></span></div>'+(on?steps(28):""); });
@@ -1727,7 +1727,7 @@
       else if(k==="char")openCastPage("casting");
       else if(k==="loc")openLocPage("gen");
       return;}
-    { const nv=e.target.closest("[data-nav]"); if(nv){ navGo(nv.dataset.nav); return; } }
+    { const nv=e.target.closest("[data-nav]"); if(nv){ const k=nv.dataset.nav; treeGo(activeId,k,()=>navGo(k)); return; } }
     if(e.target.closest("[data-assets]")){aeCur=null;openCastPage("assets");renderTree();return;}
     if(e.target.closest("[data-files]")){openFilePage();return;}
     if(e.target.closest("[data-looks]")){openLookPage();return;}
@@ -1748,7 +1748,8 @@
   });
   treeBody.addEventListener("dblclick",e=>{
     if(!docClicked||e.target.closest("button,.docname-edit"))return;
-    renamingDocId=docClicked; renderTree();
+    const id=docClicked; if(treeGo.run)treeGo.run();   // 화 바꾸기를 먼저 끝내야 이름 칸이 다시 그려지며 닫히지 않는다
+    setTimeout(()=>{ renamingDocId=id; renderTree(); },0);
   });
   let docMenuId=null;
   function openDocMenu(btn,id){
@@ -3756,7 +3757,7 @@
   /* ===== 시작할 때 클라우드 새 내용을 뒤에서 받는 동안 =====
      작품 목록을 먼저 보여 주고, 받기가 끝나면 받은 내용으로 화면을 다시 그린다.
      받는 동안(보통 1~3초)은 화면 조작을 잠깐 막는다: 받은 내용과 화면에 띄운 옛 내용이 섞여 저장되지 않게. */
-  let bootInitDone=false;
+  let bootInitDone=false, bootDoc=null;   // bootDoc: 새로고침 전에 보던 화(저장이 아직 안 끝났어도 그 화로 연다)
   function cloudBootBusy(on){ document.documentElement.classList.toggle("cloud-pulling",!!on); }
   if(window.Cloud&&Cloud.startupBusy){ cloudBootBusy(true); setTimeout(()=>cloudBootBusy(false),20000); }
   if(window.Cloud&&Cloud.onStatus) Cloud.onStatus(st=>{
@@ -3781,6 +3782,7 @@
     widths.tree=avail*0.18; widths.scenario=widths.scenes=avail*0.41;
     // 첫 스토리 생성 (저장된 작업이 있으면 복원)
     initProjects();
+    if(bootDoc&&bootDoc.p===curProjectId&&scenarios.some(s=>s.id===bootDoc.id))activeId=bootDoc.id;
     treeOpen.add("grp-scn"); treeOpen.add(activeId);
     // 예전 버전이 넣어 두던 샘플 데이터를 한 번 정리한다 (사용자가 만든 내용은 건드리지 않음)
     cleanSampleData();
@@ -4470,10 +4472,9 @@
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
     setTopTitle();
      updateSWContext();
-    setSWStage("storyboard");
-    renderSBBoard();
+    setSWStage("storyboard");   // 보드도 여기서 그린다
     $("#sw").classList.add("show"); document.body.classList.add("sw-open");
-    document.querySelectorAll("#sb-sceneinfo textarea").forEach(mpGrow);   // 화면이 숨어 있는 동안 그린 칸은 높이가 0이라 보인 뒤 다시 잰다
+    mpGrowAll(document.querySelectorAll("#sb-sceneinfo textarea"));   // 화면이 숨어 있는 동안 그린 칸은 높이가 0이라 보인 뒤 다시 잰다
     if(activeId)treeOpen.add(activeId); renderTree();
     requestAnimationFrame(()=>swReposition());
   }
@@ -4487,8 +4488,7 @@
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
     setTopTitle();
      updateSWContext();
-    setSWStage("storyboard");
-    renderSBBoard();
+    setSWStage("storyboard");   // 보드도 여기서 그린다
   }
   /* ===== 스토리보드 보드 (카드 그리드) ===== */
   let sbView="card", sbSel=new Set();
@@ -4552,7 +4552,7 @@
           (blank?(asked?'<span class="sc-note">빈 설정은 할 일 목록에 있어요</span>':'<button class="sb-topbtn" data-siai="1">✦ 빈 설정 '+blank+'개 AI에게 맡기기</button>'):'')+'</div>'+
         (stale?'<div class="sc-foot"><span class="sc-note">프롬프트 '+stale+'개가 지금 설정과 달라요</span><button class="sb-topbtn" data-sistale="1">새로 만들기</button></div>':'')+
       '</div></div>';
-    box.querySelectorAll("textarea").forEach(mpGrow);
+    if(pgShown("sw"))mpGrowAll(box.querySelectorAll("textarea"));   // 숨어 있으면 높이를 못 재니 보일 때(openSceneWorkspace) 잰다
     ctMarkSoon();
   }
   // 칸을 누르면 바로 아래에 자주 쓰는 말이 나온다(누르면 채워지고, 직접 적어도 된다)
@@ -7700,7 +7700,7 @@
     try{
       if(r.p&&r.p!==curProjectId){ const idx=loadIdx(); if(!idx||!idx.items.some(x=>x.id===r.p))return; switchProject(r.p); }
       if(r.pg==="plan"){ openPlanPage(); return; }
-      enterWorkspace();
+      enterWorkspace(); bootDoc={p:r.p,id:r.doc};
       if(r.doc&&r.doc!==activeId&&scenarios.some(s=>s.id===r.doc))switchScenario(r.doc);
       const a=active();
       if(r.sel&&a&&a.scenes.some(x=>x.id===r.sel)&&selectedSceneId!==r.sel)selectScene(r.sel);
@@ -8451,15 +8451,26 @@
     }
     navLeave(); navSync();
   }
-  // 다른 화(문서)로: 보고 있던 화면 종류는 그대로 두고 그 화의 것을 연다. 자산처럼 화와 상관없는 화면에서는 목록이 달린 메뉴의 화면으로.
+  // 메뉴를 누르면 왼쪽 메뉴부터 바로 바꿔 그리고, 오래 걸리는 화면 바꾸기는 그 모습이 보인 다음에 한다(2026-12-22 사용자: 누르고 바뀌기까지 느림).
+  function treeGo(id,sec,fn){
+    if(treeGo.run)treeGo.run();   // 앞서 누른 것이 아직이면 먼저 끝낸다
+    treeGo.hint={id,sec}; renderTree();
+    let t=0; const run=()=>{ if(treeGo.run!==run)return; clearTimeout(t); treeGo.run=null; treeGo.hint=null; try{ fn(); }finally{ renderTree(); } };
+    treeGo.run=run; t=setTimeout(run,120);   // 창이 가려져 다음 그리기가 오지 않을 때를 위해
+    requestAnimationFrame(()=>setTimeout(run,0));
+  }
+  // 다른 화(문서)로: 보고 있던 화면 종류는 그대로 두고 그 화의 것을 연다. 자산처럼 화와 상관없는 화면에서는 고른 화의 마지막 화면 종류로.
   function goDoc(id){
+    if(treeGo.run)treeGo.run();
     const was=navKey(), sec=was.sec&&was.sec!=="plan"?was.sec:docSec;
     if(id===activeId&&was.sec&&was.sec!=="plan")return;   // 이미 보고 있는 화(두 번 눌러 이름 고칠 때 다시 그리지 않게)
-    mpClose(); navLeave();
-    [["castpage",closeCastPage],["locpage",closeLocPage],["trashpage",closeTrashPage],["filepage",closeFilePage],["lookpage",closeLookPage],["planpage",closePlanPage]].forEach(([p,f])=>{ if(pgShown(p))f(); });
-    if(id!==activeId)switchScenario(id);
-    if(sec==="story"&&was.tab==="table")openMp("table"); else navGo(sec);
-    renderTree(); persistLocal();   // 바로 저장해야 곧이어 새로고침해도 이 화가 다시 열린다
+    treeGo(id,sec,()=>{
+      mpClose(); navLeave();
+      [["castpage",closeCastPage],["locpage",closeLocPage],["trashpage",closeTrashPage],["filepage",closeFilePage],["lookpage",closeLookPage],["planpage",closePlanPage]].forEach(([p,f])=>{ if(pgShown(p))f(); });
+      if(id!==activeId)switchScenario(id);
+      if(sec==="story"&&was.tab==="table")openMp("table"); else navGo(sec);
+      clearTimeout(goDoc.t); goDoc.t=setTimeout(persistLocal,400);   // 곧이어 새로고침해도 이 화가 다시 열리게(bootDoc과 함께). 저장은 무거워서 화면을 바꾼 뒤에
+    });
   }
   function navLeave(){ ctCloseOverlays(); if(pgShown("sw"))closeSceneWorkspace(); }
   function mpClose(){
@@ -8481,6 +8492,8 @@
   const PLAN_F=[["logline","로그라인","한두 문장으로 쓴 이야기 전체",2],["genre","톤·장르","예: 잔잔한 드라마, 따뜻하고 쓸쓸한",1],["intent","기획 의도","왜 이 이야기를 하려는지",4],
     ["synopsis","시놉시스","처음부터 끝까지의 줄거리",8],["treatment","트리트먼트","장면 흐름대로 자세히 풀어 쓴 줄거리 (없어도 돼요)",12]];
   function mpGrow(t){ t.style.height="auto"; t.style.height=(t.scrollHeight+2)+"px"; }
+  // 여러 칸을 한꺼번에: 재기와 바꾸기를 번갈아 하면 그때마다 화면 배치를 다시 계산해 느리다
+  function mpGrowAll(els){ els=[...els]; els.forEach(t=>t.style.height="auto"); const h=els.map(t=>t.scrollHeight+2); els.forEach((t,i)=>t.style.height=h[i]+"px"); }
   function renderPlanTab(){
     $("#mpage").innerHTML='<div class="mp-wrap plan">'+PLAN_F.map(f=>'<label class="mp-f"><span class="k">'+f[1]+'</span><textarea data-pf="'+f[0]+'" rows="'+f[3]+'" placeholder="'+f[2]+'">'+esc(projectMeta[f[0]]||"")+'</textarea></label>').join("")+'</div>';
     $("#mpage").querySelectorAll("textarea").forEach(mpGrow);
