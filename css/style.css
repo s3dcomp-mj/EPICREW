@@ -535,7 +535,7 @@
   .set-field input::placeholder{color:var(--muted-2);}
   .set-field input:focus{border-color:#111418;background:#fff;box-shadow:0 0 0 3px rgba(17,20,24,.08);}
   .set-foot{display:flex;justify-content:flex-end;margin-top:2px;}
-  .set-save{height:38px;padding:0 22px;border-radius:10px;border:0;background:#111418;color:var(--text);font:inherit;font-size:14px;font-weight:400;cursor:pointer;transition:background .12s;}
+  .set-save{height:38px;padding:0 22px;border-radius:10px;border:0;background:#111418;color:#f0f0f0;font:inherit;font-size:14px;font-weight:400;cursor:pointer;transition:background .12s;}
   .set-save:hover{background:#2a2f36;}
   /* 설정: 탭 · 백업 · 클라우드 */
   .set-modal{max-height:calc(100vh - 48px);width:min(520px,100%);}
