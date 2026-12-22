@@ -38,9 +38,12 @@
     });
   }
 
+  // 대사 앞 이름은 색으로만 구분한다. 글(DOM)은 그대로 두고 브라우저의 글자 강조(CSS Highlight)를 쓴다. 없는 브라우저에서는 색만 안 바뀐다.
+  let nameHL=null; try{ if(window.Highlight&&CSS.highlights){ nameHL=new Highlight(); CSS.highlights.set("scr-name",nameHL); } }catch(_){ nameHL=null; }
+
   function init(el){
     el.classList.add("scr"); el.setAttribute("contenteditable","true"); el.setAttribute("role","textbox"); el.setAttribute("aria-multiline","true");
-    let text=null, composing=false, dim=null, cur={t:"",s:0,e:0}, undo=[], redo=[], group="", groupAt=0, tail=-1, off=false;
+    let text=null, composing=false, dim=null, folds=null, stick=-1, names=[], cur={t:"",s:0,e:0}, undo=[], redo=[], group="", groupAt=0, tail=-1, off=false;
     const ctx=document.createElement("canvas").getContext("2d"); let mFont="", mCache={};
 
     /* ----- 글 ↔ 줄 ----- */
@@ -96,14 +99,20 @@
     function paint(){
       if(composing)return;
       const ch=el.children, L=getText().split("\n"); if(ch.length!==L.length)return;
-      const K=classify(L); let pos=0;
+      const K=classify(L); let pos=0, hi=-1, shut=false;
+      if(nameHL){ names.forEach(r=>nameHL.delete(r)); names=[]; }
       K.forEach((o,i)=>{
         const p=i?K[i-1].k:"", start=pos, end=pos+L[i].length; pos=end+1;
         let c="ln k-"+o.k;
         if(o.k==="head"&&i)c+=p!=="blank"?" g2":(i>1&&K[i-2].k==="blank"?"":" g1");
         else if(o.k==="dlg"&&p==="body"||o.k==="body"&&p==="dlg")c+=" gp";
         if(dim&&!(start<dim.end&&end>=dim.start))c+=" dim";
-        const d=ch[i]; if(d.className!==c)d.className=c;
+        const d=ch[i];
+        let sum=null;
+        if(o.k==="head"){ hi++; const f=folds&&folds[hi]; shut=!!(f&&f.shut); if(folds)c+=" fd"; if(shut){ c+=" shut"; sum=f.sum||""; } if(hi===stick&&!shut)c+=" stk"; }
+        else if(shut)c+=" hid";
+        if((d.getAttribute("data-sum"))!==sum){ if(sum==null)d.removeAttribute("data-sum"); else d.setAttribute("data-sum",sum); }
+        if(nameHL&&!shut&&o.k==="dlg"&&/\S/.test(o.pre)&&d.firstChild&&d.firstChild.nodeType===3){ const n=Math.min(o.pre.replace(/\s*[:：]\s*$/,"").length,d.firstChild.length), r=new StaticRange({startContainer:d.firstChild,startOffset:0,endContainer:d.firstChild,endOffset:n}); nameHL.add(r); names.push(r); } if(d.className!==c)d.className=c;
         let h="";
         if(o.k==="dlg"){ if(o.pre)h=width(o.pre)+"px"; else if(o.under){ h=width(o.under)+"px"; } }
         const st=!h?"":(o.pre?"--hang:"+h+(/^ {2}/.test(o.pre)?";--ind:0px":""):"--under:"+h);
@@ -183,6 +192,11 @@
     el.focus=function(o){ const s=cur.s, e=cur.e, st=el.scrollTop; HTMLElement.prototype.focus.call(el,{preventScroll:true}); put(s,e); el.scrollTop=st; if(!(o&&o.preventScroll))reveal(); };
     el.resetHistory=()=>{ undo=[]; redo=[]; group=""; cur={t:getText(),s:0,e:0}; };
     el.setDim=r=>{ dim=r||null; paint(); };        // r={start,end}: 그 범위만 또렷하게
+    el.setFolds=f=>{ folds=f||null; paint(); };    // 장면(제목 줄) 순서대로 [{shut, sum}]. 접으면 제목과 한 줄 요약만 보인다. 글은 그대로 남아 있다
+    // 지금 읽는 장면의 제목 줄을 위에 붙여 둔다. 그 장면의 순서를 돌려준다(제목 앞이면 -1)
+    el.stickHead=()=>{ const hs=el.querySelectorAll(".k-head"), was=el.querySelector(".stk"); if(was)was.classList.remove("stk");
+      const y=el.scrollTop+1; let k=-1; for(let i=0;i<hs.length;i++){ if(hs[i].offsetTop<=y)k=i; else break; }
+      stick=k; if(k>=0&&!hs[k].classList.contains("shut"))hs[k].classList.add("stk"); return k; };
     el.lineAt=o=>{ const p=point(o)[0]; return p===el?null:(p.nodeType===3?p.parentNode:p); };
     el.repaint=()=>{ mFont=""; paint(); };
     render(""); paint();

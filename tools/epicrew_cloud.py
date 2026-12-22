@@ -236,7 +236,7 @@ def check_result(t, res):
                 sys.exit(f"{i + 1}번째 항목의 cut 번호 {x.get('cut')} 는 이 할 일의 컷({', '.join(sorted(want))})이 아닙니다.")
         return len(arr)
     if t.get("kind") == "sceneinfo":
-        if not isinstance(res, dict) or not str(res.get("title") or "").strip():
+        if not isinstance(res, dict) or not str(res.get("title") or res.get("summary") or "").strip():
             sys.exit('장면 정리 결과는 {"title": "S#1. 장소 / 시간", "summary": ..., ...} 객체여야 합니다.')
         return None
     if t.get("kind") == "sceneset":

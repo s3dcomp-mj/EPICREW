@@ -562,14 +562,34 @@
   }
   const isHdrLine=ScriptEditor.isHead, isDivLine=ScriptEditor.isDiv;
   function updateHighlight(){
-    const sc=scenes.find(s=>s.id===selectedSceneId);
-    editor.setDim((highlightOn&&sc)?sceneRange(sc):null);
+    const sc=scenes.find(s=>s.id===(highlightOn?selectedSceneId:edRead?null:stId));
+    editor.setDim(sc?sceneRange(sc):null);
     queueSync();
   }
+  /* 시나리오를 볼 때의 두 가지 상태 (2026-12-22)
+     - 읽는 중(edRead): 휠로 넘기는 동안. 모든 글이 또렷하고, 장면 리스트의 표시가 읽는 자리를 따라간다.
+     - 쓰는 중: 글을 누르거나 쓰거나 리스트에서 장면을 고른 뒤. 그 장면만 또렷하고, 리스트의 그 줄이 펼쳐져 인물·장소·소품이 보인다.
+     접은 장면(foldIds)은 화면에서만 감춘다. 저장하는 글과 데이터에는 아무것도 남기지 않는다. */
+  var foldHit=false, edRead=true, foldIds=new Set(), rdAt=0, rdRaf=0;
+  function applyFolds(){
+    const heads=sceneHeaderPositions(editor.value), ok=heads.length&&heads.length===scenes.length;
+    editor.setFolds(ok?scenes.map(s=>({shut:foldIds.has(s.id),sum:s.summary||""})):null);
+  }
+  function setRead(on){ if(edRead===on)return; edRead=on; if(on&&highlightOn){ selectedSceneId=null; highlightOn=false; } editor.setDim(null); renderThings(); if(!on)updateHighlight(); }
+  function readAt(){ rdRaf=0; const k=editor.stickHead(); if(k!==rdAt){ rdAt=k; if(edRead)markRow(true); } }
+  editor.addEventListener("scroll",()=>{ if(!rdRaf)rdRaf=requestAnimationFrame(readAt); });
+  editor.addEventListener("wheel",()=>setRead(true),{passive:true});
+  // 제목 줄 왼쪽 화살표: 접기·펴기 (커서는 건드리지 않는다)
+  editor.addEventListener("mousedown",e=>{
+    const h=e.target.closest&&e.target.closest(".k-head.fd"); if(!h||e.clientX-h.getBoundingClientRect().left>=22)return;
+    e.preventDefault(); e.stopImmediatePropagation(); foldHit=true; setTimeout(()=>{ foldHit=false; },400);   // 이어지는 click이 접은 장면을 도로 펴지 않게
+    const sc=scenes[[...editor.querySelectorAll(".k-head")].indexOf(h)]; if(!sc)return;
+    if(!foldIds.delete(sc.id)){ foldIds.add(sc.id); if(sc.id===stId)setRead(true); } applyFolds(); readAt();
+  });
   function scrollEditorToScene(){
     requestAnimationFrame(()=>{
       const sc=highlightOn&&scenes.find(s=>s.id===selectedSceneId), r=sc&&sceneRange(sc), m=r&&editor.lineAt(r.start); if(!m)return;
-      const target=Math.max(0, m.offsetTop-28);
+      m.classList.remove("stk"); const target=m.offsetTop;
       try{ editor.scrollTo({top:target,behavior:"smooth"}); }
       catch(_){ editor.scrollTop=target; }
     });
@@ -588,7 +608,7 @@
   let edStyle={size:17,align:"left"};
   function applyEdStyle(st){
     edStyle={...edStyle,...(st||{})};
-    const lh=Math.round(edStyle.size*2.34)+"px";
+    const lh=Math.round(edStyle.size*1.9)+"px";
     editor.style.fontSize=edStyle.size+"px";
     editor.style.lineHeight=lh;
     editor.style.textAlign=edStyle.align;
@@ -887,7 +907,7 @@
     updateAnalyzeBtn();
     return st;
   }
-  function queueSync(){ try{ clearTimeout(syncTimer); syncTimer=setTimeout(()=>{ if(syncActive())updateHighlight(); },600); }catch(_){} }
+  function queueSync(){ try{ clearTimeout(syncTimer); syncTimer=setTimeout(()=>{ if(syncActive()){ updateHighlight(); if(!edRead&&document.activeElement===editor)stFromCursor(); } },600); }catch(_){} }
   function updateAnalyzeBtn(){ const a=active&&active(); btnAnalyze.style.display=(a&&a.sync&&textBlocks(editor.value).length)?"none":""; }
   function setEditorText(full,caret){
     const st=editor.scrollTop; editor.value=full; const a=active(); if(a)a.text=full;
@@ -1019,7 +1039,11 @@
     const ad=active(), synced=!!(ad&&ad.sync), goneList=synced?(ad.gone||[]):[];
     if(!scenes.length&&!goneList.length){scenesBody.innerHTML='<div class="empty"><div class="big">아직 장면이 없어요</div><div class="sub">왼쪽에 스토리를 쓰고 ‘장면으로 나누기’를 누르세요.<br>글에 ‘S#1 장소 - 밤’ 같은 제목 줄이 있으면 그 줄로 바로 나눠요.</div></div>';return;}
     const wrap=document.createElement("div");wrap.className="list";
-    if(synced){ const h=document.createElement("div"); h.className="sync-hint"; h.textContent="장면은 글의 S# 제목 줄로 저절로 나뉘어요. 글을 고친 장면에만 표시가 붙어요."; wrap.appendChild(h); }
+    const old=scenes.filter(s=>sumOld(s)&&!sumTask(s)), pics=scenes.map(scenePic), anyPic=pics.some(Boolean);
+    const h=document.createElement("div"); h.className="sl-head";
+    h.innerHTML='<span class="n">장면 '+scenes.length+'</span>'+(synced?'<span class="how">글은 시나리오에서 고쳐요</span>':'')+(old.length?'<button class="btn xs claude" data-sumall="1">✦ 바뀐 요약 '+old.length+'개 다시 맡기기</button>':'');
+    const oa=h.querySelector("[data-sumall]"); if(oa)oa.addEventListener("click",()=>delegateSummary(old));
+    wrap.appendChild(h); wrap.classList.add("slist");
     const goneCard=g=>{
       const s=g.scene, n=(ad.cutsByScene[s.id]||[]).length, c=document.createElement("div");
       c.className="scene card lost"; c.dataset.goneId=s.id;
@@ -1031,7 +1055,7 @@
       return c;
     };
     goneList.filter(g=>!g.after||!scenes.some(s=>s.id===g.after)).forEach(g=>wrap.appendChild(goneCard(g)));
-    scenes.forEach(s=>{
+    scenes.forEach((s,si)=>{
       const c=document.createElement("div");
       const editing=s.id===editingSceneId;
       c.className="scene card"+(s.id===selectedSceneId?" sel":"")+(editing?" editing":"");
@@ -1062,19 +1086,25 @@
         const nCuts=(cutsByScene[s.id]||[]).length, chg=synced&&nCuts&&sceneChanged(s), isNew=synced&&s.fresh&&!nCuts;
         if(chg)c.classList.add("chg"); if(isNew)c.classList.add("new");
         const firstLine=(!s.summary&&!s.description&&s.src)?(s.src.split("\n").slice(1).map(x=>x.trim()).find(Boolean)||""):"";
+        const old=sumOld(s), wait=sumTask(s), line=s.summary||firstLine, tm=slugTime(s), n1=nCuts?cutWord()+' '+nCuts:'';
+        c.classList.add("srow");
         c.innerHTML=
-          '<div class="row"><span class="no">'+scNo(s.number)+'</span>'+
-            '<span class="title" data-field="title" data-id="'+s.id+'">'+esc(stripSlug(s.title))+'</span>'+
-            '<span class="rowsp"></span>'+(chg?'<span class="sbadge chg">글 바뀜</span>':'')+(isNew?'<span class="sbadge new">새 장면</span>':'')+
-            '<button class="iconbtn edit" title="장면 수정">✎</button></div>'+
-          (s.summary?'<div class="summary" data-field="summary" data-id="'+s.id+'">'+esc(s.summary)+'</div>':'')+
-          (firstLine?'<div class="summary auto">'+esc(firstLine.length>90?firstLine.slice(0,90)+"…":firstLine)+'</div>':'')+
-          (s.description?'<div class="desc" data-field="description" data-id="'+s.id+'">'+esc(s.description)+'</div>':'')+
-          metaRow(s)+
-          (chg?'<div class="sask">글이 바뀌었어요. 만든 '+cutWord()+' '+nCuts+'개와 그림은 그대로 있어요.<div class="sask-btns"><button class="btn xs s-keep">이대로 쓰기</button><button class="btn xs claude s-regen">✦ 이 장면 '+cutWord()+' 다시 맡기기</button></div></div>':'')+
-          (isNew?'<div class="sask-btns"><button class="btn xs claude s-regen">✦ 이 장면 '+cutWord()+' 맡기기</button></div>':'');
+          '<span class="no">'+scNo(s.number)+'</span>'+
+          (anyPic?'<span class="sr-pic">'+(pics[si]?'<img src="'+pics[si]+'" alt="" loading="lazy">':'')+'</span>':'')+
+          '<div class="sr-main"><div class="sr-top"><span class="title" data-field="title" data-id="'+s.id+'">'+esc(tm[0])+(tm[1]?'<span class="sr-time">'+esc(tm[1])+'</span>':'')+'</span>'+
+            (chg||old?'<span class="sbadge chg">글 바뀜</span>':'')+(isNew?'<span class="sbadge new">새 장면</span>':'')+
+            '<span class="sr-who">'+esc(assetNames(s.characters).join(", "))+'</span><span class="sr-n">'+n1+'</span>'+
+            (synced?'':'<button class="iconbtn edit" title="장면 수정">✎</button>')+'</div>'+
+          (line?'<div class="summary'+(s.summary?'':' auto')+'">'+esc(line)+'</div>':'<div class="summary auto">아직 글이 없어요</div>')+
+          '<div class="sr-more"><div class="sr-things"></div>'+
+          (chg||old?'<div class="sask">글이 바뀌었어요.'+(chg?' 만든 '+cutWord()+' '+nCuts+'개와 그림은 그대로 있어요.':'')+'<div class="sask-btns">'+
+            (old?(wait?'<span class="sr-wait">요약은 할 일 목록에 있어요</span>':'<button class="btn xs claude s-sum">✦ 요약 다시 맡기기</button>'):'')+
+            (chg?'<button class="btn xs claude s-regen">✦ '+cutWord()+' 다시 맡기기</button>':'')+'<button class="btn xs s-keep">이대로 쓰기</button></div></div>':'')+
+          (isNew?'<div class="sask-btns"><button class="btn xs claude s-regen">✦ 이 장면 '+cutWord()+' 맡기기</button></div>':'')+
+          '</div></div>';
+        const sm=c.querySelector(".s-sum"); if(sm)sm.addEventListener("click",ev=>{ ev.stopPropagation(); delegateSummary([s]); });
         const kp=c.querySelector(".s-keep");
-        if(kp)kp.addEventListener("click",ev=>{ev.stopPropagation(); s.base=s.src; lastSyncSig=""; persistLocal(); renderScenes(); toast("지금 "+cutWord()+"을 그대로 쓸게요.");});
+        if(kp)kp.addEventListener("click",ev=>{ev.stopPropagation(); s.base=s.src; s.sumOf={t:s.summary||"",src:s.src}; lastSyncSig=""; persistLocal(); renderScenes(); toast("지금 "+cutWord()+"을 그대로 쓸게요.");});
         const rg=c.querySelector(".s-regen");
         if(rg)rg.addEventListener("click",ev=>{ev.stopPropagation(); selectedSceneId=s.id; highlightOn=true;
           c.classList.add("sel"); updateHighlight(); renderCuts();
@@ -1084,16 +1114,43 @@
         if(genb)genb.addEventListener("click",ev=>{ev.stopPropagation();
           if(selectedSceneId!==s.id)selectScene(s.id);
           splitTarget=null; openCutOpts("gen",genb);});
-        c.querySelector(".edit").addEventListener("click",ev=>{ev.stopPropagation();
+        const eb=c.querySelector(".edit"); if(eb)eb.addEventListener("click",ev=>{ev.stopPropagation();
           editingSceneId=s.id;renderScenes();
           requestAnimationFrame(()=>{const t=scenesBody.querySelector('.scene.card[data-id="'+s.id+'"] .title.ed');if(t)t.focus();});});
-        c.addEventListener("click",e=>{if(e.target.closest(".sstatus")||e.target.closest(".sc-act"))return;if((window.getSelection()+"").trim().length)return;selectScene(s.id);});
+        c.addEventListener("click",e=>{if(e.target.closest(".sstatus")||e.target.closest(".sc-act"))return;if(!c.contains(e.target)||e.target.closest(".sr-more"))return;edRead=false;foldIds.delete(s.id);selectScene(s.id,true);scrollEditorToScene();});
       }
       wrap.appendChild(c);
       goneList.filter(g=>g.after===s.id).forEach(g=>wrap.appendChild(goneCard(g)));
     });
-    scenesBody.innerHTML="";scenesBody.appendChild(wrap);
+    const top=scenesBody.scrollTop; scenesBody.innerHTML="";scenesBody.appendChild(wrap); scenesBody.scrollTop=top;
+    applyFolds(); if(bootInitDone){ renderThings(); if(!edRead)markRow(true); }
     stSoon();
+  }
+  // 제목에서 장소와 시간을 나눈다: "아비스-7 통제실 / 밤" → ["아비스-7 통제실","밤"]
+  function slugTime(s){ const t=stripSlug(s.title||""), m=/^(.*\S)\s+[\/–—-]\s+(\S.*)$/.exec(t); return m?[m[1],m[2]]:[t,""]; }
+  // 리스트의 작은 그림: 첫 컷 그림 → 없으면 장소 그림
+  function scenePic(s){ const c=(cutsByScene[s.id]||[]).find(x=>!x.off&&tlPic(x)); if(c)return frameDataURI(tlPic(c)); const l=sceneAssets(s).loc; return l&&l.img||""; }
+  // 요약이 어느 글을 보고 쓴 것인지(sumOf)를 적어 두고, 그 뒤 글이 바뀌면 요약이 낡은 것으로 본다
+  function sumOld(s){ if(!s.summary||s.src==null)return false;
+    if(!s.sumOf||s.sumOf.t!==s.summary)s.sumOf={t:s.summary,src:s.sumOf||s.base==null?s.src:s.base};
+    return cmpKey(s.sumOf.src)!==cmpKey(s.src); }
+  function sumTask(s){ return ctasks.find(t=>t.kind==="sceneinfo"&&t.sceneId===s.id&&(t.status==="draft"||t.status==="pending")); }
+  async function delegateSummary(list){
+    if(!(await ctNeedCloud()))return; saveActiveFromUI(); persistLocal(); const doc=active(), ep=epLabel(doc);
+    for(const sc of list)await ctAdd({kind:"sceneinfo",projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:doc.id,docLabel:ep,
+      sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),
+      title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+scNo(sc.number)+" 요약 다시 쓰기",
+      guide:"장면 글이 바뀌어 요약이 낡았다. 바뀐 글을 읽고 summary(무슨 일이 일어나는지 한 문장, 40자 안팎)와 description(2문장 이내 핵심)만 새로 쓴다. 제목·인물·장소는 내지 않는다.",
+      prompt:"다음 장면 글의 요약을 다시 써줘:\n「"+sc.src+"」",
+      output:"JSON 객체 {\"summary\", \"description\"}"});
+    renderScenes();
+  }
+  // 리스트에서 지금 장면 표시. 읽는 중에는 읽는 자리, 쓰는 중에는 고른 장면
+  function markRow(show){
+    const id=edRead?(scenes[Math.max(0,rdAt)]||{}).id:stId; let row=null;
+    scenesBody.querySelectorAll(".srow").forEach(r=>{ const on=r.dataset.id===id; r.classList.toggle("cur",on); r.classList.toggle("open",on&&!edRead); if(on)row=r; });
+    if(show&&row){ const b=scenesBody.getBoundingClientRect(), r=row.getBoundingClientRect(); if(r.bottom>b.bottom-8)scenesBody.scrollTop+=r.bottom-b.bottom+8; else if(r.top<b.top+8)scenesBody.scrollTop-=b.top+8-r.top; }
+    return row;
   }
   function selectScene(id,fromCut){
     if(fromCut){selectedSceneId=id;highlightOn=true;}
@@ -8517,26 +8574,39 @@
     navSync(); renderThings(); if(mpView&&mpView!=="plan"&&!$("#mpage").contains(document.activeElement)&&!vdPlay)renderMp(); }); }
   function stFromCursor(){
     const p=editor.selectionStart, i=textBlocks(editor.value).findIndex(b=>p>=b.start&&p<b.end);
-    if(i>=0&&scenes[i]&&scenes[i].id!==stId){ stId=scenes[i].id; renderThings(); }
+    if(i<0||!scenes[i])return; const id=scenes[i].id, moved=id!==stId||edRead;
+    if(foldIds.delete(id))applyFolds();
+    if(moved){ stId=id; edRead=false; renderThings(); updateHighlight(); markRow(true); }
   }
   // 소품 칸은 '＋ 소품'을 눌렀을 때만 열린다(stPropFor = 적는 중인 장면). 다른 곳을 누르면 적던 것을 넣고 닫는다.
-  let stPropFor=null;
-  function stPropAdd(inp){ const sc=scenes.find(x=>x.id===stPropFor), v=assetNames(inp.value); inp.value="";
-    if(sc&&v.length){ setSceneProps(sc,[...new Set(sceneProps(sc).concat(v))]); persistLocal(); } }
+  // 인물·장소·소품은 글에 없는 정보라 장면에서 바로 넣고 뺀다. 인물·장소를 직접 고치면 글에서 다시 채우지 않는다(auto 지움).
+  let stPropFor=null, stKind="prop";
+  const stBox=$("#scn-things");
+  const castRaw=sc=>String(sc.characters||"").split(/(?:[,，·、\/]|\s및\s|\s와\s|\s과\s)(?![^(]*\))/).map(n=>n.trim()).filter(Boolean);
+  function stPut(sc,k,names,on){
+    if(k==="prop"){ const cur=sceneProps(sc); setSceneProps(sc,on?[...new Set(cur.concat(names))]:cur.filter(n=>!names.includes(n))); }
+    else { delete sc.auto; if(k==="loc")sc.location=on?names.join(", "):""; else sc.characters=(on?castRaw(sc).concat(names.filter(n=>!assetNames(sc.characters).includes(n))):castRaw(sc).filter(r=>!names.includes(assetNames(r)[0]||r))).join(", "); }
+    const w=scenesBody.querySelector('.srow[data-id="'+sc.id+'"] .sr-who'); if(w)w.textContent=assetNames(sc.characters).join(", ");
+    lastSyncSig=syncSig(active()); persistLocal(); }
+  function stPropAdd(inp){ const sc=scenes.find(x=>x.id===stPropFor), raw=inp.value.trim(), v=stKind==="loc"?(raw?[raw]:[]):assetNames(raw); inp.value="";
+    if(sc&&v.length)stPut(sc,stKind,v,true); }
   function renderThings(){
-    const box=$("#scn-things"), typing=box&&document.activeElement&&document.activeElement.id==="st-prop"; if(!box||typing&&document.activeElement.value)return;
-    if(selectedSceneId!==stSel){ stSel=selectedSceneId; if(stSel)stId=stSel; }
-    const sc=scenes.find(x=>x.id===stId)||scenes[0]; box.hidden=!sc; if(!sc)return; stId=sc.id;
-    const chip=(k,n,x)=>{ const a=assetMatch(assetList(k),n);
-      return '<span class="st-chip'+(a?"":" miss")+'"><button data-st="'+k+'" data-n="'+fpA(n)+'" title="'+(a?"자산에서 열기":"아직 자산에 없어요. 누르면 등록해요")+'">'+(a?(a.img?'<img src="'+a.img+'" alt="">':''):"＋ ")+esc(n)+'</button>'+(x?'<button class="x" data-stx="'+fpA(n)+'" title="이 장면에서 빼기">×</button>':'')+'</span>'; };
-    const row=(l,h)=>'<div class="st-row"><span class="k">'+l+'</span><div class="v">'+h+'</div></div>', none='<span class="st-none">없음</span>';
-    const miss=scMissing(sc), tm=scTime(sc), props=sceneProps(sc), adding=stPropFor===sc.id;
-    box.innerHTML='<div class="st-h"><span>이 장면에 나오는 것</span><span class="no">'+scNo(sc.number)+'</span></div>'+
-      row("인물",assetNames(sc.characters).map(n=>chip("char",n)).join("")||none)+
-      row("장소",((sc.location||"").trim()?chip("loc",sc.location.trim()):none)+(tm?'<span class="st-time">'+esc(tm)+'</span>':''))+
-      (props.length||adding?row("소품",props.map(n=>chip("prop",n,true)).join("")+(adding?'<input id="st-prop" placeholder="소품 적고 Enter" autocomplete="off">':'<button class="st-add" data-stadd="1">＋ 추가</button>')):'<button class="st-add" data-stadd="1">＋ 소품 추가</button>')+
+    const box=stBox, typing=document.activeElement&&document.activeElement.id==="st-prop"&&box.contains(document.activeElement); if(typing&&document.activeElement.value)return;
+    if(selectedSceneId!==stSel){ stSel=selectedSceneId; if(stSel){ stId=stSel; edRead=false; } }
+    const sc=scenes.find(x=>x.id===stId)||scenes[0]; if(sc)stId=sc.id;
+    const row=markRow(), slot=row&&row.classList.contains("open")&&row.querySelector(".sr-things");
+    box.hidden=!slot; if(!slot){ if(!box.isConnected)document.body.appendChild(box); return; }
+    if(box.parentNode!==slot)slot.appendChild(box);
+    const chip=(k,n)=>{ const a=assetMatch(assetList(k),n);
+      return '<span class="st-chip'+(a?"":" miss")+'"'+(a&&a.img?' data-aspv="1"':'')+'><button data-st="'+k+'" data-n="'+fpA(n)+'" title="'+(a?"자산에서 열기":"아직 자산에 없어요. 누르면 등록해요")+'">'+(a?(a.img?'<img src="'+a.img+'" alt="">':''):"＋ ")+esc(n)+'</button><button class="x" data-stx="'+fpA(n)+'" data-k="'+k+'" title="이 장면에서 빼기">×</button></span>'; };
+    const W={char:"인물",loc:"장소",prop:"소품"}, open=k=>stPropFor===sc.id&&stKind===k;
+    const row2=(k,names,extra)=>'<div class="st-row"><span class="k">'+W[k]+'</span><div class="v">'+names.map(n=>chip(k,n)).join("")+(extra||"")+
+      (open(k)?'<input id="st-prop" list="st-dl" placeholder="'+W[k]+' 적고 Enter" autocomplete="off"><datalist id="st-dl">'+assetList(k).filter(x=>!names.includes(x.name)).map(x=>'<option value="'+fpA(x.name)+'">').join("")+'</datalist>'
+        :k==="loc"&&names.length?'':'<button class="st-add" data-stadd="'+k+'" title="'+W[k]+' 추가">＋</button>')+'</div></div>';
+    const miss=scMissing(sc), loc=(sc.location||"").trim();
+    box.innerHTML=row2("char",assetNames(sc.characters))+row2("loc",loc?[loc]:[])+row2("prop",sceneProps(sc))+
       (miss.length?'<button class="st-reg" data-streg="1">'+miss.length+'개 자산에 등록</button>':'');
-    if(typing&&adding)$("#st-prop").focus();
+    if(typing&&stPropFor===sc.id)$("#st-prop").focus();
   }
 
   /* ----- 영상 생성 (노드 방식, 2026-12-22) -----
@@ -8944,8 +9014,8 @@
     const st=$("#scn-things"), cur=()=>scenes.find(x=>x.id===stId);
     st.addEventListener("click",e=>{
       const sc=cur(); if(!sc)return; let b;
-      if(e.target.closest("[data-stadd]")){ stPropFor=sc.id; renderThings(); const i=$("#st-prop"); if(i)i.focus(); return; }
-      if(b=e.target.closest("[data-stx]")){ setSceneProps(sc,sceneProps(sc).filter(n=>n!==b.dataset.stx)); persistLocal(); renderThings(); }
+      if(b=e.target.closest("[data-stadd]")){ stPropFor=sc.id; stKind=b.dataset.stadd; renderThings(); const i=$("#st-prop"); if(i)i.focus(); return; }
+      if(b=e.target.closest("[data-stx]")){ stPut(sc,b.dataset.k,[b.dataset.stx],false); renderThings(); }
       else if(b=e.target.closest("[data-st]")){ const k=b.dataset.st, a=assetMatch(assetList(k),b.dataset.n); if(a)aeOpen(k,a.id); else { regAll([[k,b.dataset.n]]); toast("'"+b.dataset.n+"'을(를) 자산에 등록했어요. 다시 누르면 열려요."); } }
       else if(e.target.closest("[data-streg]"))regAll(scMissing(sc));
     });
@@ -8956,7 +9026,9 @@
     const propClose=()=>{ if(stPropFor&&!(document.activeElement&&document.activeElement.id==="st-prop")){ stPropFor=null; renderThings(); } };
     st.addEventListener("focusout",e=>{ if(e.target.id!=="st-prop")return; stPropAdd(e.target); if(!st.contains(e.relatedTarget))setTimeout(propClose,0); });
     st.addEventListener("click",()=>setTimeout(propClose,0));
-    ["click","keyup"].forEach(k=>editor.addEventListener(k,stFromCursor));
+    ["click","keyup"].forEach(k=>editor.addEventListener(k,e=>{ if(k==="click"&&foldHit){ foldHit=false; return; } if(k==="keyup"&&/^(Control|Shift|Alt|Meta)$/.test(e.key))return; stFromCursor(); }));
+    $("#ed-aa").addEventListener("click",e=>{ e.stopPropagation(); $("#ed-aapop").hidden=!$("#ed-aapop").hidden; });
+    document.addEventListener("click",e=>{ if(!e.target.closest("#ed-aapop"))$("#ed-aapop").hidden=true; });
 
     // 어떤 화면이 열리고 닫히든 탭 줄·메뉴 표시를 맞춘다
     const mo=new MutationObserver(navSync);
