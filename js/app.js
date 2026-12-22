@@ -577,7 +577,7 @@
     editor.setFolds(ok?scenes.map(s=>({shut:foldIds.has(s.id),sum:s.summary||""})):null);
   }
   function setRead(on){ if(edRead===on)return; edRead=on; if(on&&highlightOn){ selectedSceneId=null; highlightOn=false; } editor.setDim(null); renderThings(); if(!on)updateHighlight(); }
-  function readAt(){ rdRaf=0; const k=editor.stickHead(); if(k!==rdAt){ rdAt=k; if(edRead&&scenes.length){ stId=scenes[Math.max(0,k)].id; renderThings(); markRow(true); } } }
+  function readAt(){ rdRaf=0; editor.stickHead(); const y=editor.scrollTop, k=editor.headAt(y+Math.min(y,editor.clientHeight*.35)); if(k!==rdAt){ rdAt=k; if(edRead&&scenes.length){ stId=scenes[Math.max(0,k)].id; renderThings(); markRow(true); } } }
   editor.addEventListener("scroll",()=>{ if(!rdRaf)rdRaf=requestAnimationFrame(readAt); });
   editor.addEventListener("wheel",()=>setRead(true),{passive:true});
   // 제목 줄 왼쪽 화살표: 접기·펴기 (커서는 건드리지 않는다)
@@ -590,7 +590,10 @@
   function scrollEditorToScene(){
     requestAnimationFrame(()=>{
       const sc=highlightOn&&scenes.find(s=>s.id===selectedSceneId), r=sc&&sceneRange(sc), m=r&&editor.lineAt(r.start); if(!m)return;
-      m.classList.remove("stk"); const target=editor.headTop(m);
+      // 장면을 편집기 가운데에 놓는다. 화면보다 긴 장면은 제목이 위에서 1/5쯤에 오게 한다
+      m.classList.remove("stk"); const top=editor.headTop(m), H=editor.clientHeight; let n=m, end=m;
+      while((n=n.nextElementSibling)&&!n.classList.contains("k-head"))if(!n.matches(".k-blank,.hid"))end=n;
+      const target=Math.max(0,top-Math.max(H*.2,(H-(end.offsetTop+end.offsetHeight-top))/2)); editor.stickHead();
       try{ editor.scrollTo({top:target,behavior:"smooth"}); }
       catch(_){ editor.scrollTop=target; }
     });
@@ -1015,7 +1018,8 @@
     const W={char:"인물",loc:"장소",prop:"소품"}, open=k=>stPropFor===s.id&&stKind===k, loc=(s.location||"").trim(), props=sceneProps(s);
     const add=(k,t)=>'<button class="madd" data-stadd="'+k+'" title="'+W[k]+' 추가">＋'+(t||"")+'</button>';
     const row=(k,names,chips,more)=>'<div class="mrow"><span class="mk">'+W[k]+'</span><span class="mchips">'+chips+
-      (open(k)?'<input id="st-prop" list="st-dl" placeholder="'+W[k]+' 적고 Enter" autocomplete="off"><datalist id="st-dl">'+assetList(k).filter(x=>!names.includes(x.name)).map(x=>'<option value="'+fpA(x.name)+'">').join("")+'</datalist>':k==="loc"&&names.length?'':add(k))+(more||"")+'</span></div>';
+      // 한 줄 글칸은 textarea로 둔다. input이면 브라우저가 로그인 이메일을 저절로 채워 넣는다(2026-12-22)
+      (open(k)?'<span class="mpick"><textarea id="st-prop" rows="1" spellcheck="false" placeholder="'+W[k]+' 이름"></textarea><span class="mpop">'+assetList(k).filter(x=>x.name&&!names.includes(x.name)).map(x=>'<button data-stpick="'+fpA(x.name)+'">'+(x.img?'<img src="'+x.img+'" alt="">':'<i></i>')+'<span>'+esc(x.name)+'</span></button>').join("")+'</span></span>':k==="loc"&&names.length?'':add(k))+(more||"")+'</span></div>';
     const cast=castRaw(s), showProp=props.length||open("prop");
     return '<div class="smeta"><div class="minfo">'+row("loc",loc?[loc]:[],loc?metaChip("loc",loc):"")+
       row("char",assetNames(s.characters),cast.map(n=>metaChip("char",assetNames(n)[0]||n,n)).join(""),showProp?"":add("prop"," 소품"))+
@@ -1110,7 +1114,7 @@
         const eb=c.querySelector(".edit"); if(eb)eb.addEventListener("click",ev=>{ev.stopPropagation();
           editingSceneId=s.id;renderScenes();
           requestAnimationFrame(()=>{const t=scenesBody.querySelector('.scene.card[data-id="'+s.id+'"] .title.ed');if(t)t.focus();});});
-        c.addEventListener("click",e=>{if(e.target.closest(".sstatus")||e.target.closest(".sc-act"))return;if(!c.contains(e.target)||e.target.closest(".sask-btns,.mchips button,.mchips input"))return;edRead=false;foldIds.delete(s.id);selectScene(s.id,true);scrollEditorToScene();});
+        c.addEventListener("click",e=>{if(e.target.closest(".sstatus")||e.target.closest(".sc-act"))return;if(!c.contains(e.target)||e.target.closest(".sask-btns,.mchips button,.mpick"))return;edRead=false;foldIds.delete(s.id);selectScene(s.id,true);scrollEditorToScene();});
       }
       wrap.appendChild(c);
       goneList.filter(g=>g.after===s.id).forEach(g=>wrap.appendChild(goneCard(g)));
@@ -1118,7 +1122,7 @@
     // 이름을 적는 중에 다시 그려져도 적던 글과 커서를 지킨다
     const inp=scenesBody.querySelector("#st-prop"), typing=inp&&document.activeElement===inp?inp.value:null, top=scenesBody.scrollTop;
     stDraw=true; scenesBody.innerHTML="";scenesBody.appendChild(wrap); scenesBody.scrollTop=top; stDraw=false;
-    if(typing!=null){ const i=$("#st-prop"); if(i){ i.value=typing; i.focus({preventScroll:true}); } }
+    if(typing!=null){ const i=$("#st-prop"); if(i){ i.value=typing; stFilter(i); i.focus({preventScroll:true}); } }
     applyFolds(); if(bootInitDone){ renderThings(); if(!edRead)markRow(true); }
     stSoon();
   }
@@ -8555,8 +8559,11 @@
     if(k==="prop"){ const cur=sceneProps(sc); setSceneProps(sc,on?[...new Set(cur.concat(names))]:cur.filter(n=>!names.includes(n))); }
     else { delete sc.auto; if(k==="loc")sc.location=on?names.join(", "):""; else sc.characters=(on?castRaw(sc).concat(names.filter(n=>!assetNames(sc.characters).includes(n))):castRaw(sc).filter(r=>!names.includes(assetNames(r)[0]||r))).join(", "); }
     lastSyncSig=syncSig(active()); persistLocal(); renderScenes(); }
-  function stPropAdd(inp){ const sc=scenes.find(x=>x.id===stPropFor), raw=inp.value.trim(), v=stKind==="loc"?(raw?[raw]:[]):assetNames(raw); inp.value="";
+  function stPropAdd(inp){ const sc=scenes.find(x=>x.id===stPropFor), raw=inp.value.replace(/\s*\n\s*/g,", ").trim(), v=stKind==="loc"?(raw?[raw]:[]):assetNames(raw); inp.value="";
     if(sc&&v.length)stPut(sc,stKind,v,true); }
+  // 적은 글자가 들어 있는 이름만 목록에 남긴다
+  function stFilter(inp){ const q=inp.value.trim().toLowerCase(), pop=inp.nextElementSibling; let n=0;
+    pop.querySelectorAll("button").forEach(b=>{ b.classList.remove("on"); b.hidden=!b.dataset.stpick.toLowerCase().includes(q); if(!b.hidden)n++; }); pop.hidden=!n; }
   // 지금 장면(stId)을 고른 장면과 맞추고 카드에 표시한다
   function renderThings(){
     if(selectedSceneId!==stSel){ stSel=selectedSceneId; if(stSel){ stId=stSel; edRead=false; } }
@@ -8956,22 +8963,26 @@
     mp.addEventListener("dragleave",e=>{ const c=e.target.closest("[data-vn]"); if(c&&!c.contains(e.relatedTarget))c.classList.remove("drop"); });
     mp.addEventListener("drop",e=>{ if(mpView!=="video"||!e.dataTransfer.files.length)return; e.preventDefault(); undrop(); const id=nodeAt(e.target); if(id)vdAdd(id,e.dataTransfer.files); else toast("영상 파일을 영상 칸 위에 놓아 주세요."); });
 
-    const st=scenesBody, pick=k=>{ const i=$("#st-prop"); if(i)i.focus(); };
+    const st=scenesBody, pick=k=>{ const i=$("#st-prop"); if(i){ stFilter(i); i.focus({preventScroll:true}); const p=i.parentNode.querySelector(".mpop"); if(!p.hidden)p.scrollIntoView({block:"nearest"}); } };
+    st.addEventListener("mousedown",e=>{ if(e.target.closest(".mpop"))e.preventDefault(); });   // 목록을 눌러도 글칸의 커서를 지킨다
+    st.addEventListener("input",e=>{ if(e.target.id==="st-prop")stFilter(e.target); });
     st.addEventListener("click",e=>{
       let b=e.target.closest(".mchips button"); const sc=b&&scenes.find(x=>x.id===b.closest(".scene.card").dataset.id); if(!sc)return;
       if(b.dataset.stadd){ stPropFor=sc.id; stKind=b.dataset.stadd; renderScenes(); pick(); }
+      else if(b.dataset.stpick){ const i=$("#st-prop"); if(i){ i.value=""; stPut(sc,stKind,[b.dataset.stpick],true); if(stKind==="loc"){ stPropFor=null; renderScenes(); } else pick(); } }
       else if(b.dataset.stx)stPut(sc,b.dataset.k,[b.dataset.stx],false);
       else { const k=b.dataset.st, a=assetMatch(assetList(k),b.dataset.n); if(a)aeOpen(k,a.id); else { regAll([[k,b.dataset.n]]); toast("'"+b.dataset.n+"'을(를) 자산에 등록했어요. 다시 누르면 열려요."); } }
     });
     st.addEventListener("keydown",e=>{ if(e.target.id!=="st-prop"||e.isComposing)return;
-      if(e.key==="Enter"){ e.preventDefault(); stPropAdd(e.target); pick(); }
+      const on=st.querySelector(".mpop .on");
+      if(e.key==="Enter"){ e.preventDefault(); if(on)on.click(); else { stPropAdd(e.target); pick(); } }
+      else if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); const l=[...st.querySelectorAll(".mpop button:not([hidden])")], i=l.indexOf(on)+(e.key==="ArrowDown"?1:-1);
+        if(on)on.classList.remove("on"); if(l[i]){ l[i].classList.add("on"); l[i].scrollIntoView({block:"nearest"}); } }
       else if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); e.target.value=""; e.target.blur(); } });
     // 다른 곳을 누르면 적던 것을 넣고 닫는다. 누르는 중인 버튼이 다시 그려져 클릭이 사라지지 않게 클릭이 끝난 뒤에 닫는다
     st.addEventListener("focusout",e=>{ if(stDraw||e.target.id!=="st-prop")return; const inp=e.target;
       setTimeout(()=>{ if(document.activeElement===inp||!inp.isConnected)return; const v=inp.value; stPropAdd(inp); if(document.activeElement&&document.activeElement.id==="st-prop")return; stPropFor=null; if(!v||!inp.isConnected)renderScenes(); },150); });
     ["click","keyup"].forEach(k=>editor.addEventListener(k,e=>{ if(k==="click"&&foldHit){ foldHit=false; return; } if(k==="keyup"&&/^(Control|Shift|Alt|Meta)$/.test(e.key))return; stFromCursor(); }));
-    $("#ed-aa").addEventListener("click",e=>{ e.stopPropagation(); $("#ed-aapop").hidden=!$("#ed-aapop").hidden; });
-    document.addEventListener("click",e=>{ if(!e.target.closest("#ed-aapop"))$("#ed-aapop").hidden=true; });
 
     // 어떤 화면이 열리고 닫히든 탭 줄·메뉴 표시를 맞춘다
     const mo=new MutationObserver(navSync);
