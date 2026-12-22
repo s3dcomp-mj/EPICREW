@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261222x2">
-<script src="js/theme.js?v=20261222x2"></script>
+<link rel="stylesheet" href="css/style.css?v=20261222x3">
+<script src="js/theme.js?v=20261222x3"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -363,7 +363,8 @@
                 <div class="sse-imgp">
                   <div class="sse-imgp-head"><span class="sse-prompt-title">프롬프트</span><span class="sse-prompt-sub">스토리보드 그림용 · 영어</span><span class="sse-imgp-sp"></span>
                     <button class="sse-imgp-btn" id="sse-imgp-copy">복사</button><button class="sse-imgp-btn" id="sse-imgp-make">만들기</button></div>
-                  <textarea id="sse-imgp" rows="4" placeholder="아직 없어요. ‘만들기’를 누르거나 직접 적어 주세요. 그림 생성할 때 이 프롬프트를 먼저 써요."></textarea>
+                  <div class="ap-th" id="sse-th" hidden></div>
+                  <div class="ap none"><div class="ap-v"></div><textarea id="sse-imgp" rows="4" placeholder="아직 없어요. ‘만들기’를 누르거나 직접 적어 주세요. @를 치면 인물·장소를 부를 수 있어요."></textarea></div>
                   <div class="sse-imgp-fix" id="sse-imgp-fix" hidden></div>
                 </div>
                 <div class="sse-prompt collapsed" id="sse-prompt-sec">
@@ -378,7 +379,7 @@
                     </div>
                   </div>
                   <div class="sse-prompt-body" id="sse-prompt-body">
-                    <textarea id="sse-prompt" rows="4" readonly></textarea>
+                    <div class="ap none"><div class="ap-v"></div><textarea id="sse-prompt" rows="4" readonly></textarea></div>
                     <div class="sse-prompt-note" id="sse-prompt-note">의도(설명·사이즈·카메라·룩)를 바탕으로 자동 조립된 프롬프트입니다.</div>
                   </div>
                 </div>
@@ -849,13 +850,13 @@
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261222x2"></script>
-<script src="js/cloud.js?v=20261222x2"></script>
+<script src="js/store.js?v=20261222x3"></script>
+<script src="js/cloud.js?v=20261222x3"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261222x2";
+  var ASSET_V="20261222x3";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
