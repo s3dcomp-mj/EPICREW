@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261220ts">
-<script src="js/theme.js?v=20261220ts"></script>
+<link rel="stylesheet" href="css/style.css?v=20261222n1">
+<script src="js/theme.js?v=20261222n1"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -173,8 +173,10 @@
         <button class="trail-ic" data-rail="home" title="홈으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.2 12 4l9 7.2"/><path d="M5 9.8V20h14V9.8"/><path d="M9.5 20v-5h5v5"/></svg></button>
         <button class="trail-ic" data-rail="index" title="작품 홈"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9h17M9 9v11.5"/></svg></button>
         <button class="trail-ic" data-rail="scn" title="스토리"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10.5h18M7.5 6 6 10.5M12.5 6 11 10.5M17.5 6 16 10.5"/></svg></button>
-        <button class="trail-ic" data-rail="assets" title="자산 · 인물과 장소"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></button>
+        <button class="trail-ic" data-rail="board" title="스토리보드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></button>
+        <button class="trail-ic" data-rail="assets" title="자산"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></button>
         <button class="trail-ic" data-rail="looks" title="룩 가이드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg></button>
+        <button class="trail-ic" data-rail="video" title="영상 생성"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg></button>
         <button class="trail-ic" data-rail="files" title="어셋"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
         <button class="trail-ic" data-rail="refs" title="레퍼런스"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></button>
         <button class="trail-ic" data-rail="trash" title="휴지통"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg></button>
@@ -246,6 +248,7 @@
         <span class="picon" data-panel="scenes" data-side="left">🎬</span>
       </div>
       <div class="collabel">장면 리스트 <span class="num" id="cl-scenes">0</span></div>
+      <div id="scn-things" hidden></div>
       <div class="pbody" id="scenes-body">
         <div class="empty">
           <div class="big">아직 분석된 장면이 없습니다</div>
@@ -310,7 +313,7 @@
         <div class="pp-look" id="pp-look"></div>
       </div>
       <div class="pp-section">
-        <div class="pp-sec-title">자산 · 인물과 장소 <span class="pp-sec-sub">한 번 정해 두면 그 이름이 나오는 장면의 컷·그림에 자동으로 붙어요</span></div>
+        <div class="pp-sec-title">자산 <span class="pp-sec-sub">한 번 정해 두면 그 이름이 나오는 장면의 컷·그림에 자동으로 붙어요</span></div>
         <div class="pp-assets" id="pp-assets"></div>
       </div>
       <div class="pp-section gone">
@@ -326,7 +329,11 @@
     </div>
   </div>
 
+  <div id="vtabs" role="tablist"></div>
+  <div id="mpage"></div>
+
   <div id="sw">
+    <div class="sc-chips" id="sw-chips"></div>
     <datalist id="sf-time"><option value="새벽"></option><option value="아침"></option><option value="낮"></option><option value="정오"></option><option value="오후"></option><option value="황혼(골든아워)"></option><option value="일몰"></option><option value="밤"></option><option value="심야"></option></datalist>
     <datalist id="sf-weather"><option value="맑음"></option><option value="흐림"></option><option value="비"></option><option value="소나기"></option><option value="눈"></option><option value="안개"></option><option value="바람"></option><option value="폭풍"></option></datalist>
     <datalist id="sf-aspect"><option value="2.39:1 (시네마스코프)"></option><option value="1.85:1"></option><option value="16:9"></option><option value="9:16 (세로)"></option><option value="4:3"></option><option value="1:1"></option><option value="21:9"></option></datalist>
@@ -891,13 +898,13 @@
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261220ts"></script>
-<script src="js/cloud.js?v=20261220ts"></script>
+<script src="js/store.js?v=20261222n1"></script>
+<script src="js/cloud.js?v=20261222n1"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261220ts";
+  var ASSET_V="20261222n1";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
