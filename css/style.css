@@ -214,16 +214,18 @@
   .pbody::-webkit-scrollbar-thumb:hover{background:#383838;}
 
   .editor-wrap{position:relative;height:100%;}
-  /* 시나리오 글은 읽기 편한 폭(46em, 14px 기준 약 644px)으로 가운데. 편집기 글자 크기를 바꾸면 폭도 같이 바뀜 */
+  /* 시나리오 글은 읽기 편한 폭(46em)까지. 왼쪽 정렬일 때는 왼쪽에 붙이고(.al-left), 가운데·오른쪽 정렬은 가운데에 둔다.
+     #editor(투명한 글칸, 커서)와 .editor-hl(보이는 글)은 글자 크기·폭·줄 높이가 똑같아야 커서가 제자리에 보인다.
+     그래서 .editor-hl 안에서는 줄마다 font-size·굵기·자간을 바꾸지 말 것. */
   .editor-hl,#editor{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;box-sizing:border-box;
     font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:2.34;font-weight:400;
     letter-spacing:-.01em;padding:18px max(18px, calc((100% - 46em) / 2)) 60px;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;tab-size:22px;-moz-tab-size:22px;}
-  .editor-hl{z-index:1;color:var(--text);pointer-events:none;overflow-y:scroll;overflow-x:hidden;user-select:none;}
-  .editor-hl::-webkit-scrollbar{width:10px;}
-  .editor-hl::-webkit-scrollbar-thumb,.editor-hl::-webkit-scrollbar-track{background:transparent;}
+  .editor-wrap.al-left .editor-hl,.editor-wrap.al-left #editor{padding-left:24px;padding-right:max(18px, calc(100% - 46em - 24px));}
+  .editor-hl{z-index:1;color:var(--text);pointer-events:none;overflow-y:scroll;overflow-x:hidden;user-select:none;
+    scrollbar-width:thin;scrollbar-color:transparent transparent;}
   .editor-hl .dim{opacity:.35;}
-  .editor-hl .shl{color:var(--text);font-weight:400;font-size:calc(1em + 3px);}
-  .editor-hl .note{font-size:calc(1em - 1px);color:var(--text);}
+  .editor-hl .shl{color:var(--text);-webkit-text-stroke:.35px currentColor;}   /* 장면 제목: 글자 폭이 안 변하는 방법으로만 또렷하게 */
+  .editor-hl .note{color:var(--muted);}
   .editor-hl .hr{display:inline-block;width:100%;height:1px;vertical-align:middle;
     background:repeating-linear-gradient(90deg,var(--muted-2) 0 7px,transparent 7px 14px);}
   #editor{z-index:2;resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--text);
@@ -297,6 +299,9 @@
   .scene .minfo .mrow{font-size:14px;color:var(--text);line-height:1.45;display:flex;gap:7px;align-items:center;}
   .scene .minfo .mrow .mk{color:var(--muted-2);flex:0 0 auto;font-size:14px;font-weight:400;letter-spacing:.02em;
     min-width:46px;padding-top:1px;}
+  .scene .mchips{display:flex;flex-wrap:wrap;gap:6px;min-width:0;}
+  .scene .mchips .as-chip{max-width:100%;}
+  .scene .mchip-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .scene-actions{display:flex;gap:8px;margin-top:13px;padding-top:0;border-top:0;}
   .sc-act{flex:1;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);
     color:var(--text-2);font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;display:inline-flex;
@@ -1032,7 +1037,8 @@
   .scene .no{font-size:14px;font-weight:400;color:var(--text-2);letter-spacing:.02em;font-variant-numeric:tabular-nums;flex:0 0 auto;
     background:#1e1e1e;border:1px solid #2f2f2f;border-radius:7px;padding:3px 8px;line-height:1;}
   .scene .title{font-size:14px;font-weight:400;color:var(--text);line-height:1.4;}
-  .scene .summary{margin-top:10px;font-size:14px;color:var(--text);line-height:1.6;}
+  .scene .summary{margin-top:10px;font-size:14px;color:var(--text);line-height:1.65;}
+  .scene .summary+.desc:not(.ed){margin-top:0;}   /* 요약과 설명이 이어져도 줄 간격이 일정하게 */
   .scene .desc{margin-top:7px;font-size:14px;color:var(--text);line-height:1.65;}
   .iconbtn.edit{color:var(--muted-2);}
   .iconbtn.edit:hover{color:var(--accent-2);border-color:var(--accent-line);}
@@ -1623,6 +1629,7 @@
   #as-pv div{padding:5px 3px 0;color:var(--text-2);}
   #as-pv div:empty{display:none;}
   #as-pv img{display:block;max-width:min(420px,calc(100vw - 30px));max-height:min(420px,60vh);border-radius:7px;}
+  #as-pv.sm img{max-width:260px;max-height:260px;}
   .as-th{display:inline-block;width:18px;height:18px;border-radius:50%;overflow:hidden;background:var(--panel);flex:none;}
   .as-chip.loc .as-th{border-radius:4px;}
   .as-th img,.as-th svg{width:100%;height:100%;object-fit:cover;display:block;}

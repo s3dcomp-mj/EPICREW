@@ -164,7 +164,7 @@
       const c=e.target.closest&&e.target.closest("[data-aspv]"); if(c===on)return; if(!c){ hide(); return; }
       const im=c.querySelector("img"); if(!im){ hide(); return; }
       if(!pv){ pv=document.createElement("div"); pv.id="as-pv"; pv.innerHTML='<img alt=""><div></div>'; pv.firstChild.addEventListener("load",place); document.body.appendChild(pv); }
-      on=c; pv.firstChild.src=im.src; pv.lastChild.textContent=c.dataset.aspv==="1"?"":c.dataset.aspv; pv.hidden=false; place(); });
+      on=c; pv.classList.toggle("sm",!!c.closest(".scene.card")); pv.firstChild.src=im.src; pv.lastChild.textContent=c.dataset.aspv==="1"?"":c.dataset.aspv; pv.hidden=false; place(); });
     ["mousedown","scroll","wheel"].forEach(k=>document.addEventListener(k,hide,true));
     document.documentElement.addEventListener("mouseleave",hide); }
   /* ===== 프롬프트에 쓰인 자산 표시 (2026-12-22, 탑뷰 방식) =====
@@ -578,6 +578,7 @@
     const r=(highlightOn&&sc)?sceneRange(sc):null;
     if(!r){editorHL.innerHTML=fmtBlock(full);}
     else editorHL.innerHTML='<span class="dim">'+fmtBlock(full.slice(0,r.start))+'</span><span id="hl-active">'+fmtBlock(full.slice(r.start,r.end))+'</span><span class="dim">'+fmtBlock(full.slice(r.end))+'</span>';
+    editorHL.appendChild(document.createTextNode("\n"));   // 글 끝의 빈 줄까지 글칸과 높이를 같게(안 맞으면 맨 아래에서 커서가 어긋남)
     editorHL.scrollTop=editor.scrollTop;
     queueSync();
   }
@@ -608,6 +609,7 @@
     editor.style.fontSize=editorHL.style.fontSize=edStyle.size+"px";
     editor.style.lineHeight=editorHL.style.lineHeight=lh;
     editor.style.textAlign=editorHL.style.textAlign=edStyle.align;
+    editor.parentNode.classList.toggle("al-left",edStyle.align==="left");
     $("#ed-size").textContent=edStyle.size;
     document.querySelectorAll(".etool[data-align]").forEach(b=>b.classList.toggle("on",b.dataset.align===edStyle.align));
     const a=active&&active(); if(a)a.style={...edStyle};
@@ -999,11 +1001,21 @@
     toast("휴지통으로 옮겼어요. 휴지통에서 되살릴 수 있어요.");
   }
 
+  // 장면 카드의 로케이션·등장인물 이름표: 자산에 그림이 있으면 작은 아이콘을 붙이고, 마우스를 올리면 그림이 보인다(data-aspv)
+  function metaChip(name,x,cls){
+    const th=x&&(x.img?'<img src="'+x.img+'" alt="">':(x.svg||''));
+    return '<span class="as-chip'+(cls?" "+cls:"")+(th?"":" sty")+'"'+(x&&x.img?' data-aspv="1"':'')+'>'+(th?'<i class="as-th">'+th+'</i>':'')+'<span class="mchip-t">'+esc(name)+'</span></span>';
+  }
+  function metaCast(str){
+    const cl=(projectCast&&projectCast.chars)||[];
+    // 괄호 안(예: "한서우(당시 25, 회상)")은 나누지 않고 그대로 보여 준다
+    return String(str).split(/(?:[,，·、\/]|\s및\s|\s와\s|\s과\s)(?![^(]*\))/).map(n=>n.trim()).filter(Boolean)
+      .map(n=>metaChip(n,assetMatch(cl,assetNames(n)[0]||n))).join("");
+  }
   function metaRow(s){
     const info=
-      (s.location?'<div class="mrow"><span class="mk">로케이션</span><span>'+esc(s.location)+'</span></div>':'')+
-      (s.characters?'<div class="mrow"><span class="mk">등장인물</span><span>'+esc(s.characters)+'</span></div>':'')+
-      '';
+      (s.location?'<div class="mrow"><span class="mk">로케이션</span><span class="mchips">'+metaChip(s.location,sceneAssets(s).loc,"loc")+'</span></div>':'')+
+      (s.characters?'<div class="mrow"><span class="mk">등장인물</span><span class="mchips">'+metaCast(s.characters)+'</span></div>':'');
     const actions=(s.id===selectedSceneId)?
       '<div class="scene-actions">'+
 
@@ -3635,6 +3647,15 @@
       flex.forEach(k=>widths[k]=Math.max(MIN,widths[k]-deficit*(widths[k]/fs)));}
     clampMax();
   }
+  // 시나리오 편집기와 장면 목록은 5:5. 처음 열 때와 패널을 접거나 펼 때 부른다(경계선을 직접 끌면 그 폭을 따른다).
+  // treeW: 지킬 왼쪽 메뉴 폭. 메뉴를 뺀 나머지를 펼쳐진 칸끼리 똑같이 나눈다.
+  function splitEven(treeW){
+    normalize();
+    const open=["scenario","scenes"].filter(vis); if(!open.length)return;
+    if(!collapsed.tree&&treeW>0&&availWidth()-treeW>=open.length*MIN)widths.tree=treeW;
+    const each=(availWidth()-(collapsed.tree?0:widths.tree))/open.length;
+    open.forEach(k=>widths[k]=each);
+  }
   function clampMax(){
     const E=expandedVisible(); if(E.length<2)return;
     Object.keys(MAXW).forEach(key=>{
@@ -3676,12 +3697,14 @@
     ro.observe(tree);
     window.addEventListener("resize",repositionOverlays);
   })();
+  let treeKeepW=0;
   function toggleFold(key){
     const expandedCount=ORDER.filter(k=>!collapsed[k]).length;
     if(!collapsed[key]&&expandedCount<=1){toast("최소 한 패널은 펼쳐져 있어야 합니다.",true);return;}
+    if(!collapsed.tree)treeKeepW=widths.tree;   // 접기 전 메뉴 폭을 기억했다가 펼 때 되돌림
     collapsed[key]=!collapsed[key];
     if(collapsed[key]&&panelMap[key])panelMap[key].classList.remove("active-pane");
-    normalize(); applyLayout();
+    splitEven(treeKeepW); applyLayout();
     if($("#sw").classList.contains("show"))swReposition();
     if($("#castpage").classList.contains("show"))cstReposition();
   }
@@ -3700,7 +3723,7 @@
     if(r==="looks"){openLookPage();return;}
     if(r==="scn"){navGo("story");return;}
     if(r==="board"||r==="video"){navGo(r);return;}
-    collapsed.tree=false; normalize(); applyLayout();
+    collapsed.tree=false; splitEven(treeKeepW); applyLayout();
     if($("#sw").classList.contains("show"))swReposition();
     treeOpen.add("grp-scn"); renderTree();
   }));
@@ -3759,13 +3782,13 @@
   /* ===== Init ===== */
   requestAnimationFrame(()=>{
     const avail=availWidth();
-    widths.tree=avail*0.18; widths.scenario=avail*0.46; widths.scenes=avail*0.36;
+    widths.tree=avail*0.18; widths.scenario=widths.scenes=avail*0.41;
     // 첫 스토리 생성 (저장된 작업이 있으면 복원)
     initProjects();
     treeOpen.add("grp-scn"); treeOpen.add(activeId);
     // 예전 버전이 넣어 두던 샘플 데이터를 한 번 정리한다 (사용자가 만든 내용은 건드리지 않음)
     cleanSampleData();
-    normalize(); renderTree(); applyLayout(); loadActiveIntoUI(); applyEdStyle(); updateHighlight();
+    splitEven(); renderTree(); applyLayout(); loadActiveIntoUI(); applyEdStyle(); updateHighlight();
     renderIndex();
     bootInitDone=true;
     setInterval(persistLocal, 4000);
@@ -8400,6 +8423,7 @@
       +(nx.length?'<button class="vt-next'+(nx[2]?" go":"")+'" data-vnext="'+nx[0]+'"><span>'+nx[1]+'</span> →</button>':"");
     document.querySelectorAll("#tree-rail [data-rail]").forEach(b=>b.classList.toggle("on",({scn:"story",board:"board",video:"video"})[b.dataset.rail]===k.sec));
     renderTree(); if(typeof updateAiCtx==="function")updateAiCtx();
+    if(bootInitDone&&on&&k.tab==="scn"&&!editingSceneId)renderScenes();   // 자산에서 바꾼 그림이 장면 카드 이름표에도 바로 보이게
   }
   // 스토리 화면의 '다음 단계' 버튼 → [갈 곳, 글자, 강조]. 할 일이 없으면 [].
   // 기획 → 시나리오 → 스토리보드 순서를 알려 준다. 장면이 없으면 스토리보드로 갈 수 없으니 버튼도 없다.
