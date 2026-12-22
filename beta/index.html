@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>[시험판] SCRIPT WORKSPACE — 스토리 · 장면 · 컷</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
+<link rel="stylesheet" href="css/style.css?v=20261222b1">
+<script src="js/trial.js?v=20261222b1"></script>
+<script src="js/theme.js?v=20261222b1"></script>
+<script>
+  // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
+  try{ var _r=JSON.parse(sessionStorage.getItem(window.EPI_TRIAL?EPI_TRIAL.routeKey:"epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
+</script>
+</head>
+<body>
+
+  <div id="index">
+    <div class="idx-head">
+      <div class="idx-brand">
+        <span class="idx-word"><b>EPI</b><i>CREW</i></span>
+      </div>
+    </div>
+    <div class="idx-body">
+      <div class="idx-hero">
+        <div class="idx-hero-title" id="idx-hero-title">무엇을 만들어 볼까요?</div>
+        <div class="idx-hero-input">
+          <textarea id="idea-home-ta" placeholder="어떤 이야기를 만들고 싶으세요? 한 줄이면 충분해요." rows="1"></textarea>
+          <button id="idea-home-send" aria-label="보내기"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>
+        </div>
+      </div>
+      <main class="idx-main">
+        <div class="idx-sections" id="idx-sections">
+          <!-- 앱이 작품 목록을 그리기 전까지 보이는 자리 표시(renderIndex가 통째로 바꾼다) -->
+          <div class="rp-section idx-loading"><div class="rp-h">내 프로젝트 <span class="idx-loading-msg">불러오는 중…</span></div>
+            <div class="rp-grid"><div class="idx-skel"></div><div class="idx-skel"></div><div class="idx-skel"></div><div class="idx-skel"></div></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="ideapop">
+    <div class="ideapop-panel">
+      <div class="ideapop-head">
+        <span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18 14l.7 1.9L20.5 16l-1.8.6L18 18.5l-.7-1.9L15.5 16l1.8-.6z"/></svg></span>
+        <div class="idea-title">아이디어 스튜디오<small>함께 이야기를 다듬고 로그라인까지.</small></div>
+        <span class="grow"></span>
+        <button class="ideapop-close" id="ideapop-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="idea-log" id="idea-log"></div>
+      <div class="idea-input">
+        <textarea class="idea-ta" id="idea-ta" placeholder="메시지 보내기" rows="1"></textarea>
+        <button class="idea-send" id="idea-send" aria-label="보내기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>
+      </div>
+      <button class="idea-start" id="idea-start">✦ 이 아이디어로 시작하기</button>
+    </div>
+  </div>
+
+  <div id="skilljob">
+    <div class="sj-panel">
+      <div class="sj-head" id="sj-head">스토리보드 덱 만드는 중…</div>
+      <div class="sj-sub" id="sj-sub">장면의 컷 프레임을 모아 덱으로 구성하고 있어요.</div>
+      <div class="sj-steps" id="sj-steps"></div>
+      <div class="sj-preview" id="sj-preview" hidden></div>
+      <div class="sj-foot" id="sj-foot" hidden>
+        <span class="sj-saved">✓ 내보낸 파일에 저장했어요</span>
+        <span class="grow"></span>
+        <button class="sj-btn" id="sj-close">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pinfo">
+    <div class="tt-panel">
+      <div class="tt-head">작품 정보</div>
+      <div class="tt-field"><label>포스터 <span class="pi-hint">홈 화면 작품 카드에 보여요 (가로 16:9)</span></label>
+        <div class="pi-poster-row">
+          <div class="pi-poster" id="pi-poster"></div>
+          <div class="pi-poster-btns">
+            <button type="button" class="tt-btn" id="pi-poster-up">이미지 올리기</button>
+            <button type="button" class="tt-btn danger" id="pi-poster-clear">빼기</button>
+          </div>
+          <input type="file" id="pi-poster-file" accept="image/*" hidden>
+        </div>
+      </div>
+      <div class="tt-field"><label>작품 제목</label><input type="text" id="pi-title" placeholder="작품 제목" autocomplete="off"></div>
+      <div class="tt-field"><label>로그라인</label><textarea id="pi-logline" rows="3" placeholder="한 문장으로 된 작품 요약"></textarea></div>
+      <div class="tt-field"><label>작품 유형 <span class="pi-hint" id="pi-format-tree"></span></label><select id="pi-format" class="pi-sel"></select></div>
+      <div class="pi-grid">
+        <div class="tt-field"><label>장르</label><input type="text" id="pi-genre" placeholder="예: 드라마 · 멜로" autocomplete="off"></div>
+        <div class="tt-field gone"><label>러닝타임</label><input type="text" id="pi-runtime" placeholder="예: 14분 30초" autocomplete="off"></div>
+        <div class="tt-field"><label>화면비</label><select id="pi-aspect"></select></div>
+        <div class="tt-field gone"><label>해상도</label><input type="text" id="pi-res" list="sf-res" placeholder="예: 3840×2160" autocomplete="off"></div>
+      </div>
+      <div class="tt-foot">
+        <button class="tt-btn danger" id="pi-delete">작품 삭제</button>
+        <span class="grow"></span>
+        <button class="tt-btn" id="pi-cancel">취소</button>
+        <button class="tt-btn primary" id="pi-save">저장</button>
+      </div>
+    </div>
+  </div>
+  <div id="ttedit">
+    <div class="tt-panel">
+      <div class="tt-head">썸네일 제목</div>
+      <div class="tt-preview" id="tt-prev"><div class="rp-tt pos-mc" id="tt-prev-tt"></div></div>
+      <div class="tt-field"><label>제목 텍스트</label><input type="text" id="tt-text" placeholder="썸네일에 넣을 제목" autocomplete="off"></div>
+      <div class="tt-field"><label>폰트</label>
+        <select id="tt-font">
+          <option value="pretendard">기본 (Pretendard)</option>
+          <option value="inter">Inter</option>
+          <option value="serif">명조 (Serif)</option>
+          <option value="pen">손글씨</option>
+          <option value="pixel">픽셀</option>
+        </select>
+      </div>
+      <div class="tt-field"><label>크기</label>
+        <div class="tt-sizerow"><input type="range" id="tt-size" min="14" max="56" step="1"><span class="tt-sizeval" id="tt-sizeval">28px</span></div>
+      </div>
+      <div class="tt-field"><label>위치</label>
+        <div class="tt-posgrid" id="tt-posgrid">
+          <button class="tt-posbtn" data-p="tl"></button><button class="tt-posbtn" data-p="tc"></button><button class="tt-posbtn" data-p="tr"></button>
+          <button class="tt-posbtn" data-p="ml"></button><button class="tt-posbtn" data-p="mc"></button><button class="tt-posbtn" data-p="mr"></button>
+          <button class="tt-posbtn" data-p="bl"></button><button class="tt-posbtn" data-p="bc"></button><button class="tt-posbtn" data-p="br"></button>
+        </div>
+      </div>
+      <div class="tt-foot">
+        <button class="tt-btn danger" id="tt-remove">제거</button>
+        <span class="grow"></span>
+        <button class="tt-btn" id="tt-cancel">취소</button>
+        <button class="tt-btn primary" id="tt-save">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="topbar" id="topbar">
+    <div class="topbar-row">
+      <div class="top-titlewrap">
+        <span class="top-title tb-crumb" id="top-title" data-tb="proj" title="프로젝트 기획">프로젝트</span>
+        <span class="tt-sep" id="tt-sep1" hidden>&rsaquo;</span>
+        <span class="tb-crumb" id="tb-scn" data-tb="scn" hidden></span>
+        <span class="tt-sep" id="tt-sep2" hidden>&rsaquo;</span>
+        <span class="tt-scene tb-crumb" id="tt-scene" data-tb="scene" hidden></span>
+        <span class="tt-sep" id="tt-sep3" hidden>&rsaquo;</span>
+        <span class="tb-crumb" id="tb-cut" hidden></span>
+      </div>
+      <div class="spacer"></div>
+      <div class="ai-fab-wrap">
+        <button class="ai-fab" id="ask-claude" style="display:none" aria-label="클로드 AI 채팅" title="클로드 AI 채팅"><svg class="claude-mark" viewBox="0 0 24 24" width="20" height="20"><g fill="currentColor"><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(0 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(30 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(60 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(90 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(120 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(150 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(180 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(210 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(240 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(270 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(300 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(330 12 12)"/></g></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="workspace" id="workspace">
+
+    <section class="panel" id="p-tree">
+      <div class="phead">
+        <div class="tsearch">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="tree-search" type="search" name="epicrew-tree-filter" placeholder="검색..." autocomplete="off" data-lpignore="true" data-1p-ignore readonly>
+        </div>
+        <button class="fold" data-panel="tree" data-side="left" aria-label="패널 접기">‹</button>
+      </div>
+      <div class="collabel">구조</div>
+      <div class="pbody" id="tree-body"></div>
+      <div class="tree-rail" id="tree-rail">
+        <button class="trail-ic" data-rail="home" title="홈으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.2 12 4l9 7.2"/><path d="M5 9.8V20h14V9.8"/><path d="M9.5 20v-5h5v5"/></svg></button>
+        <button class="trail-ic" data-rail="index" title="작품 홈"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9h17M9 9v11.5"/></svg></button>
+        <button class="trail-ic" data-rail="scn" title="스토리"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10.5h18M7.5 6 6 10.5M12.5 6 11 10.5M17.5 6 16 10.5"/></svg></button>
+        <button class="trail-ic" data-rail="board" title="스토리보드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></button>
+        <button class="trail-ic" data-rail="assets" title="자산"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></button>
+        <button class="trail-ic" data-rail="looks" title="룩 가이드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg></button>
+        <button class="trail-ic" data-rail="video" title="영상 생성"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg></button>
+        <button class="trail-ic" data-rail="files" title="어셋"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+        <button class="trail-ic" data-rail="refs" title="레퍼런스"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></button>
+        <button class="trail-ic" data-rail="trash" title="휴지통"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg></button>
+        <button class="trail-ic" data-rail="settings" title="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13a7.7 7.7 0 0 0 0-2l1.8-1.3-1.8-3.1-2.1.8a7.5 7.5 0 0 0-1.8-1L15 3H9l-.4 2.4a7.5 7.5 0 0 0-1.8 1l-2.1-.8-1.8 3.1L4.6 11a7.7 7.7 0 0 0 0 2l-1.8 1.3 1.8 3.1 2.1-.8a7.5 7.5 0 0 0 1.8 1L9 21h6l.4-2.4a7.5 7.5 0 0 0 1.8-1l2.1.8 1.8-3.1z"/></svg></button>
+      </div>
+      <div class="tree-foot" id="tree-foot">
+        <div class="tree-actions" id="tree-actions"></div>
+      </div>
+    </section>
+
+    <div class="gutter" data-g="1" role="separator" aria-orientation="vertical" tabindex="0" aria-label="구조/스토리 너비 조절"></div>
+
+    <section class="panel" id="p-scenario">
+      <div class="phead">
+        <span class="t" id="scn-title"></span>
+        <span class="grow"></span>
+        <button class="iconbtn" id="btn-expand" title="확대" style="color:#fff">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M21 9V3h-6M3 15v6h6M15 21h6v-6"/></svg>
+        </button>
+        <button class="fold" data-panel="scenario" data-side="left" aria-label="패널 접기">‹</button>
+        <span class="picon" data-panel="scenario" data-side="left">📝</span>
+      </div>
+      <div class="collabel">스토리</div>
+      <div class="editor-toolbar" id="editor-toolbar">
+        <button class="etool" id="ed-dec" title="글자 작게">A−</button>
+        <span class="esize" id="ed-size">14</span>
+        <button class="etool" id="ed-inc" title="글자 크게">A+</button>
+        <span class="edivider"></span>
+        <button class="etool" data-align="left" title="왼쪽 정렬">
+          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M2 8h8M2 12h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+        <button class="etool" data-align="center" title="가운데 정렬">
+          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M4 8h8M3 12h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+        <button class="etool" data-align="right" title="오른쪽 정렬">
+          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M6 8h8M3 12h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+        <span class="edivider"></span>
+        <button class="etool" id="ed-divider" title="구분선 추가">
+          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 8h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        <span class="etool-spacer"></span>
+        <button class="btn xs" id="btn-load" title="txt·json 파일에서 스토리 불러오기">파일 불러오기</button>
+        <button class="btn xs" id="btn-save">저장</button>
+      </div>
+      <div class="para-toolbar">
+        <button class="ptool" data-para="scene">장면</button>
+        <button class="ptool" data-para="dlg">대사</button>
+        <button class="ptool" data-para="note">주석</button>
+        <button class="ptool" data-para="body">지문</button>
+      </div>
+      <div class="pbody">
+        <div class="editor-wrap">
+          <div id="editor-hl" class="editor-hl" aria-hidden="true"></div>
+          <textarea id="editor" spellcheck="false" placeholder="여기에 스토리를 작성하세요.
+
+· 글을 드래그하면 장면·대사·지문·주석으로 지정할 수 있어요.
+· 다 쓰면 아래 ‘장면으로 나누기’를 누르세요."></textarea>
+        </div>
+      </div>
+      <input type="file" id="file-load" accept="application/json,.json,.txt" style="display:none">
+      <button class="fab" id="btn-analyze"><span class="fab-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h9"/><path d="M17.5 16.5l1.6 1.6 3-3.2"/></svg></span><span class="fab-lbl">장면으로 나누기</span></button>
+    </section>
+
+    <div class="gutter" data-g="2" role="separator" aria-orientation="vertical" tabindex="0" aria-label="스토리/장면 너비 조절"></div>
+
+    <section class="panel" id="p-scenes">
+      <div class="phead">
+        <span class="t">장면</span>
+        <span class="count" id="scene-count">0</span>
+        <span class="grow"></span>
+        <button class="fold" data-panel="scenes" data-side="left" aria-label="패널 접기">‹</button>
+        <span class="picon" data-panel="scenes" data-side="left">🎬</span>
+      </div>
+      <div class="collabel">장면 리스트 <span class="num" id="cl-scenes">0</span></div>
+      <div id="scn-things" hidden></div>
+      <div class="pbody" id="scenes-body">
+        <div class="empty">
+          <div class="big">아직 분석된 장면이 없습니다</div>
+          <div class="sub">왼쪽에 스토리를 쓰고 ‘장면으로 나누기’를 누르면 장면이 나뉘어요.</div>
+        </div>
+      </div>
+    </section>
+
+
+  </div>
+
+  <div id="seltool">
+    <button id="sel-addscene"><span class="ic">＋</span>장면 추가</button>
+    <div class="sep psep"></div>
+    <button class="selpara" data-para="scene">장면</button>
+    <button class="selpara" data-para="dlg">대사</button>
+    <button class="selpara" data-para="body">지문</button>
+    <button class="selpara" data-para="note">주석</button>
+  </div>
+
+  <div id="scrim">
+    <div class="modal">
+      <header>
+        <span class="tag">AI</span>
+        <span class="ttl">분석 · 개선</span>
+        <button class="x" id="m-close" aria-label="닫기">×</button>
+      </header>
+      <div class="src" id="m-src"></div>
+      <div class="out" id="m-out"></div>
+      <footer><button class="btn" id="m-ok">닫기</button></footer>
+    </div>
+  </div>
+
+  <div id="planpage">
+    <div class="pp-resize" id="pp-resize"></div>
+    <div class="pp-panel">
+    <div class="pp-container">
+      <div class="pp-hero">
+        <div class="pp-hero-bg" id="pp-hero-bg"></div>
+        <button class="pp-imgclear" id="pp-imgclear" hidden>✕ 이미지 제거</button>
+        <button class="pp-upload pp-infobtn" id="pp-info">✎ 작품 정보 · 삭제</button>
+        <button class="pp-upload" id="pp-upload">＋ 대표 이미지</button>
+        <input type="file" id="pp-file" accept="image/*" hidden>
+        <div class="pp-hero-body">
+          <div class="pp-eyebrow" id="pp-eyebrow"></div>
+          <input class="pp-title-in" id="pp-title-in" placeholder="작품 제목" autocomplete="off">
+          <textarea class="pp-hero-logline" id="pp-logline" rows="2" placeholder="로그라인을 입력하세요…"></textarea>
+        </div>
+      </div>
+      <div class="pp-section gone">
+        <div class="pp-sec-title">프로젝트 정보</div>
+        <div class="pp-format"><span class="k">작품 유형</span><select id="pp-format"></select><span class="pp-format-tree" id="pp-format-tree"></span></div>
+        <div class="pp-info-grid">
+          <div class="pp-info-f"><span class="k">장르</span><input id="pp-genre" placeholder="예: 드라마 · 멜로" autocomplete="off"></div>
+          <div class="pp-info-f"><span class="k">러닝타임</span><input id="pp-runtime" placeholder="예: 14분 30초" autocomplete="off"></div>
+          <div class="pp-info-f"><span class="k">화면비</span><select id="pp-aspect" class="pp-aspect-sel"></select></div>
+          <div class="pp-info-f"><span class="k">해상도</span><input id="pp-res" list="sf-res" placeholder="예: 3840×2160 (4K UHD)" autocomplete="off"></div>
+        </div>
+      </div>
+      <div class="pp-section">
+        <div class="pp-sec-title">룩 가이드 <span class="pp-sec-sub">적용한 룩이 작품 전체의 프롬프트·그림 생성에 자동으로 붙어요</span></div>
+        <div class="pp-look" id="pp-look"></div>
+      </div>
+      <div class="pp-section">
+        <div class="pp-sec-title">자산 <span class="pp-sec-sub">한 번 정해 두면 그 이름이 나오는 장면의 컷·그림에 자동으로 붙어요</span></div>
+        <div class="pp-assets" id="pp-assets"></div>
+      </div>
+      <div class="pp-section gone">
+        <div class="pp-sec-title">등장인물</div>
+        <div class="pp-cast-grid" id="pp-cast"></div>
+        <input type="file" id="pp-char-file" accept="image/*" hidden>
+      </div>
+      <div class="pp-section">
+        <div class="pp-sec-title">내보낸 파일 <span class="pp-sec-sub">스토리보드에서 ‘덱 내보내기’로 만든 파일이 여기에 모여요</span></div>
+        <div class="pp-deliv-grid" id="pp-deliv"></div>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <div id="vtabs" role="tablist"></div>
+  <div id="mpage"></div>
+
+  <div id="sw">
+    <div class="sc-chips" id="sw-chips"></div>
+    <datalist id="sf-time"><option value="새벽"></option><option value="아침"></option><option value="낮"></option><option value="정오"></option><option value="오후"></option><option value="황혼(골든아워)"></option><option value="일몰"></option><option value="밤"></option><option value="심야"></option></datalist>
+    <datalist id="sf-weather"><option value="맑음"></option><option value="흐림"></option><option value="비"></option><option value="소나기"></option><option value="눈"></option><option value="안개"></option><option value="바람"></option><option value="폭풍"></option></datalist>
+    <datalist id="sf-aspect"><option value="2.39:1 (시네마스코프)"></option><option value="1.85:1"></option><option value="16:9"></option><option value="9:16 (세로)"></option><option value="4:3"></option><option value="1:1"></option><option value="21:9"></option></datalist>
+    <datalist id="sf-res"><option value="3840×2160 (4K UHD)"></option><option value="4096×2160 (DCI 4K)"></option><option value="1920×1080 (FHD)"></option><option value="1080×1920 (세로 FHD)"></option><option value="1280×720 (HD)"></option></datalist>
+    <div class="sw-body sb-mode">
+      <div class="sb-panel">
+      <div class="sb-sceneinfo" id="sb-sceneinfo"></div>
+      <div class="sb-top">
+        <div class="sw-stepper gone" id="sw-stepper"><button class="sw-step" data-stage="storyboard"><span class="dot">1</span><span class="lb">스토리보드</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="image"><span class="dot">2</span><span class="lb">이미지</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="video"><span class="dot">3</span><span class="lb">영상</span></button></div>
+      </div>
+      <div class="sb-controls">
+        <div class="sb-actions" id="sb-actions"></div>
+        <span class="grow"></span>
+        <div class="sb-viewtoggle" id="sb-viewtoggle">
+          <button data-sbview="card" class="on" title="카드 보기"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3" width="11" height="4" rx="1"/><rect x="2.5" y="9" width="11" height="4" rx="1"/></svg></button>
+          <button data-sbview="list" title="리스트 보기"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 4h9M5 8h9M5 12h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="2.4" cy="4" r="1" fill="currentColor"/><circle cx="2.4" cy="8" r="1" fill="currentColor"/><circle cx="2.4" cy="12" r="1" fill="currentColor"/></svg></button><button class="gone" data-sbview="cuts" title="컷 리스트 보기"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2.3" width="12" height="5" rx="1"/><path d="M4.2 4.8h3.4"/><rect x="2" y="8.9" width="12" height="5" rx="1"/><path d="M4.2 11.4h3.4"/></svg></button>
+        </div>
+        <button class="sb-topbtn" id="sb-look">✎ 스타일 변경</button>
+        <button class="sb-topbtn accent" id="sw-export">덱 내보내기</button>
+      </div>
+      <div class="sb-grid" id="sb-grid"></div>
+      <!-- 컷 편집: 스토리보드 자리(위쪽 장면 정보 아래)에 뜨는 화면. 장면 정보·왼쪽 목록·오른쪽 할 일 목록·타임라인은 그대로 -->
+      <div id="sbshotedit">
+        <div class="sse-modal">
+          <div class="sse-head"><div class="sse-tabs" id="sse-tabs" role="tablist"></div><button class="sse-tadd" id="sse-tadd" title="다른 컷 열기">＋</button>
+            <div class="sse-headbtns"><button class="sse-btn" id="sse-retry">⟳ 재생성</button><button class="sse-btn primary" id="sse-save">저장</button></div>
+            <button class="sse-x" id="sse-x" aria-label="닫기" title="닫기 (열린 탭은 그대로 남아요)">×</button></div>
+          <div class="sse-body">
+            <!-- 위: 컷 정보 · 프롬프트 · 카메라 그림 -->
+            <div class="sse-fields">
+              <div class="sse-info">
+                <div class="sse-grid">
+                  <div class="sse-f full"><label>설명</label><textarea id="sse-desc" rows="3" placeholder="컷 설명"></textarea></div>
+                  <div class="sse-f"><label>사이즈</label><input id="sse-shot" placeholder="예: 미디엄 롱샷"></div>
+                  <div class="sse-f"><label>카메라 무빙</label><input id="sse-camera" placeholder="예: 트래킹 포워드"></div>
+                  <div class="sse-f"><label>듀레이션(초)</label><input id="sse-dur" type="number" min="1" max="60" placeholder="자동"></div>
+                  <div class="sse-f"><label>대사</label><input id="sse-dialogue" placeholder="대사 (없으면 비움)"></div>
+                  <div class="sse-f full"><label>비고</label><input id="sse-notes" placeholder="메모"></div>
+                </div>
+              </div>
+              <div class="sse-prompts">
+                <div class="sse-imgp">
+                  <div class="sse-imgp-head"><span class="sse-prompt-title">프롬프트</span><span class="sse-prompt-sub">스토리보드 그림용 · 영어</span><span class="sse-imgp-sp"></span>
+                    <button class="sse-imgp-btn" id="sse-imgp-copy">복사</button><button class="sse-imgp-btn" id="sse-imgp-make">만들기</button></div>
+                  <textarea id="sse-imgp" rows="4" placeholder="아직 없어요. ‘만들기’를 누르거나 직접 적어 주세요. 그림 생성할 때 이 프롬프트를 먼저 써요."></textarea>
+                  <div class="sse-imgp-fix" id="sse-imgp-fix" hidden></div>
+                </div>
+                <div class="sse-prompt collapsed" id="sse-prompt-sec">
+                  <div class="sse-prompt-head">
+                    <button class="sse-prompt-toggle" id="sse-prompt-toggle" aria-expanded="false"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+                    <span class="sse-prompt-title">생성 프롬프트</span>
+                    <span class="sse-prompt-sub" id="sse-prompt-model">Nano Banana / Seedance</span>
+                    <span class="grow"></span>
+                    <div class="sse-modes">
+                      <button class="sse-mode on" data-ssemode="auto">자동</button>
+                      <button class="sse-mode" data-ssemode="manual">직접 편집</button>
+                    </div>
+                  </div>
+                  <div class="sse-prompt-body" id="sse-prompt-body">
+                    <textarea id="sse-prompt" rows="4" readonly></textarea>
+                    <div class="sse-prompt-note" id="sse-prompt-note">의도(설명·사이즈·카메라·룩)를 바탕으로 자동 조립된 프롬프트입니다.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="sse-cam" id="sse-cam"></div>
+            </div>
+            <!-- 아래: 이 컷에 만든 그림·영상(버전) 모음 -->
+            <div class="sse-assets" id="sse-assets"></div>
+          </div>
+        </div>
+      </div>
+      <div id="sblook">
+        <div class="tt-panel">
+          <div class="tt-head">장면 룩 · 스타일</div>
+          <div class="sblook-base" id="sblook-base"></div>
+          <div class="tt-field"><label>공간 · 시간대 · 조명 · 색감 · 질감</label><textarea id="sw-look" rows="4" placeholder="한 줄로 이 장면의 비주얼을 정의…" style="width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-family:inherit;font-size:14px;padding:9px 11px;outline:none;resize:vertical;line-height:1.5"></textarea></div>
+          <div class="tt-foot"><button class="tt-btn" id="sw-lookgen">⟳ 자동 생성</button><span class="grow"></span><button class="tt-btn" id="sblook-cancel">취소</button><button class="tt-btn primary" id="sblook-save">저장</button></div>
+        </div>
+      </div>
+      <div id="sbup">
+        <div class="tt-panel sbup-panel">
+          <div class="tt-head" id="sbup-head">외부 그림 올리기</div>
+          <div class="sbup-list" id="sbup-list"></div>
+          <div class="tt-field sbup-site"><label>만든 곳 (선택)</label>
+            <div class="sbup-chips" id="sbup-chips"><button type="button" data-site="Higgsfield">Higgsfield</button><button type="button" data-site="Flova">Flova</button><button type="button" data-site="뉴테이크">뉴테이크</button><button type="button" data-site="탑뷰">탑뷰</button></div>
+            <input type="text" id="sbup-site" placeholder="직접 적기 (예: Midjourney)" autocomplete="off">
+          </div>
+          <div class="sbup-note" id="sbup-note"></div>
+          <div class="tt-foot"><button class="tt-btn" id="sbup-more">＋ 파일 더 고르기</button><span class="grow"></span><button class="tt-btn" id="sbup-cancel">취소</button><button class="tt-btn primary" id="sbup-ok">올리기</button></div>
+        </div>
+      </div>
+      <input type="file" id="sbup-file" accept="image/*" multiple hidden>
+      </div>
+    </div>
+  </div>
+
+  <div id="epics">
+    <div class="epics-modal">
+      <header><span class="tag">Epics Asset</span><span class="ttl">레퍼런스 선택</span><button class="x" id="epics-x" aria-label="닫기">×</button></header>
+      <div class="epics-grid" id="epics-grid"></div>
+    </div>
+  </div>
+
+  <div id="trashpage">
+    <div class="cst-top">
+      <span class="cst-kind trashk">휴지통</span>
+      <span class="tp-title">삭제한 항목</span>
+      <span class="tp-count" id="tp-count">0</span>
+      <span class="grow"></span>
+      <button class="tp-clear" id="tp-clear">비우기</button>
+      <button class="cst-close" id="tp-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg> 닫기</button>
+    </div>
+    <div class="tp-view" id="tp-view"></div>
+  </div>
+
+  <div id="filepage">
+    <div class="cst-top">
+      <div class="fp-crumb" id="fp-crumb"></div>
+      <span class="grow"></span>
+      <span class="fp-tools" id="fp-tools"></span>
+    </div>
+    <div class="fp-view" id="fp-view"></div>
+    <input type="file" id="fp-file" multiple hidden>
+  </div>
+
+  <div id="refpage">
+    <div class="cst-top">
+      <div class="fp-crumb" id="rf-crumb"></div>
+      <span class="grow"></span>
+      <span class="fp-tools" id="rf-tools"></span>
+    </div>
+    <div class="fp-view" id="rf-view"></div>
+  </div>
+
+  <div id="lookpage">
+    <div class="cst-top">
+      <div class="fp-crumb" id="lk-crumb"></div>
+      <span class="grow"></span>
+      <span class="fp-tools" id="lk-tools">
+        <button class="fp-btn" id="lk-import" title="다른 작품의 룩 또는 룩 파일 가져오기">가져오기</button>
+        <button class="fp-btn main" id="lk-new">＋ 새 룩</button>
+      </span>
+      <button class="cst-close" id="lk-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg> 닫기</button>
+    </div>
+    <div class="fp-view" id="lk-view"></div>
+    <input type="file" id="lk-file" accept="image/*" multiple hidden>
+    <input type="file" id="lk-impfile" accept=".json,application/json" hidden>
+  </div>
+
+  <div id="settings">
+    <div class="set-modal">
+      <header><span class="tag">설정</span><span class="ttl" id="set-ttl">API 연결</span>
+        <button class="x" id="set-x" aria-label="닫기">×</button></header>
+      <div class="set-tabs">
+        <button class="set-tab on" data-settab="cloud">클라우드 저장<span class="set-dot" id="set-cloud-dot"></span></button>
+        <button class="set-tab" data-settab="backup">백업·복원</button>
+        <button class="set-tab" data-settab="api">API (고급)</button>
+      </div>
+      <div class="set-body" data-setpane="api">
+        <p class="set-desc">EPICREW는 API 키 없이 <b>할 일 목록</b>(Claude 구독)으로 모든 기능을 쓸 수 있어요. API 크레딧으로 바로 실행하고 싶을 때만 아래를 켜세요.</p>
+        <label class="set-check"><input type="checkbox" id="set-adv"> API 기능 쓰기 <small>(켜면 ‘API로 바로 실행’ 버튼과 AI 채팅 탭이 보여요)</small></label>
+        <p class="set-desc">키는 이 브라우저에만 저장됩니다.</p>
+        <div class="set-field">
+          <label for="set-anthropic">Anthropic (Claude) API 키</label>
+          <input id="set-anthropic" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+        </div>
+        <div class="set-field">
+          <label for="set-higgs">Higgsfield API 키</label>
+          <input id="set-higgs" type="password" autocomplete="off" spellcheck="false" placeholder="hf_...">
+        </div>
+        <div class="set-field">
+          <label for="set-google">Google AI (Gemini) API 키</label>
+          <input id="set-google" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
+        </div>
+        <div class="set-foot">
+          <button class="set-save" id="set-save">저장</button>
+        </div>
+      </div>
+      <div class="set-body" data-setpane="backup" hidden>
+        <div class="set-sec">
+          <div class="set-h">전체 백업 내보내기</div>
+          <p class="set-desc">시나리오·장면·컷, 인물·장소, 업로드한 이미지, AI 대화까지 모든 데이터를 파일 하나(.json)로 저장합니다. 컴퓨터나 USB, 구글 드라이브에 보관해 두세요.</p>
+          <label class="set-check"><input type="checkbox" id="bk-secrets"> API 키도 함께 넣기 <small>(파일을 남과 공유한다면 끄세요)</small></label>
+          <div class="set-row"><button class="set-save" id="bk-export">백업 파일 내려받기</button><span class="set-note" id="bk-size"></span></div>
+        </div>
+        <div class="set-sec">
+          <div class="set-h">백업에서 되살리기</div>
+          <p class="set-desc">백업 파일을 고르면 지금 데이터가 그 파일 내용으로 바뀝니다. 바꾸기 직전 상태는 아래 ‘자동 스냅샷’에 남겨 두니 되돌릴 수 있어요.</p>
+          <div class="set-row"><button class="set-btn" id="bk-import">백업 파일 가져오기…</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div>
+        </div>
+        <div class="set-sec">
+          <div class="set-h">자동 스냅샷 <small>이 브라우저 안에 종류별로 최근 몇 개만 보관</small></div>
+          <p class="set-desc">하루 한 번, 그리고 가져오기·데이터 형식 업데이트·클라우드에서 받기 직전에 자동으로 저장됩니다. 클라우드에서 받기 직전에는 바뀔 데이터만 남기고, 어셋·소리 파일은 스냅샷에 넣지 않습니다(되돌려도 지금 파일은 그대로).</p>
+          <div class="set-snaps" id="bk-snaps"></div>
+          <div class="set-row"><button class="set-btn" id="bk-snap-now">지금 스냅샷 남기기</button></div>
+        </div>
+      </div>
+      <div class="set-body" data-setpane="cloud" hidden>
+        <div class="set-status" id="cl-status"></div>
+        <div id="cl-form">
+          <p class="set-desc">EPICREW 클라우드 창고에 자동 저장합니다. <b>이메일과 비밀번호만</b> 넣으면 다른 PC·브라우저에서도 같은 작품을 이어서 볼 수 있어요.</p>
+          <div class="set-field"><label for="cl-email">로그인 이메일</label><input id="cl-email" type="email" autocomplete="username" spellcheck="false" placeholder="가입한 이메일"></div>
+          <div class="set-field"><label for="cl-pw">비밀번호</label><input id="cl-pw" type="password" autocomplete="current-password" placeholder="비밀번호는 저장하지 않아요"></div>
+          <div class="set-foot"><button class="set-save" id="cl-login">로그인하고 연결</button></div>
+          <details class="set-adv" id="cl-adv">
+            <summary>내 창고 따로 쓰기 (고급)</summary>
+            <p class="set-desc">내 Supabase 프로젝트를 따로 만든 경우에만 채우세요(안내서: docs/클라우드-저장-설정.md). 비워 두면 기본 EPICREW 창고를 씁니다.</p>
+            <div class="set-field"><label for="cl-url">Project URL</label><input id="cl-url" type="url" autocomplete="off" spellcheck="false" placeholder="비워 두면 기본 창고"></div>
+            <div class="set-field"><label for="cl-key">Publishable 키 (또는 anon 키)</label><input id="cl-key" type="password" autocomplete="off" spellcheck="false" placeholder="sb_publishable_... 또는 eyJ..."></div>
+          </details>
+        </div>
+        <div id="cl-on" hidden>
+          <div class="set-kv"><span>계정</span><b id="cl-acc"></b></div>
+          <div class="set-kv"><span>창고</span><b id="cl-where"></b></div>
+          <div class="set-kv"><span>마지막 동기화</span><b id="cl-last">-</b></div>
+          <label class="set-check"><input type="checkbox" id="cl-auto" checked> 자동 동기화 (작업 내용이 바뀌면 몇 초 뒤 자동 저장)</label>
+          <div class="set-row">
+            <button class="set-save" id="cl-sync">지금 동기화</button>
+            <button class="set-btn" id="cl-logout">로그아웃</button>
+          </div>
+        </div>
+        <div id="cl-first" hidden>
+          <div class="set-h">처음 연결: 어느 쪽 데이터를 쓸까요?</div>
+          <p class="set-desc" id="cl-first-desc"></p>
+          <div class="set-row">
+            <button class="set-save" id="cl-down">클라우드 → 이 브라우저 (보통 이쪽)</button>
+            <button class="set-btn" id="cl-up">이 브라우저 → 클라우드</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="castpage">
+    <div class="cst-top">
+      <span class="cst-kind">인물</span>
+      <div class="cst-tabs">
+        <button class="cst-tab" data-castview="casting">캐릭터 생성</button>
+        <button class="cst-tab" data-castview="board">캐릭터 보드</button>
+        <button class="cst-tab" data-castview="rel">관계도</button>
+      </div>
+      <span class="grow"></span>
+      <button class="cst-close" id="cst-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg> 닫기</button>
+    </div>
+    <div class="cst-view" id="cst-view"></div>
+    <input type="file" id="cst-file" accept="image/*" multiple style="display:none">
+  </div>
+
+  <div id="locpage">
+    <div class="cst-top">
+      <span class="cst-kind">장소</span>
+      <div class="cst-tabs">
+        <button class="cst-tab" data-locview="gen">장소 생성</button>
+        <button class="cst-tab" data-locview="board">장소 보드</button>
+      </div>
+      <span class="grow"></span>
+      <button class="cst-close" id="loc-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg> 닫기</button>
+    </div>
+    <div class="cst-view" id="loc-view"></div>
+  </div>
+
+  <aside id="aipanel">
+    <div id="ai-gut"></div>
+    <div class="ai-shell">
+    <div class="ai-rail">
+      <button class="fold" id="ai-expand" title="AI 어시스턴트 펼치기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    </div>
+    <div class="ai-full">
+      <!-- 윗줄 하나: 탭(제목) · 거르기 · 모델(고급) · 접기 -->
+      <div class="ai-tabs" id="ai-tabs">
+        <button class="ai-tab on" data-aitab="todo">할 일 목록<span class="ai-tab-n" id="ai-todo-n" hidden></span></button>
+        <button class="ai-tab adv" data-aitab="chat">AI 채팅</button>
+        <span class="grow"></span>
+        <select id="td-filter" class="td-filter" title="할 일 거르기" hidden><option value="">전체 보기</option></select>
+        <select id="ai-model" class="ai-model adv ai-chat-only" title="AI 채팅에 쓸 모델">
+          <option value="" disabled>모델 선택</option>
+          <option value="claude-opus-5-5">Claude Opus 5.5</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+          <option value="claude-fable-5-1">Claude Fable 5.1</option>
+        </select>
+        <button class="fold" id="ai-fold" title="접기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="ai-pane" id="ai-pane-chat" hidden>
+      <div class="ai-ctx"><span class="dot"></span><span>지금 보는 곳</span><b id="ai-ctx-label">홈</b></div>
+      <div class="ai-log" id="ai-log">
+        <div class="ai-empty">말로 지시하면 앱을 직접 조작하는 어시스턴트예요.<br>예: "짧은 웹툰 시나리오를 써줘"</div>
+      </div>
+      <div class="ai-inputbar">
+        <div class="ai-inputinner">
+          <textarea id="ai-input" rows="2" placeholder="현재 화면에 대해 지시하거나 질문하세요 (Shift+Enter 전송)"></textarea>
+          <button class="ai-send" id="ai-send" title="보내기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 6l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+      </div>
+      <div class="ai-pane" id="ai-pane-todo">
+        <div class="td-list" id="td-list"></div>
+        <div class="td-sent" id="td-sent" hidden></div>
+        <div class="td-add">
+          <textarea id="td-input" rows="2" placeholder="Claude에게 맡길 일 적기 (예: S03 대사 다듬어줘)"></textarea>
+          <div class="td-addbar">
+            <button class="td-shotbtn" id="td-shot" title="화면 일부 캡처해서 담기 (Alt+C)" aria-label="화면 캡처"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg></button>
+            <span class="grow"></span>
+            <button class="td-addbtn" id="td-addbtn">담기</button>
+          </div>
+        </div>
+        <button class="td-send" id="td-send" disabled>전달하기</button>
+      </div>
+    </div>
+    </div>
+  </aside>
+
+  <!-- 하단 타임라인: 장면·컷을 끌어다 놓고 스토리를 대략 재생해 보는 곳 (기본은 접힘) -->
+  <div id="tl">
+    <div class="tl-rz" id="tl-rz"></div>
+    <div class="tl-bar" id="tl-bar">
+      <button class="tl-toggle" id="tl-toggle" title="타임라인 펼치기/접기"><svg class="tl-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>타임라인</button>
+      <button class="tl-btn txt tl-fullbtn" id="tl-full" title="타임라인 전체 보기 (화면 가득 크게)"></button>
+      <button class="tl-btn txt tl-listbtn" id="tl-listbtn" aria-pressed="true" title="왼쪽 컷 목록 펼치기/닫기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/></svg>컷 목록</button>
+      <span class="tl-sum" id="tl-sum"></span>
+      <span class="tl-grow"></span>
+      <span class="tl-ctl">
+        <button class="tl-btn" id="tl-start" title="처음으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="5" y="5" width="2.4" height="14" rx="1"/><path d="M19 5v14L8.5 12z"/></svg></button>
+        <button class="tl-btn tl-playbtn" id="tl-play" title="재생 / 멈춤 (스페이스) · 이전·다음 컷 (← →)"></button>
+        <span class="tl-time" id="tl-time">0:00 / 0:00</span>
+      </span>
+      <span class="tl-grow"></span>
+      <span class="tl-ctl">
+        <button class="tl-btn txt tl-auto" id="tl-auto" aria-pressed="false" title="켜 두면 스토리보드에서 바꾼 컷 순서·길이·그림이 타임라인에 바로 반영돼요"><i></i>자동<span class="tl-lg">맞춤</span></button>
+        <button class="tl-btn txt" id="tl-snd-add" title="노래·대사 같은 소리 파일을 재생 위치(흰 세로선)에 올리기. 파일을 타임라인으로 끌어다 놓아도 돼요">소리<span class="tl-lg">올리기</span></button>
+        <input type="file" id="tl-snd-file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.weba" multiple hidden>
+        <button class="tl-btn txt" id="tl-all" title="이 스토리의 장면을 모두 순서대로 올리기">모든 장면<span class="tl-lg">올리기</span></button>
+        <button class="tl-btn txt" id="tl-clear" title="타임라인 비우기">비우기</button>
+      </span>
+      <span class="tl-zoom" id="tl-zoom">
+        <button class="tl-zb" id="tl-zout" title="축소 (Ctrl -)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+        <input type="range" id="tl-zr" min="0" max="100" step="1" title="타임라인 확대·축소 (Ctrl + 마우스 휠)">
+        <button class="tl-zb" id="tl-zin" title="확대 (Ctrl +)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg></button>
+        <button class="tl-zb" id="tl-zfit" title="전체가 한눈에 보이게 맞추기 (Shift+Z)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h6M15 12h6M6 9l-3 3 3 3M18 9l3 3-3 3M12 5v14"/></svg></button>
+      </span>
+    </div>
+    <div class="tl-list" id="tl-list"></div>
+    <div class="tl-lrz" id="tl-lrz" title="끌어서 목록 폭 바꾸기 (두 번 누르면 기본 폭)"></div>
+    <div class="tl-body">
+      <div class="tl-mon"><div class="tl-scr" id="tl-scr"></div><div class="tl-cap" id="tl-cap"></div></div>
+      <div class="tl-heads" id="tl-heads"></div>
+      <div class="tl-scroll" id="tl-scroll">
+        <div class="tl-ruler" id="tl-ruler"></div>
+        <div class="tl-bands" id="tl-bands"></div>
+        <div class="tl-track" id="tl-track"></div>
+        <div class="tl-snd" id="tl-snd"></div>
+        <div class="tl-ins" id="tl-ins" hidden></div>
+        <div class="tl-hov" id="tl-hov" hidden><em></em></div>
+        <div class="tl-ph" id="tl-ph" hidden></div>
+        <div class="tl-empty" id="tl-empty">장면이나 컷 카드를 여기로 끌어다 놓으세요. 왼쪽 메뉴의 장면도 끌 수 있어요.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="navload">
+    <div class="nl-spin"></div>
+    <div class="nl-text">워크스페이스로 이동중입니다</div>
+  </div>
+
+  <div id="charpage">
+    <div class="cp-head">
+      <button class="sw-back" id="cp-back">← 돌아가기</button>
+      <div class="sw-title">인물 · 노드 캔버스<span class="sub" id="cp-scn"></span></div>
+      <span class="grow"></span>
+      <button class="cp-seed" id="cp-seed">장면 인물 불러오기</button>
+      <button class="cp-add" id="cp-add">＋ 인물 노드</button>
+    </div>
+    <div class="cp-body">
+      <div class="cp-canvas" id="cp-canvas">
+        <svg class="cp-edges" id="cp-edges"><g id="cp-eg"></g></svg>
+        <div class="cp-world" id="cp-world"></div>
+        <div class="cp-hint">빈 곳을 드래그해 이동 · 노드 헤더를 끌어 배치 · 오른쪽 점에서 다른 노드로 드래그해 연결</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="scnfull">
+    <div class="sf-head">
+      <button class="sf-back" id="sf-back">‹ 돌아가기</button>
+      <span class="sf-title" id="sf-title">스토리</span>
+      <span class="grow"></span>
+      <div class="sf-tools">
+        <span class="para-label">테마</span>
+        <select id="ed-theme" class="ed-theme" title="스토리 에디터 테마">
+          <option value="dark">다크</option>
+          <option value="pc">PC통신</option>
+          <option value="letter">편지</option>
+        </select>
+        <span class="edivider"></span>
+        <button class="etool" id="sf-dec" title="글자 작게">A−</button>
+        <span class="esize" id="sf-size">14</span>
+        <button class="etool" id="sf-inc" title="글자 크게">A+</button>
+      </div>
+    </div>
+    <div class="sf-body">
+      <textarea id="sf-editor" spellcheck="false" placeholder="여기에 스토리를 작성하세요."></textarea>
+    </div>
+  </div>
+  <div id="cutopts">
+    <div class="co-h" id="co-h">컷 생성 옵션</div>
+    <div class="co-row"><label>컷 개수</label><input id="co-count" type="number" min="1" max="40" placeholder="자동"></div>
+    <div class="co-row"><label>컷당 길이(초)</label><input id="co-dur" type="number" min="1" max="30" placeholder="자동"></div>
+    <button class="btn primary" id="co-claude" title="할 일 목록에 담았다가 Claude 구독으로 한꺼번에 처리해요">할 일 목록에 담기</button>
+    <div class="co-note">API 비용 없이 Claude 구독으로 처리해요</div>
+    <button class="co-api adv" id="co-gen" title="API 키로 지금 바로 실행해요 (크레딧 사용)">API로 바로 생성</button>
+  </div>
+  <!-- AI 버튼 공통 선택창: 기본은 할 일 목록에 담기, API로 바로 실행은 보조 -->
+  <div id="routepop">
+    <div class="co-h" id="rp-h">장면으로 나누기</div>
+    <button class="btn primary" id="rp-todo">할 일 목록에 담기</button>
+    <div class="co-note">API 비용 없이 Claude 구독으로 처리해요</div>
+    <button class="co-api adv" id="rp-api" title="API 키로 지금 바로 실행해요 (크레딧 사용)">API로 바로 실행</button>
+  </div>
+  <div id="menupop"></div>
+  <div id="menupop2"></div>
+  <div id="swshotpop" class="swshotpop"></div>
+  <div id="lightbox"><button class="lb-close" id="lb-close" aria-label="닫기">✕</button><div class="lb-main" id="lb-main"><div class="lb-view"><div class="lb-stage" id="lb-stage"></div><button class="fp-nav prev" id="lb-prev" title="이전 버전 (←)" hidden>‹</button><button class="fp-nav next" id="lb-next" title="다음 버전 (→)" hidden>›</button></div><div class="lb-strip" id="lb-strip" hidden></div></div><aside class="lb-info" id="lb-info" hidden></aside></div>
+  <div id="confirm"><div class="cf-box"><div class="cf-msg" id="confirm-msg"></div><div class="cf-btns"><button class="cf-no" id="confirm-no">취소</button><button class="cf-ok" id="confirm-ok">계속</button></div></div></div>
+  <div id="tip"></div>
+  <!-- Claude에게 맡기기: 할 일 목록 -->
+  <button id="ctask-pill" hidden title="Claude에게 맡긴 일"><span class="ct-dot"></span><span id="ctask-pill-t">Claude 할 일</span></button>
+  <div id="aichat">
+    <div class="ac-panel">
+      <div class="ac-rail">
+        <button class="ac-railbtn active" data-rail="friends" aria-label="친구" title="친구"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg></button>
+        <button class="ac-railbtn" data-rail="chats" aria-label="채팅" title="채팅"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-4 3.5V16H4z"/></svg></button>
+      </div>
+      <div class="ac-main">
+        <div class="ac-head" id="ac-head">
+          <button class="ac-back" id="ac-back" aria-label="뒤로" hidden>‹</button>
+          <span class="ic" id="ac-ic"></span>
+          <div class="ac-title" id="ac-title">친구</div>
+          <button class="ac-headadd" id="ac-headadd" aria-label="새 AI 친구" title="새 AI 친구"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.2"/><path d="M4.5 19a5.5 5.5 0 0 1 11 0"/><path d="M18.5 8.5v5M16 11h5"/></svg></button>
+          <span class="ac-opwrap" title="창 투명도"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg><input type="range" id="ac-oprange" min="30" max="100" value="100" aria-label="창 투명도"></span>
+          <button class="ac-close" id="ac-close" aria-label="닫기">✕</button>
+        </div>
+        <div class="ac-view ac-friends" id="ac-friends"></div>
+        <div class="ac-view ac-chats" id="ac-chats" hidden></div>
+        <div class="ac-view ac-chatview" id="ac-chatview" hidden>
+          <div class="idea-log" id="ac-log"></div>
+          <div class="ac-attach" id="ac-attach"></div>
+          <div class="ac-toolbar">
+            <button class="ac-cap" id="ac-cap" aria-label="화면 캡처"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.4-2h7.2L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg><span>화면 캡처</span></button>
+            <div class="ac-capmenu" id="ac-capmenu">
+              <div class="ac-capmenu-h">캡처할 패널</div>
+              <button data-cap="scenario">스토리</button>
+              <button data-cap="scenes">장면</button>
+              <button data-cap="cuts">컷</button>
+              <div class="ac-capmenu-sep"></div>
+              <button data-cap="region">영역 직접 지정 ✦</button>
+            </div>
+          </div>
+          <div class="idea-input">
+            <textarea class="idea-ta" id="ac-ta" placeholder="메시지 보내기" rows="1"></textarea>
+            <button class="idea-send" id="ac-send" aria-label="보내기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>
+          </div>
+        </div>
+        <div class="ac-view ac-editor" id="ac-editor" hidden>
+          <div class="ac-erow">
+            <div class="ac-ef" style="flex:0 0 70px"><label>이모지</label><input id="ac-e-ic" maxlength="2" placeholder="🙂"></div>
+            <div class="ac-ef" style="flex:1;min-width:0"><label>이름</label><input id="ac-e-name" placeholder="예: 액션 연출 전문가"></div>
+          </div>
+          <div class="ac-ef"><label>한 줄 소개</label><input id="ac-e-tag" placeholder="이 친구를 한 줄로 소개해주세요"></div>
+          <div class="ac-ef"><label>말투·전문성 (이 AI가 어떻게 답하면 좋을지)</label><textarea id="ac-e-sys" placeholder="예: 박진감 있는 액션 장면 연출 전문가. 카메라 무빙과 합 위주로 짧고 구체적으로 제안."></textarea></div>
+          <div class="ac-ef"><label>색상</label><div class="ac-swatches" id="ac-e-sw"></div></div>
+          <label class="ac-echk"><input type="checkbox" id="ac-e-web"> 웹 검색으로 최신 정보·레퍼런스 찾기</label>
+          <div class="ac-ebtns">
+            <button class="ac-esave" id="ac-e-save">저장</button>
+            <button class="ac-ecancel" id="ac-e-cancel">취소</button>
+            <button class="ac-edel" id="ac-e-del" hidden>삭제</button>
+          </div>
+        </div>
+      </div>
+      <div class="ac-rz ac-rz-n" data-rz="n"></div>
+      <div class="ac-rz ac-rz-s" data-rz="s"></div>
+      <div class="ac-rz ac-rz-e" data-rz="e"></div>
+      <div class="ac-rz ac-rz-w" data-rz="w"></div>
+      <div class="ac-rz ac-rz-ne" data-rz="ne"></div>
+      <div class="ac-rz ac-rz-nw" data-rz="nw"></div>
+      <div class="ac-rz ac-rz-se" data-rz="se"></div>
+      <div class="ac-rz ac-rz-sw" data-rz="sw"></div>
+    </div>
+  </div>
+  <div id="ac-region">
+    <div class="ac-region-box" id="ac-region-box"></div>
+    <div class="ac-region-hint">드래그하여 캡처할 영역을 선택하세요 · ESC 취소</div>
+  </div>
+  <div id="newepic">
+    <div class="ne-box">
+      <button class="ne-close" id="ne-close" aria-label="닫기">✕</button>
+      <div class="ne-step" id="ne-step2">
+        <div class="ne-h">새 작품 만들기</div>
+        <div class="ne-form">
+          <div class="ne-field">
+            <span class="ne-lab">어떤 작품인가요?</span>
+            <div class="ne-types" id="ne-types">
+              <button type="button" class="ne-type" data-type="movie" data-label="영화">영화</button>
+              <button type="button" class="ne-type" data-type="series" data-label="드라마">드라마</button>
+              <button type="button" class="ne-type" data-type="animation" data-label="애니메이션">애니메이션</button>
+              <button type="button" class="ne-type" data-type="webtoon" data-label="웹툰">웹툰</button>
+              <button type="button" class="ne-type" data-type="ad" data-label="광고">광고</button>
+            </div>
+          </div>
+          <div class="ne-field" id="ne-format-wrap">
+            <span class="ne-lab">길이</span>
+            <div class="ne-formats" id="ne-formats"></div>
+          </div>
+          <label class="ne-field">
+            <span class="ne-lab">제목 <i>*</i></span>
+            <input class="ne-input" id="ne-name" type="text" autocomplete="off">
+          </label>
+          <label class="ne-field">
+            <span class="ne-lab">한 줄 이야기 <small class="ne-opt-note">(선택)</small></span>
+            <textarea class="ne-ta" id="ne-logline" placeholder="예: 정년퇴직 날 밤, 혼자 남아 책상을 정리하는 남자의 마지막 퇴근길"></textarea>
+            <span class="ne-note">적어 두면 이 한 줄로 스토리 초안을 쓰고 장면까지 나누는 일이 할 일 목록에 담겨요.</span>
+          </label>
+          <label class="ne-field">
+            <span class="ne-lab">화면비</span>
+            <select class="ne-sel" id="ne-spec">
+              <option value="16:9 · 4K">가로 16:9</option>
+              <option value="2.39:1 · 4K">영화 와이드 2.39:1</option>
+              <option value="9:16 · FHD">세로 9:16 (쇼츠·릴스)</option>
+              <option value="1:1 · FHD">정사각 1:1</option>
+            </select>
+          </label>
+          <label class="ne-check adv"><input type="checkbox" id="ne-draftapi"><span>초안을 API로 바로 쓰기 (크레딧 사용)</span></label>
+        </div>
+        <button class="ne-start" id="ne-start">시작하기</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="docmenu" class="ctxmenu">
+    <button data-act="rename">제목 바꾸기</button>
+    <button data-act="up">앞으로 옮기기</button>
+    <button data-act="down">뒤로 옮기기</button>
+    <button data-act="delete">삭제</button>
+  </div>
+  <div id="cloudwelcome">
+    <div class="set-modal">
+      <header><span class="tag">클라우드</span><span class="ttl">내 작품 불러오기</span>
+        <button class="x" id="cw-x" aria-label="닫기">×</button></header>
+      <div class="set-body">
+        <p class="set-desc">이 브라우저는 아직 클라우드에 연결되지 않았어요. <b>이메일과 비밀번호</b>로 로그인하면 저장해 둔 작품을 불러오고, 앞으로 작업도 자동으로 저장됩니다.</p>
+        <div class="set-field"><label for="cw-email">이메일</label><input id="cw-email" type="email" autocomplete="username" spellcheck="false"></div>
+        <div class="set-field"><label for="cw-pw">비밀번호</label><input id="cw-pw" type="password" autocomplete="current-password" placeholder="비밀번호는 저장하지 않아요"></div>
+        <div class="set-status" id="cw-msg" hidden></div>
+        <div class="set-row cw-foot">
+          <button class="set-btn" id="cw-later">나중에</button>
+          <button class="set-save" id="cw-login">로그인하고 불러오기</button>
+        </div>
+        <label class="set-check"><input type="checkbox" id="cw-never"> 이 브라우저에서는 다시 묻지 않기</label>
+        <p class="set-desc">나중에 연결하려면 설정 &gt; 클라우드 저장에서 로그인하면 됩니다.</p>
+      </div>
+    </div>
+  </div>
+  <div id="bootload">작업 화면을 여는 중…</div>
+  <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
+
+<script src="js/store.js?v=20261222b1"></script>
+<script src="js/cloud.js?v=20261222b1"></script>
+<script>if(window.EPI_TRIAL)window.Cloud=EPI_TRIAL.cloud();</script>
+<script>
+  // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
+  // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
+  // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
+  var ASSET_V="20261222b1";
+  function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
+  Store.ready
+    .then(function(){
+      if(!window.Cloud) return null;
+      // 클라우드 새 내용은 다 받은 뒤에 앱을 연다(최대 8초). 앱이 먼저 열리면 할 일 결과가 받기 전의 옛 작품에
+      // 들어갔다가 받은 내용에 덮이는 일이 생겨서(2026-12-18), 목록 먼저 열기는 쓰지 않는다. 받기 자체는 가벼워져 보통 1~2초.
+      return Cloud.startup(8000);
+    })
+    .then(function(){ if(window.Cloud) Cloud.markAppStarted(); return loadScript("js/app.js"); })
+    .then(function(){ document.documentElement.classList.remove("boot-route"); })
+    .then(function(){ return loadScript("js/datapanel.js"); });
+</script>
+</body>
+</html>
