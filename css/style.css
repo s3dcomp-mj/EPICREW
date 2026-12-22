@@ -185,9 +185,10 @@
     transform:translateY(-50%);transition:opacity .1s;box-shadow:0 6px 18px rgba(0,0,0,.45);}
   #tip.show{opacity:1;}
 
-  /* 왼쪽 메뉴 두 단: ① 늘 보이는 줄(접기 단추·아이콘+이름) ② 옆 목록. 접으면 ②만 닫힌다 */
+  /* 왼쪽 메뉴: 1차(아이콘 줄) + 2차(옆 목록). 접으면 2차만 닫힌다. 접기 단추는 2차 제목 줄 오른쪽 끝, 접었을 때는 1차 맨 위 */
   #p-tree{display:grid;grid-template-columns:50px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;}
   #p-tree .phead{grid-area:1/1;justify-content:center;padding:0;}
+  #p-tree:not(.collapsed) .phead{grid-area:1/2;justify-self:end;padding:0 10px 0 0;z-index:3;background:none;border:0;}
   #p-tree .tree-rail{grid-area:2/1/4/2;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 12px;min-height:0;overflow-y:auto;scrollbar-width:none;}
   #p-tree .pbody{grid-area:1/2/3/3;border-left:1px solid var(--line-soft);}
   #p-tree .tree-foot{grid-area:3/2;margin:0;border-top:0;border-left:1px solid var(--line-soft);padding:8px 8px 14px;}
@@ -975,7 +976,7 @@
 
   /* tree navigator */
   .tree{padding:0 6px 14px;font-size:14px;}
-  .tsec.ptitle{height:40px;margin-bottom:6px;padding:0 4px 0 10px;color:var(--text);font-size:15px;}
+  .tsec.ptitle{height:40px;margin-bottom:6px;padding:0 40px 0 10px;color:var(--text);font-size:15px;position:sticky;top:0;z-index:2;background:var(--panel);}
   .tdiv{height:1px;background:var(--line-soft);margin:9px 6px;}
   .tsearch{display:flex;align-items:center;gap:8px;padding:0 11px;height:33px;border-radius:9px;
     background:#1c1c1c;border:1px solid #2c2c2c;color:var(--text-2);}

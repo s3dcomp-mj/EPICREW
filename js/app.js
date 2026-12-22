@@ -525,7 +525,7 @@
   ws.addEventListener("focusin",e=>{const p=e.target.closest(".panel");if(p)markPane(p);});
 
   /* 사이드바형 펼침/접힘 툴팁 */
-  const TIPNAME={tree:"목록",scenario:"스토리",scenes:"장면",cuts:"컷"};
+  const TIPNAME={tree:"메뉴",scenario:"스토리",scenes:"장면",cuts:"컷"};
   function showTip(el,text){const tip=$("#tip");tip.textContent=text;tip.classList.add("show");
     const r=el.getBoundingClientRect();const tw=tip.offsetWidth;
     tip.style.top=(r.top+r.height/2)+"px";
@@ -1335,9 +1335,10 @@
     const fq=treeQuery.trim().toLowerCase();
     // 2차 메뉴: 위 = 그 묶음의 메뉴, 아래 = 고른 메뉴의 목록(2026-12-22 사용자 구성)
     //   스토리 → 기획 + 화마다 스토리·스토리보드·영상 생성 / 어셋 → 룩 가이드·캐릭터·로케이션·소품 / 스토리지 → 폴더
-    const curId=treeGo.hint?treeGo.hint.id:activeId, key=menuKey(), pg=railOf(key);
+    const curId=treeGo.hint?treeGo.hint.id:activeId, key=menuKey();
+    if(railPick&&railPick.key!==key)railPick=null;   // 다른 화면으로 옮겨 가면 2차 메뉴도 그 화면을 따라간다
+    const pg=railPick?railPick.pg:railOf(key);
     if(/^(story|board|video)$/.test(key))docSec=key;
-    if(pg==="asset")asLast=key;
     const head=(t,add,tip)=>'<div class="tsec"><span>'+t+'</span>'+(add?'<button class="grp-add" data-grpadd="'+add+'" title="'+tip+'">＋</button>':"")+'</div>';
     const title=(t,add,tip)=>head(t,add,tip).replace('"tsec"','"tsec ptitle"');
     const menu=(attr,list)=>list.map(([k,l])=>'<div class="tnode menu'+(k===key?" active":"")+'" '+attr+'="'+k+'"><span class="tw">'+icSvg(k)+'</span><span class="tlbl">'+l+'</span></div>').join("");
@@ -1348,9 +1349,9 @@
       h+=title("어셋")+menu("data-asmenu",[["looks","룩 가이드"],["char","캐릭터"],["loc","로케이션"],["prop","소품"]]);
     }
     else if(pg==="files"){ const n=id=>projectFiles.items.filter(x=>(x.folder||null)===id).length;
-      const sub=(par,d)=>d>8?"":projectFiles.folders.filter(f=>(f.parent||null)===par).map(f=>item('data-gofolder="'+fpA(f.id)+'" style="padding-left:'+(10+d*14)+'px"',fpFolder===f.id,f.name||"폴더","",n(f.id)||"")+sub(f.id,d+1)).join("");
-      h+=title("스토리지","folder","새 폴더")+item('data-gofolder=""',!fpFolder,"모든 파일","",projectFiles.items.length||"")+sub(null,0); }
-    else if(pg==="trash")h+=title("휴지통")+none("지운 장면·"+cutWord()+"·파일이<br>여기로 모여요");
+      const sub=(par,d)=>d>8?"":projectFiles.folders.filter(f=>(f.parent||null)===par).map(f=>item('data-gofolder="'+fpA(f.id)+'" style="padding-left:'+(10+d*14)+'px"',key==="files"&&fpFolder===f.id,f.name||"폴더","",n(f.id)||"")+sub(f.id,d+1)).join("");
+      h+=title("스토리지","folder","새 폴더")+item('data-gofolder=""',key==="files"&&!fpFolder,"모든 파일","",projectFiles.items.length||"")+sub(null,0); }
+    else if(pg==="trash")h+=title("휴지통")+item('data-gotrash="1"',key==="trash","지운 항목","",(trash.length+projectFiles.trash.length)||"")+none("지운 장면·"+cutWord()+"·파일이<br>여기로 모여요");
     else {
       // 화가 큰 묶음: 고른 화만 펼쳐서 그 화의 세 화면을 보여 준다(2026-12-22 사용자 결정). 한 편짜리는 세 화면이 바로 나온다. 기획은 작품 공용이라 맨 위.
       const NAV3=[["story","스토리"],["board","스토리보드"],["video","영상 생성"]], showDocs=scenarios.length>1||!!fmt().unit, tip=unitGroupLabel()+" 추가";
@@ -1745,13 +1746,14 @@
     const gadd=e.target.closest("[data-grpadd]");
     if(gadd){e.stopPropagation();const k=gadd.dataset.grpadd;
       if(k==="scn"){ navLeave(); addScenario(); navSync(); }
-      else if(k==="folder"){ fpView=null; fpNewFolder(); }
+      else if(k==="folder"){ if(!fpShown())openFilePage(); fpView=null; fpNewFolder(); }
       else if(k==="char")openCastPage("casting");
       else if(k==="loc")openLocPage("gen");
       return;}
     { const nv=e.target.closest("[data-nav]"); if(nv){ const k=nv.dataset.nav; treeGo(activeId,k,()=>navGo(k)); return; } }
+    if(e.target.closest("[data-gotrash]")){ openTrashPage(); return; }
     { const am=e.target.closest("[data-asmenu]"); if(am){ goAssetMenu(am.dataset.asmenu); return; } }
-    { const go=e.target.closest("[data-gofolder]"); if(go){ fpFolder=go.dataset.gofolder||null; fpView=null; fpRen=null; fpSel.clear(); renderFilePage(); return; } }
+    { const go=e.target.closest("[data-gofolder]"); if(go){ fpFolder=go.dataset.gofolder||null; fpView=null; fpRen=null; fpSel.clear(); if(fpShown())renderFilePage(); else openFilePage(); return; } }
     const cnav=e.target.closest("[data-castnav]"); if(cnav){openCastPage(cnav.dataset.castnav);return;}
     const lnav=e.target.closest("[data-locnav]"); if(lnav){openLocPage(lnav.dataset.locnav);return;}
     const grp=e.target.closest(".tnode.group");
@@ -3730,7 +3732,8 @@
   ORDER.forEach(k=>panelMap[k].addEventListener("click",e=>{
     if(k!=="tree"&&collapsed[k]&&!e.target.closest(".fold"))toggleFold(k);}));
   /* 1차 메뉴(왼쪽 아이콘 줄) = 스토리 · 어셋 · 스토리지 · 휴지통, 아래에 홈 · 설정 · 화면 모드. 2차 메뉴(옆 목록)는 renderTree.
-     1차를 누르면 그 묶음에서 마지막으로 보던 화면이 열리고, 2차 메뉴가 닫혀 있으면 함께 열린다(2026-12-22 사용자 구성). */
+     1차를 누르면 2차 메뉴만 바뀌고 보던 화면은 그대로다(2026-12-22 사용자 결정). 화면은 2차 메뉴에서 고를 때 바뀐다. 2차가 닫혀 있으면 함께 열린다. */
+  var railPick=null;   // 1차에서 고른 묶음 {pg, key: 그때 보던 화면}. 화면이 바뀌면 지워진다
   document.querySelectorAll("#tree-rail [data-rail]").forEach(b=>{
     b.addEventListener("mouseenter",()=>showTip(b,b.getAttribute("aria-label")));
     b.addEventListener("mouseleave",hideTip);
@@ -3740,12 +3743,9 @@
       if(r==="home"){ goIndex(); return; }
       if(r==="settings"){ openSettings(); return; }
       if(r==="aichat"){ $("#ask-claude").click(); return; }   // API (고급)을 켰을 때만 보인다
-      const was=menuKey(); if(collapsed.tree)toggleFold("tree");
-      if(railOf(was)===r&&was)return;   // 이미 그 묶음을 보고 있으면 2차 메뉴만 연다
-      if(r==="story")treeGo(activeId,docSec,()=>navGo(docSec));
-      else if(r==="asset")goAssetMenu(asLast);
-      else if(r==="files")openFilePage();
-      else if(r==="trash")openTrashPage();
+      railPick={pg:r,key:menuKey()};
+      if(collapsed.tree)toggleFold("tree");
+      renderTree();
     }); });
   // 지금 보는 2차 메뉴: plan·story·board·video / looks·char·loc·prop / files / trash / ""(작품 홈)
   function menuKey(){
@@ -4155,7 +4155,7 @@
     renderTree();
     requestAnimationFrame(()=>{normalize();applyLayout();});
   }
-  function goIndex(){mpClose(); if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage(); $("#index").classList.remove("hidden"); if(typeof closePlanPage==="function")closePlanPage(); persistLocal(); renderIndex();}
+  function goIndex(){railPick=null; mpClose(); if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage(); $("#index").classList.remove("hidden"); if(typeof closePlanPage==="function")closePlanPage(); persistLocal(); renderIndex();}
   function navLoad(cb,delay){
     const el=$("#navload");
     if(!el){cb();return;}
@@ -4929,8 +4929,8 @@
   document.addEventListener("click",e=>{ if(e.target.closest("[data-goassets]")){ aeCur=null; openCastPage("assets"); renderTree(); } });
   function assetFind(kind,id){ return assetList(kind).find(x=>x.id===id); }
   let assetUpTarget=null;
-  // 어셋 화면에 보이는 종류(2차 메뉴에서 고른다): char | loc | prop. asLast = 어셋에서 마지막으로 보던 메뉴(looks 포함)
-  var asTab="char", asLast="char";
+  // 어셋 화면에 보이는 종류(2차 메뉴에서 고른다): char | loc | prop.
+  var asTab="char";
   const AS_NAME={char:"캐릭터",loc:"로케이션",prop:"소품"};
   (function(){
     const v=$("#cst-view"); if(!v)return;
