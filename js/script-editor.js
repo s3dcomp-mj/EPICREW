@@ -106,6 +106,8 @@
         let c="ln k-"+o.k;
         if(o.k==="head"&&i)c+=p!=="blank"?" g2":(i>1&&K[i-2].k==="blank"?"":" g1");
         else if(o.k==="dlg"&&p==="body"||o.k==="body"&&p==="dlg")c+=" gp";
+        // 대사 말풍선: 한 사람의 말이 여러 줄이면 줄들을 이어 한 상자로 보인다(up = 윗줄과, dn = 아랫줄과 이어짐)
+        if(o.k==="dlg"){ const joins=(a,b)=>a&&b&&a.k==="dlg"&&b.k==="dlg"&&!/\S/.test(b.pre); if(joins(K[i-1],o))c+=" up"; if(joins(o,K[i+1]))c+=" dn"; }
         if(dim&&!(start<dim.end&&end>=dim.start))c+=" dim";
         const d=ch[i];
         let sum=null;

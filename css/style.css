@@ -222,15 +222,21 @@
   .scr{outline:0;overflow-y:scroll;overflow-x:hidden;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;tab-size:22px;cursor:text;}
   .scr.no-text::before{content:attr(data-ph);position:absolute;color:var(--muted-2);white-space:pre-wrap;pointer-events:none;}
   .scr .k-head{font-weight:700;font-size:1.15em;text-align:left;}
-  .scr .g1{margin-top:1lh;} .scr .g2{margin-top:2lh;} .scr .gp{margin-top:.8lh;}
-  .scr .k-body+.k-body,.scr .k-dlg+.k-dlg,.scr .k-head+.ln{margin-top:.3lh;}
-  .scr .k-dlg{--h:var(--hang,0px);padding-left:calc(var(--ind,1.4em) + var(--h) + var(--under,0px));text-indent:calc(var(--h) * -1);tab-size:0;}
+  .scr .g1{margin-top:1lh;} .scr .g2{margin-top:2lh;} .scr .gp{margin-top:.55lh;}
+  .scr .k-body+.k-body,.scr .k-head+.ln{margin-top:.3lh;}
+  /* 대사는 말풍선(대화창처럼). 인물이 여럿이라 좌우로 나누지 않고 모두 같은 쪽에 두고 맨 앞 이름을 색으로 구분한다 */
+  .scr .k-dlg{--h:var(--hang,0px);width:fit-content;max-width:calc(100% - 2.8em);box-sizing:border-box;margin-left:1.4em;padding:.35em 1em .35em calc(1em + var(--h) + var(--under,0px));
+    text-indent:calc(var(--h) * -1);tab-size:0;background:var(--bub);border-radius:12px;}
+  .scr .k-dlg+.k-dlg{margin-top:.35em;}
+  .scr .k-dlg.up,.scr .k-dlg.dn{width:calc(100% - 2.8em);}
+  .scr .k-dlg.up{margin-top:0;padding-top:0;border-top-left-radius:0;border-top-right-radius:0;} .scr .k-dlg.dn{padding-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;}
+  .th-pc .scr,.th-letter .scr{--bub:rgba(127,127,127,.16);}
   .al-left .k-dlg,#scnfull .k-dlg{text-align:left;}
   @container (max-width:500px){ .al-left .k-body{text-align:left;} }   /* 칸이 좁으면 양쪽 정렬은 낱말 사이가 너무 벌어져서 왼쪽 정렬로 보인다 */
   .scr .k-note{padding-left:1.4em;tab-size:0;color:var(--muted);}
   .scr .k-hr{color:transparent;text-align:left;overflow:hidden;white-space:pre;
     background:repeating-linear-gradient(90deg,var(--muted-2) 0 7px,transparent 7px 14px) center/100% 1px no-repeat;}
-  .scr .dim{opacity:.38;}
+  .scr .dim{opacity:.65;}
   ::highlight(scr-name){color:var(--say);}
   /* 장면 접기: 제목 줄 왼쪽 화살표. 접으면 제목과 한 줄 요약만 */
   .scr .k-head.fd{position:relative;margin-left:-22px;padding:5px 0 5px 22px;background:var(--panel);}
@@ -243,7 +249,7 @@
   .scr .hid{display:none;}
   .scr .k-head.shut.g1,.scr .k-head.shut.g2,.scr .hid+.k-head{margin-top:.7lh;}
   .scr .k-head.stk{position:sticky;top:-18px;z-index:2;box-shadow:0 1px 0 var(--line-soft);}
-  .scr .k-head.stk.dim{opacity:1;color:var(--muted-2);}
+  .scr .k-head.stk.dim{opacity:1;color:var(--muted);}
 
   .para-toolbar{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:6px 10px;
     border-bottom:1px solid var(--line-soft);background:var(--panel);}
@@ -2563,8 +2569,8 @@ body.vg-dragging,body.vg-dragging *{cursor:grabbing !important;user-select:none;
 .vg{user-select:none;}
 
 /* ===== 장면 리스트 (2026-12-22): 상자 대신 줄. 글은 시나리오에서만 고치고, 고른 줄만 펼쳐 인물·장소·소품을 정한다 ===== */
-:root{--say:#d3b88c;}
-html[data-theme=light]{--say:#8a5a16;}
+:root{--say:#d3b88c;--bub:#26262e;}
+html[data-theme=light]{--say:#8a5a16;--bub:#e2e2e6;}
 .list.slist{padding:0 0 24px;gap:0;container-type:inline-size;}
 .sl-head{display:flex;align-items:center;gap:10px;min-height:37px;padding:6px 16px;border-bottom:1px solid var(--line-soft);position:sticky;top:0;z-index:3;background:var(--panel);}
 .sl-head .n{color:var(--text);} .sl-head .how{color:var(--muted-2);} .sl-head .btn{margin-left:auto;}
