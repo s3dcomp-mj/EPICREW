@@ -66,7 +66,7 @@
     return val.replace(/rgba?\([^)]*\)/g,function(m){ var r=fn(m); return r||m; });
   }
 
-  var SKIP_SEL=/th-pc|th-letter|#busy|#tip\b|\.lb-|#lightbox|\.vg-tag|\.vg-pl/;
+  var SKIP_SEL=/th-pc|th-letter|#busy|#tip\b|\.lb-|#lightbox|\.vg-tag|\.vg-pl|#vg-tip/;
 
   function prefixSel(sel){
     var parts=[],depth=0,cur="";
