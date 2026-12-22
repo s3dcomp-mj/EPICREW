@@ -208,6 +208,8 @@
     el.stickHead=()=>{ const hs=el.querySelectorAll(".k-head"), was=el.querySelector(".stk"); if(was)was.classList.remove("stk");
       const y=el.scrollTop+1; let k=-1; for(let i=0;i<hs.length;i++){ if(el.headTop(hs[i])<=y)k=i; else break; }
       stick=k; if(k>=0&&!hs[k].classList.contains("shut"))hs[k].classList.add("stk"); return k; };
+    // 높이 y에 있는 장면의 순서(제목 앞이면 -1)
+    el.headAt=y=>{ const hs=el.querySelectorAll(".k-head:not(.stk)"), st=el.querySelector(".stk"); let k=-1; for(const h of hs){ if(h.offsetTop<=y)k++; else break; } return st?Math.max(stick,k+1):k; };
     // 구분선 아래, 제목 글이 시작하는 높이
     el.headTop=h=>h.offsetTop+(h.classList.contains("sep")?Math.max(0,parseFloat(getComputedStyle(h).paddingTop)-5):0);
     el.lineAt=o=>{ const p=point(o)[0]; let n=p; while(n&&n!==el&&n.parentNode!==el)n=n.parentNode; return n===el?null:n; };

@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261222scn">
-<script src="js/theme.js?v=20261222scn"></script>
+<link rel="stylesheet" href="css/style.css?v=20261222wp">
+<script src="js/theme.js?v=20261222wp"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -204,29 +204,32 @@
       </div>
       <div class="collabel">스토리</div>
       <div class="editor-toolbar" id="editor-toolbar">
-        <button class="ptool" data-para="scene">장면</button>
-        <button class="ptool" data-para="dlg">대사</button>
-        <button class="ptool" data-para="body">지문</button>
-        <button class="ptool" data-para="note">주석</button>
-        <button class="ptool" id="ed-divider" title="구분선 넣기">구분</button>
-        <span class="etool-spacer"></span>
-        <button class="btn xs" id="ed-aa" title="글자 크기 · 정렬">Aa</button>
-        <div id="ed-aapop" hidden>
-        <button class="etool" id="ed-dec" title="글자 작게">A−</button>
-        <span class="esize" id="ed-size">14</span>
-        <button class="etool" id="ed-inc" title="글자 크게">A+</button>
-        <span class="edivider"></span>
-        <button class="etool" data-align="left" title="왼쪽 정렬">
-          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M2 8h8M2 12h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
-        <button class="etool" data-align="center" title="가운데 정렬">
-          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M4 8h8M3 12h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
-        <button class="etool" data-align="right" title="오른쪽 정렬">
-          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M6 8h8M3 12h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
-        <button class="etool" data-align="justify" title="양쪽 정렬 (칸이 좁으면 왼쪽 정렬로 보여요)">
-          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+        <div class="tgrp">
+          <button class="etool" id="ed-dec" title="글자 작게">A−</button>
+          <span class="esize" id="ed-size">14</span>
+          <button class="etool" id="ed-inc" title="글자 크게">A+</button>
+          <span class="edivider"></span>
+          <button class="etool" data-align="left" title="왼쪽 정렬">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M2 8h8M2 12h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+          <button class="etool" data-align="center" title="가운데 정렬">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M4 8h8M3 12h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+          <button class="etool" data-align="right" title="오른쪽 정렬">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M6 8h8M3 12h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+          <button class="etool" data-align="justify" title="양쪽 정렬 (칸이 좁으면 왼쪽 정렬로 보여요)">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
         </div>
-        <button class="btn xs" id="btn-load" title="txt·json 파일에서 스토리 불러오기">파일 불러오기</button>
-        <button class="btn xs" id="btn-save">저장</button>
+        <div class="tgrp tg-para">
+          <span class="edivider"></span>
+          <button class="ptool" data-para="scene">장면</button>
+          <button class="ptool" data-para="dlg">대사</button>
+          <button class="ptool" data-para="body">지문</button>
+          <button class="ptool" data-para="note">주석</button>
+          <button class="ptool" id="ed-divider" title="구분선 넣기">구분</button>
+        </div>
+        <div class="tgrp tg-file">
+          <button class="btn xs" id="btn-load" title="txt·json 파일에서 스토리 불러오기">파일 불러오기</button>
+          <button class="btn xs" id="btn-save">저장</button>
+        </div>
       </div>
       <div class="pbody">
         <div class="editor-wrap">
@@ -847,13 +850,13 @@ S#1. 장소 / 시간
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261222scn"></script>
-<script src="js/cloud.js?v=20261222scn"></script>
+<script src="js/store.js?v=20261222wp"></script>
+<script src="js/cloud.js?v=20261222wp"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261222scn";
+  var ASSET_V="20261222wp";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){

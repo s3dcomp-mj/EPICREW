@@ -135,7 +135,7 @@
   .sf-tools{display:flex;align-items:center;gap:5px;}
   .sf-body{flex:1;min-height:0;display:flex;justify-content:center;padding:26px 24px 30px;overflow:auto;}
   #sf-editor{width:100%;max-width:920px;height:100%;background:#141414;border:1px solid var(--line);border-radius:12px;
-    color:var(--text);font-family:inherit;font-size:14px;line-height:2.1;padding:30px 34px;
+    color:var(--ink);font-family:inherit;font-size:14px;line-height:2.1;padding:30px 34px;
     scrollbar-width:thin;scrollbar-color:#2c2c2c #141414;}
   .phead .count{font-size:14px;font-weight:400;color:var(--muted-2);background:var(--panel-2);
     border:1px solid var(--line);padding:1px 7px;border-radius:20px;font-variant-numeric:tabular-nums;}
@@ -213,11 +213,10 @@
   .pbody::-webkit-scrollbar-thumb:hover{background:#383838;}
 
   .editor-wrap{position:relative;height:100%;container-type:inline-size;}
-  /* 시나리오 글은 읽기 편한 폭(46em)까지. 왼쪽·양쪽 정렬은 왼쪽에 붙이고(.al-left), 가운데·오른쪽 정렬은 가운데에 둔다. */
-  #editor{position:absolute;inset:0;box-sizing:border-box;padding:18px max(18px, calc((100% - 46em) / 2)) 60px;
+  /* 시나리오 글은 칸 폭을 다 쓴다(2026-12-22 사용자 요청: 폭을 고정하지 않기). 양옆 여백은 같게. 아래 여백은 마지막 장면도 가운데로 올 수 있게 */
+  #editor{position:absolute;inset:0;box-sizing:border-box;padding:18px clamp(28px,4.5cqw,72px) 42vh;
     font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:2.34;font-weight:400;
-    letter-spacing:-.01em;color:var(--text);caret-color:var(--text);scrollbar-width:thin;scrollbar-color:#2c2c2c #121212;}
-  .editor-wrap.al-left #editor{padding-left:24px;padding-right:max(18px, calc(100% - 46em - 24px));}
+    letter-spacing:-.01em;color:var(--ink);caret-color:var(--text);scrollbar-width:thin;scrollbar-color:#2c2c2c #121212;}
   /* 문단 모양(js/script-editor.js가 줄마다 k-… 를 붙인다). 보이는 글을 바로 고치는 방식이라 줄마다 크기·굵기가 달라도 커서가 맞는다. */
   .scr{outline:0;overflow-y:scroll;overflow-x:hidden;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;tab-size:22px;cursor:text;}
   .scr.no-text::before{content:attr(data-ph);position:absolute;color:var(--muted-2);white-space:pre-wrap;pointer-events:none;}
@@ -225,7 +224,7 @@
   .scr .g2{margin-top:1lh;} .scr .gp{margin-top:.55lh;}
   .scr .k-body+.k-body,.scr .k-head+.ln{margin-top:.3lh;}
   /* 대사는 말풍선(대화창처럼). 인물이 여럿이라 좌우로 나누지 않고 모두 같은 쪽에 두고 맨 앞 이름을 색으로 구분한다 */
-  .scr .k-dlg{--h:var(--hang,0px);width:fit-content;max-width:calc(100% - 2.8em);box-sizing:border-box;margin-left:1.4em;padding:.35em 1em .35em calc(1em + var(--h) + var(--under,0px));
+  .scr .k-dlg{--h:var(--hang,0px);width:fit-content;max-width:calc(100% - 2.8em);box-sizing:border-box;margin-left:1.4em;padding:.18em .5em .18em calc(.5em + var(--h) + var(--under,0px));line-height:1.7;
     text-indent:calc(var(--h) * -1);tab-size:0;background:var(--bub);border-radius:12px;}
   .scr .k-dlg+.k-dlg{margin-top:.35em;}
   .scr .k-dlg.up,.scr .k-dlg.dn{width:calc(100% - 2.8em);}
@@ -236,7 +235,7 @@
   .scr .k-note{padding-left:1.4em;tab-size:0;color:var(--muted);}
   .scr .k-hr{color:transparent;text-align:left;overflow:hidden;white-space:pre;
     background:repeating-linear-gradient(90deg,var(--muted-2) 0 7px,transparent 7px 14px) center/100% 1px no-repeat;}
-  .scr .dim{opacity:.65;}
+  .scr .dim{opacity:.48;}
   .scr .nm{color:var(--say);} .scr .cl{margin:0 .75em 0 .25em;color:var(--muted-2);}
   /* 장면 접기: 제목 줄 왼쪽 화살표. 접으면 제목과 한 줄 요약만 */
   .scr .k-head.fd{position:relative;margin-left:-22px;padding:5px 0 5px 22px;background:var(--panel);}
@@ -253,7 +252,7 @@
   .scr .k-head.shut.g2,.scr .hid+.k-head{margin-top:.8lh;}
   .scr .k-head.stk{position:sticky;top:-18px;z-index:2;box-shadow:0 1px 0 var(--line-soft);}
   .scr .k-head.stk.sep{top:calc(-18px - var(--sg));}
-  .scr .k-head.stk.dim{opacity:1;color:var(--muted);}
+  .scr .k-head.stk.dim{position:relative;top:0;box-shadow:none;}   /* 한 장면을 고치는 동안에는 다른 장면의 제목을 붙여 두지 않는다 */
 
   .para-toolbar{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:6px 10px;
     border-bottom:1px solid var(--line-soft);background:var(--panel);}
@@ -2539,12 +2538,14 @@ body.vg-dragging,body.vg-dragging *{cursor:grabbing !important;user-select:none;
 .vg{user-select:none;}
 
 /* ===== 시나리오 화면 (2026-12-22) ===== */
-:root{--say:#d3b88c;--bub:#26262e;--sep:#3c3c3c;}
-html[data-theme=light]{--say:#8a5a16;--bub:#e2e2e6;--sep:#c4c4bf;}
+:root{--ink:#d8d8d8;--say:#bea67e;--bub:#1c1c21;--sep:#272727;}
+html[data-theme=light]{--ink:#141414;--say:#8a5a16;--bub:#e5e5e6;--sep:#dadad6;}
 .sask-btns .s-wait{color:var(--muted);line-height:22px;}
-#editor-toolbar{position:relative;}
-#ed-aapop{position:absolute;right:10px;top:calc(100% + 4px);z-index:30;display:flex;align-items:center;gap:5px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.45);}
-#ed-aapop[hidden]{display:none;}
+/* 도구 줄: 크기·정렬 | 문단 종류 | 파일. 칸이 좁으면 문단 종류가 아랫줄로 내려간다 */
+#editor-toolbar{container-type:inline-size;flex-wrap:wrap;gap:6px 5px;}
+#editor-toolbar .tgrp{display:flex;align-items:center;gap:5px;} #editor-toolbar .tg-file{margin-left:auto;}
+#editor-toolbar .etool,#editor-toolbar .ptool{white-space:nowrap;}
+@container (max-width:690px){ #editor-toolbar .tg-para{order:1;flex:0 0 100%;} #editor-toolbar .tg-para .edivider{display:none;} }
 /* 장면 리스트 윗줄: 카드/목록 보기, 다음 단계 */
 #p-scenes.collapsed #scn-view,#p-scenes.collapsed #scn-next{display:none;}
 #scn-next{min-width:0;} #scn-next .vt-next{height:26px;padding:0 11px;max-width:100%;}
@@ -2562,7 +2563,14 @@ html[data-theme=light] .scene .no{background:#dcdcd7;border-color:#c9c9c4;}
 .scene .as-chip:hover .mx,.scene .as-chip .mx:focus-visible{opacity:1;} .scene .as-chip .mx:hover{color:var(--text);}
 .scene .mchips .madd{height:24px;padding:0 7px;border-radius:12px;color:var(--muted);opacity:0;}
 .scene.card:hover .madd,.scene.card.sel .madd,.scene .madd:focus-visible{opacity:1;} .scene .mchips .madd:hover{color:var(--text);background:rgba(127,127,127,.14);}
-.scene #st-prop{height:24px;}
+/* 이름 넣기: 작은 글칸 + 자산에 있는 이름 목록 */
+.scene .mpick{position:relative;flex:0 0 auto;} .scene #st-prop{display:block;box-sizing:border-box;width:150px;height:26px;padding:0 10px;line-height:24px;border:1px solid var(--line);border-radius:13px;background:var(--panel-2);resize:none;overflow:hidden;white-space:nowrap;letter-spacing:inherit;}
+.scene #st-prop:focus{border-color:var(--muted-2);}
+.scene .mpop{position:absolute;left:0;top:calc(100% + 5px);z-index:20;width:220px;max-height:216px;overflow-y:auto;box-sizing:border-box;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);box-shadow:0 8px 24px rgba(0,0,0,.35);scrollbar-width:thin;}
+.scene .mpop[hidden],.scene .mchips .mpop button[hidden]{display:none;}
+.scene .mchips .mpop button{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 6px;border-radius:7px;text-align:left;color:var(--text);}
+.scene .mchips .mpop button:hover,.scene .mchips .mpop button.on{background:var(--line);}
+.mpop img,.mpop i{flex:none;width:22px;height:22px;border-radius:5px;object-fit:cover;background:var(--bg);} .mpop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* 목록 보기: 장면 하나가 두 줄(제목, 한 줄 요약) */
 .list.slist{gap:0;padding-top:4px;container-type:inline-size;}
 .slist .scene.card:not(.lost):not(.editing){display:flex;align-items:flex-start;gap:12px;padding:9px 10px;border:0;border-radius:8px;background:none;}
