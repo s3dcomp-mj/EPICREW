@@ -2548,7 +2548,10 @@ html[data-theme=light]{--say:#8a5a16;--bub:#e2e2e6;--sep:#c4c4bf;}
 #p-scenes.collapsed #scn-view,#p-scenes.collapsed #scn-next{display:none;}
 #scn-next{min-width:0;} #scn-next .vt-next{height:26px;padding:0 11px;max-width:100%;}
 /* 카드의 로케이션·등장인물·소품 이름표에서 바로 넣고 빼기. ×와 ＋는 마우스를 올리거나 고른 카드에서만 보인다(자리는 미리 비워 둬 카드 높이가 안 바뀐다) */
-.scene .minfo .mrow .mk{min-width:58px;}
+.scene .minfo .mrow .mk{min-width:30px;}
+/* 번호 딱지: 바탕은 어둡게, 글자는 30% 굵게(맑은 고딕에는 중간 굵기가 없어 테두리로 굵힌다) */
+.scene .no{background:#070707;border-color:#262626;color:var(--text);-webkit-text-stroke:.35px currentColor;}
+html[data-theme=light] .scene .no{background:#dcdcd7;border-color:#c9c9c4;}
 .scene .mchips{flex:1;align-items:center;}
 .scene .mchips button{border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;padding:0;cursor:pointer;}
 .scene .mchips .as-chip{position:relative;overflow:hidden;padding-right:20px;}

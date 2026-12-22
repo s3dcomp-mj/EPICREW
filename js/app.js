@@ -1012,7 +1012,7 @@
       (th?'<i class="as-th">'+th+'</i>':'')+'<span class="mchip-t">'+esc(show||name)+'</span></button><button class="mx" data-stx="'+fpA(name)+'" data-k="'+k+'" title="이 장면에서 빼기" aria-label="빼기">×</button></span>';
   }
   function metaRow(s){
-    const W={char:"등장인물",loc:"로케이션",prop:"소품"}, open=k=>stPropFor===s.id&&stKind===k, loc=(s.location||"").trim(), props=sceneProps(s);
+    const W={char:"인물",loc:"장소",prop:"소품"}, open=k=>stPropFor===s.id&&stKind===k, loc=(s.location||"").trim(), props=sceneProps(s);
     const add=(k,t)=>'<button class="madd" data-stadd="'+k+'" title="'+W[k]+' 추가">＋'+(t||"")+'</button>';
     const row=(k,names,chips,more)=>'<div class="mrow"><span class="mk">'+W[k]+'</span><span class="mchips">'+chips+
       (open(k)?'<input id="st-prop" list="st-dl" placeholder="'+W[k]+' 적고 Enter" autocomplete="off"><datalist id="st-dl">'+assetList(k).filter(x=>!names.includes(x.name)).map(x=>'<option value="'+fpA(x.name)+'">').join("")+'</datalist>':k==="loc"&&names.length?'':add(k))+(more||"")+'</span></div>';
@@ -1062,8 +1062,8 @@
           '<div class="summary ed" contenteditable="true" data-ph="한 줄 요약" data-field="summary" data-id="'+s.id+'">'+esc(s.summary)+'</div>'+
           '<div class="desc ed" contenteditable="true" data-ph="장면 설명" data-field="description" data-id="'+s.id+'">'+esc(s.description)+'</div>'+
           '<div class="smeta"><div class="minfo">'+
-            '<div class="mrow"><span class="mk">로케이션</span><span class="ed" style="flex:1" contenteditable="true" data-ph="로케이션" data-field="location" data-id="'+s.id+'">'+esc(s.location)+'</span></div>'+
-            '<div class="mrow"><span class="mk">등장인물</span><span class="ed" style="flex:1" contenteditable="true" data-ph="등장인물" data-field="characters" data-id="'+s.id+'">'+esc(s.characters)+'</span></div>'+
+            '<div class="mrow"><span class="mk">장소</span><span class="ed" style="flex:1" contenteditable="true" data-ph="장소" data-field="location" data-id="'+s.id+'">'+esc(s.location)+'</span></div>'+
+            '<div class="mrow"><span class="mk">인물</span><span class="ed" style="flex:1" contenteditable="true" data-ph="인물" data-field="characters" data-id="'+s.id+'">'+esc(s.characters)+'</span></div>'+
 
           '</div></div>';
         const save=()=>c.querySelectorAll("[contenteditable]").forEach(ed=>{const sc=scenes.find(x=>x.id===ed.dataset.id);if(!sc)return;
