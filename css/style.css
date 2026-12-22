@@ -2386,6 +2386,8 @@ body.vt-on .workspace>.panel:not(#p-tree),body.vt-on .workspace>.gutter:not([dat
 .mp-table td.n button{border:0;background:transparent;color:var(--text-2);padding:7px 6px;white-space:nowrap;font-size:14px;}
 .mp-table td.n button:hover{color:var(--text);text-decoration:underline;}
 .sc-chips{display:flex;flex-wrap:wrap;gap:6px;}
+#sw-chips{padding:10px 16px 0;flex:0 0 auto;}
+#sw-chips:empty{display:none;}
 .mp-wrap .sc-chips{margin-bottom:16px;}
 .sc-chip{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--muted);font-size:14px;}
 .sc-chip:hover{color:var(--text);}

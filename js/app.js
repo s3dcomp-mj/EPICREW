@@ -4458,7 +4458,7 @@
     requestAnimationFrame(()=>swReposition());
   }
   function updateSWContext(){
-    setTopTitle();
+    setTopTitle(); swChips();
   }
   function switchSWScene(id){
     if(!id||id===swSceneId)return;
@@ -8512,6 +8512,7 @@
   function vdDur(c){ return normSec(c.duration)||CUT_DEF_DUR; }
   function vdPicHTML(c){ const p=c?tlPic(c):""; return p?'<img alt="" draggable="false" src="'+frameDataURI(p)+'">':'<div class="vd-none">아직 그림이 없어요</div>'; }
   function scChips(cur,attr){ return scenes.map(s=>'<button class="sc-chip'+(s.id===cur?" on":"")+'" '+attr+'="'+s.id+'" title="'+fpA(stripSlug(s.title))+'">'+scNo(s.number)+'</button>').join(""); }
+  function swChips(){ const el=$("#sw-chips"); if(el)el.innerHTML=scChips(swSceneId,"data-swsc"); }
   function vgCids(arr){ const seen=new Set(); arr.forEach(c=>{ if(!c.cid||seen.has(c.cid))c.cid=nid("c"); seen.add(c.cid); }); }
   function vgDefault(arr){
     const nodes=[]; let run=null;
@@ -8849,6 +8850,7 @@
     $("#vtabs").addEventListener("click",e=>{ const nx=e.target.closest("[data-vnext]"); if(nx){ if(nx.dataset.vnext==="board")navGo("board"); else vtGo(nx.dataset.vnext); return; }
       const b=e.target.closest("[data-vt]"); if(b)vtGo(b.dataset.vt); });
     function vtGo(t){ if(t==="scn")navGo("story"); else openMp(t); }
+    $("#sw-chips").addEventListener("click",e=>{ const b=e.target.closest("[data-swsc]"); if(b&&b.dataset.swsc!==swSceneId)openSceneWorkspace(b.dataset.swsc); });
     const fi=document.createElement("input"); fi.type="file"; fi.accept="video/*,.mp4,.mov,.webm"; fi.multiple=true; fi.hidden=true; document.body.appendChild(fi);
     fi.addEventListener("change",()=>{ const fs=[...(fi.files||[])], c=vdUp; vdUp=null; fi.value=""; if(c&&fs.length)vdAdd(c,fs); });   // c = 영상 칸 id
     const nodeAt=t=>{ const d=t.closest&&t.closest("[data-vn]"); return d?d.dataset.vn:""; };
