@@ -2572,34 +2572,10 @@ body.vg-dragging,body.vg-dragging *{cursor:grabbing !important;user-select:none;
 #ap-menu em{font-style:normal;color:var(--muted);}
 .vg{user-select:none;}
 
-/* ===== 장면 리스트 (2026-12-22): 상자 대신 줄. 글은 시나리오에서만 고치고, 고른 줄만 펼쳐 인물·장소·소품을 정한다 ===== */
+/* ===== 시나리오 화면 (2026-12-22) ===== */
 :root{--say:#d3b88c;--bub:#26262e;--sep:#3c3c3c;}
 html[data-theme=light]{--say:#8a5a16;--bub:#e2e2e6;--sep:#c4c4bf;}
-.list.slist{padding:0 0 24px;gap:0;container-type:inline-size;}
-.sl-head{display:flex;align-items:center;gap:10px;min-height:37px;padding:6px 16px;border-bottom:1px solid var(--line-soft);position:sticky;top:0;z-index:3;background:var(--panel);}
-.sl-head .n{color:var(--text);} .sl-head .how{color:var(--muted-2);} .sl-head .btn{margin-left:auto;}
-.btn.claude{border-color:var(--claude-mark);}
-.scene.card.srow{display:flex;gap:12px;align-items:flex-start;padding:9px 16px 10px 13px;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--line-soft);border-radius:0;background:transparent;}
-.scene.card.srow:hover{background:var(--panel-2);}
-html .scene.card.srow{border-color:transparent transparent var(--line-soft) transparent;}
-html .scene.card.srow.cur{border-left-color:var(--text);}
-.scene.card.srow.open{background:var(--panel-2);cursor:default;}
-.srow>.no{flex:0 0 28px;padding:0;border:0;background:none;color:var(--muted);line-height:21px;}
-.srow.cur>.no{color:var(--text);}
-.sr-pic{flex:0 0 76px;height:43px;border-radius:5px;overflow:hidden;background:var(--panel-2);margin-top:1px;}
-.sr-pic img{width:100%;height:100%;object-fit:cover;display:block;}
-.sr-main{flex:1;min-width:0;}
-.sr-top{display:flex;align-items:baseline;gap:10px;}
-.srow .title{flex:0 1 auto;min-width:0;font-weight:700;line-height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.sr-time{margin-left:8px;font-weight:400;color:var(--muted);}
-.sr-top .sbadge{flex:none;margin:0;}
-.sr-who{flex:1 1 0;min-width:0;text-align:right;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.sr-n{flex:none;color:var(--muted);font-variant-numeric:tabular-nums;}
-.srow .summary{margin-top:2px;line-height:1.55;color:var(--text);word-break:keep-all;}
-.srow .sr-more{display:none;} .srow.open .sr-more{display:block;}
-.srow #scn-things{margin:10px 0 2px;padding:8px 0 0;border-width:1px 0 0;border-radius:0;background:none;}
-.sr-wait{color:var(--muted);line-height:22px;}
-@container (max-width:520px){ .sr-pic{display:none;} .sr-who{visibility:hidden;} }
+.sask-btns .s-wait{color:var(--muted);line-height:22px;}
 #editor-toolbar{position:relative;}
 #ed-aapop{position:absolute;right:10px;top:calc(100% + 4px);z-index:30;display:flex;align-items:center;gap:5px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.45);}
 #ed-aapop[hidden]{display:none;}

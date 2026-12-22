@@ -568,7 +568,7 @@
   }
   /* 시나리오를 볼 때의 두 가지 상태 (2026-12-22)
      - 읽는 중(edRead): 휠로 넘기는 동안. 모든 글이 또렷하고, 장면 리스트의 표시가 읽는 자리를 따라간다.
-     - 쓰는 중: 글을 누르거나 쓰거나 리스트에서 장면을 고른 뒤. 그 장면만 또렷하고, 리스트의 그 줄이 펼쳐져 인물·장소·소품이 보인다.
+     - 쓰는 중: 글을 누르거나 쓰거나 리스트에서 장면을 고른 뒤. 그 장면만 또렷하고, 위 상자에 그 장면의 인물·장소·소품이 보인다.
      접은 장면(foldIds)은 화면에서만 감춘다. 저장하는 글과 데이터에는 아무것도 남기지 않는다. */
   var foldHit=false, edRead=true, foldIds=new Set(), rdAt=0, rdRaf=0;
   function applyFolds(){
@@ -576,7 +576,7 @@
     editor.setFolds(ok?scenes.map(s=>({shut:foldIds.has(s.id),sum:s.summary||""})):null);
   }
   function setRead(on){ if(edRead===on)return; edRead=on; if(on&&highlightOn){ selectedSceneId=null; highlightOn=false; } editor.setDim(null); renderThings(); if(!on)updateHighlight(); }
-  function readAt(){ rdRaf=0; const k=editor.stickHead(); if(k!==rdAt){ rdAt=k; if(edRead)markRow(true); } }
+  function readAt(){ rdRaf=0; const k=editor.stickHead(); if(k!==rdAt){ rdAt=k; if(edRead&&scenes.length){ stId=scenes[Math.max(0,k)].id; renderThings(); markRow(true); } } }
   editor.addEventListener("scroll",()=>{ if(!rdRaf)rdRaf=requestAnimationFrame(readAt); });
   editor.addEventListener("wheel",()=>setRead(true),{passive:true});
   // 제목 줄 왼쪽 화살표: 접기·펴기 (커서는 건드리지 않는다)
@@ -1039,11 +1039,7 @@
     const ad=active(), synced=!!(ad&&ad.sync), goneList=synced?(ad.gone||[]):[];
     if(!scenes.length&&!goneList.length){scenesBody.innerHTML='<div class="empty"><div class="big">아직 장면이 없어요</div><div class="sub">왼쪽에 스토리를 쓰고 ‘장면으로 나누기’를 누르세요.<br>글에 ‘S#1 장소 - 밤’ 같은 제목 줄이 있으면 그 줄로 바로 나눠요.</div></div>';return;}
     const wrap=document.createElement("div");wrap.className="list";
-    const old=scenes.filter(s=>sumOld(s)&&!sumTask(s)), pics=scenes.map(scenePic), anyPic=pics.some(Boolean);
-    const h=document.createElement("div"); h.className="sl-head";
-    h.innerHTML='<span class="n">장면 '+scenes.length+'</span>'+(synced?'<span class="how">글은 시나리오에서 고쳐요</span>':'')+(old.length?'<button class="btn xs claude" data-sumall="1">✦ 바뀐 요약 '+old.length+'개 다시 맡기기</button>':'');
-    const oa=h.querySelector("[data-sumall]"); if(oa)oa.addEventListener("click",()=>delegateSummary(old));
-    wrap.appendChild(h); wrap.classList.add("slist");
+    if(synced){ const h=document.createElement("div"); h.className="sync-hint"; h.textContent="장면은 글의 S# 제목 줄로 저절로 나뉘어요. 글은 시나리오에서 고쳐요."; wrap.appendChild(h); }
     const goneCard=g=>{
       const s=g.scene, n=(ad.cutsByScene[s.id]||[]).length, c=document.createElement("div");
       c.className="scene card lost"; c.dataset.goneId=s.id;
@@ -1055,7 +1051,7 @@
       return c;
     };
     goneList.filter(g=>!g.after||!scenes.some(s=>s.id===g.after)).forEach(g=>wrap.appendChild(goneCard(g)));
-    scenes.forEach((s,si)=>{
+    scenes.forEach(s=>{
       const c=document.createElement("div");
       const editing=s.id===editingSceneId;
       c.className="scene card"+(s.id===selectedSceneId?" sel":"")+(editing?" editing":"");
@@ -1086,22 +1082,20 @@
         const nCuts=(cutsByScene[s.id]||[]).length, chg=synced&&nCuts&&sceneChanged(s), isNew=synced&&s.fresh&&!nCuts;
         if(chg)c.classList.add("chg"); if(isNew)c.classList.add("new");
         const firstLine=(!s.summary&&!s.description&&s.src)?(s.src.split("\n").slice(1).map(x=>x.trim()).find(Boolean)||""):"";
-        const old=sumOld(s), wait=sumTask(s), line=s.summary||firstLine, tm=slugTime(s), n1=nCuts?cutWord()+' '+nCuts:'';
-        c.classList.add("srow");
+        const old=sumOld(s), wait=sumTask(s);
         c.innerHTML=
-          '<span class="no">'+scNo(s.number)+'</span>'+
-          (anyPic?'<span class="sr-pic">'+(pics[si]?'<img src="'+pics[si]+'" alt="" loading="lazy">':'')+'</span>':'')+
-          '<div class="sr-main"><div class="sr-top"><span class="title" data-field="title" data-id="'+s.id+'">'+esc(tm[0])+(tm[1]?'<span class="sr-time">'+esc(tm[1])+'</span>':'')+'</span>'+
-            (chg||old?'<span class="sbadge chg">글 바뀜</span>':'')+(isNew?'<span class="sbadge new">새 장면</span>':'')+
-            '<span class="sr-who">'+esc(assetNames(s.characters).join(", "))+'</span><span class="sr-n">'+n1+'</span>'+
+          '<div class="row"><span class="no">'+scNo(s.number)+'</span>'+
+            '<span class="title" data-field="title" data-id="'+s.id+'">'+esc(stripSlug(s.title))+'</span>'+
+            '<span class="rowsp"></span>'+(chg||old?'<span class="sbadge chg">글 바뀜</span>':'')+(isNew?'<span class="sbadge new">새 장면</span>':'')+
             (synced?'':'<button class="iconbtn edit" title="장면 수정">✎</button>')+'</div>'+
-          (line?'<div class="summary'+(s.summary?'':' auto')+'">'+esc(line)+'</div>':'<div class="summary auto">아직 글이 없어요</div>')+
-          '<div class="sr-more"><div class="sr-things"></div>'+
+          (s.summary?'<div class="summary" data-field="summary" data-id="'+s.id+'">'+esc(s.summary)+'</div>':'')+
+          (firstLine?'<div class="summary auto">'+esc(firstLine.length>90?firstLine.slice(0,90)+"…":firstLine)+'</div>':'')+
+          (s.description?'<div class="desc" data-field="description" data-id="'+s.id+'">'+esc(s.description)+'</div>':'')+
+          metaRow(s)+
           (chg||old?'<div class="sask">글이 바뀌었어요.'+(chg?' 만든 '+cutWord()+' '+nCuts+'개와 그림은 그대로 있어요.':'')+'<div class="sask-btns">'+
-            (old?(wait?'<span class="sr-wait">요약은 할 일 목록에 있어요</span>':'<button class="btn xs claude s-sum">✦ 요약 다시 맡기기</button>'):'')+
-            (chg?'<button class="btn xs claude s-regen">✦ '+cutWord()+' 다시 맡기기</button>':'')+'<button class="btn xs s-keep">이대로 쓰기</button></div></div>':'')+
-          (isNew?'<div class="sask-btns"><button class="btn xs claude s-regen">✦ 이 장면 '+cutWord()+' 맡기기</button></div>':'')+
-          '</div></div>';
+            (old?(wait?'<span class="s-wait">요약은 할 일 목록에 있어요</span>':'<button class="btn xs claude s-sum">✦ 요약 다시 맡기기</button>'):'')+
+            (chg?'<button class="btn xs claude s-regen">✦ 이 장면 '+cutWord()+' 다시 맡기기</button>':'')+'<button class="btn xs s-keep">이대로 쓰기</button></div></div>':'')+
+          (isNew?'<div class="sask-btns"><button class="btn xs claude s-regen">✦ 이 장면 '+cutWord()+' 맡기기</button></div>':'');
         const sm=c.querySelector(".s-sum"); if(sm)sm.addEventListener("click",ev=>{ ev.stopPropagation(); delegateSummary([s]); });
         const kp=c.querySelector(".s-keep");
         if(kp)kp.addEventListener("click",ev=>{ev.stopPropagation(); s.base=s.src; s.sumOf={t:s.summary||"",src:s.src}; lastSyncSig=""; persistLocal(); renderScenes(); toast("지금 "+cutWord()+"을 그대로 쓸게요.");});
@@ -1117,7 +1111,7 @@
         const eb=c.querySelector(".edit"); if(eb)eb.addEventListener("click",ev=>{ev.stopPropagation();
           editingSceneId=s.id;renderScenes();
           requestAnimationFrame(()=>{const t=scenesBody.querySelector('.scene.card[data-id="'+s.id+'"] .title.ed');if(t)t.focus();});});
-        c.addEventListener("click",e=>{if(e.target.closest(".sstatus")||e.target.closest(".sc-act"))return;if(!c.contains(e.target)||e.target.closest(".sr-more"))return;edRead=false;foldIds.delete(s.id);selectScene(s.id,true);scrollEditorToScene();});
+        c.addEventListener("click",e=>{if(e.target.closest(".sstatus")||e.target.closest(".sc-act"))return;if(!c.contains(e.target)||e.target.closest(".sask-btns"))return;edRead=false;foldIds.delete(s.id);selectScene(s.id,true);scrollEditorToScene();});
       }
       wrap.appendChild(c);
       goneList.filter(g=>g.after===s.id).forEach(g=>wrap.appendChild(goneCard(g)));
@@ -1126,10 +1120,6 @@
     applyFolds(); if(bootInitDone){ renderThings(); if(!edRead)markRow(true); }
     stSoon();
   }
-  // 제목에서 장소와 시간을 나눈다: "아비스-7 통제실 / 밤" → ["아비스-7 통제실","밤"]
-  function slugTime(s){ const t=stripSlug(s.title||""), m=/^(.*\S)\s+[\/–—-]\s+(\S.*)$/.exec(t); return m?[m[1],m[2]]:[t,""]; }
-  // 리스트의 작은 그림: 첫 컷 그림 → 없으면 장소 그림
-  function scenePic(s){ const c=(cutsByScene[s.id]||[]).find(x=>!x.off&&tlPic(x)); if(c)return frameDataURI(tlPic(c)); const l=sceneAssets(s).loc; return l&&l.img||""; }
   // 요약이 어느 글을 보고 쓴 것인지(sumOf)를 적어 두고, 그 뒤 글이 바뀌면 요약이 낡은 것으로 본다
   function sumOld(s){ if(!s.summary||s.src==null)return false;
     if(!s.sumOf||s.sumOf.t!==s.summary)s.sumOf={t:s.summary,src:s.sumOf||s.base==null?s.src:s.base};
@@ -1145,12 +1135,10 @@
       output:"JSON 객체 {\"summary\", \"description\"}"});
     renderScenes();
   }
-  // 리스트에서 지금 장면 표시. 읽는 중에는 읽는 자리, 쓰는 중에는 고른 장면
+  // 장면 카드에서 지금 장면 표시. 읽는 중에는 읽는 자리, 쓰는 중에는 고른 장면(둘 다 stId)
   function markRow(show){
-    const id=edRead?(scenes[Math.max(0,rdAt)]||{}).id:stId; let row=null;
-    scenesBody.querySelectorAll(".srow").forEach(r=>{ const on=r.dataset.id===id; r.classList.toggle("cur",on); r.classList.toggle("open",on&&!edRead); if(on)row=r; });
-    if(show&&row){ const b=scenesBody.getBoundingClientRect(), r=row.getBoundingClientRect(); if(r.bottom>b.bottom-8)scenesBody.scrollTop+=r.bottom-b.bottom+8; else if(r.top<b.top+8)scenesBody.scrollTop-=b.top+8-r.top; }
-    return row;
+    let row=null; scenesBody.querySelectorAll(".scene.card[data-id]").forEach(r=>{ const on=r.dataset.id===stId; r.classList.toggle("sel",on); if(on)row=r; });
+    if(show&&row){ const b=scenesBody.getBoundingClientRect(), r=row.getBoundingClientRect(); if(r.top<b.top+8)scenesBody.scrollTop-=b.top+8-r.top; else if(r.bottom>b.bottom-8)scenesBody.scrollTop+=Math.min(r.bottom-b.bottom+8,r.top-b.top-8); }
   }
   function selectScene(id,fromCut){
     if(fromCut){selectedSceneId=id;highlightOn=true;}
@@ -8586,25 +8574,24 @@
   function stPut(sc,k,names,on){
     if(k==="prop"){ const cur=sceneProps(sc); setSceneProps(sc,on?[...new Set(cur.concat(names))]:cur.filter(n=>!names.includes(n))); }
     else { delete sc.auto; if(k==="loc")sc.location=on?names.join(", "):""; else sc.characters=(on?castRaw(sc).concat(names.filter(n=>!assetNames(sc.characters).includes(n))):castRaw(sc).filter(r=>!names.includes(assetNames(r)[0]||r))).join(", "); }
-    const w=scenesBody.querySelector('.srow[data-id="'+sc.id+'"] .sr-who'); if(w)w.textContent=assetNames(sc.characters).join(", ");
-    lastSyncSig=syncSig(active()); persistLocal(); }
+    lastSyncSig=syncSig(active()); persistLocal(); if(k!=="prop")renderScenes(); }
   function stPropAdd(inp){ const sc=scenes.find(x=>x.id===stPropFor), raw=inp.value.trim(), v=stKind==="loc"?(raw?[raw]:[]):assetNames(raw); inp.value="";
     if(sc&&v.length)stPut(sc,stKind,v,true); }
   function renderThings(){
     const box=stBox, typing=document.activeElement&&document.activeElement.id==="st-prop"&&box.contains(document.activeElement); if(typing&&document.activeElement.value)return;
     if(selectedSceneId!==stSel){ stSel=selectedSceneId; if(stSel){ stId=stSel; edRead=false; } }
     const sc=scenes.find(x=>x.id===stId)||scenes[0]; if(sc)stId=sc.id;
-    const row=markRow(), slot=row&&row.classList.contains("open")&&row.querySelector(".sr-things");
-    box.hidden=!slot; if(!slot){ if(!box.isConnected)document.body.appendChild(box); return; }
-    if(box.parentNode!==slot)slot.appendChild(box);
+    markRow(); box.hidden=!sc; if(!sc)return;
     const chip=(k,n)=>{ const a=assetMatch(assetList(k),n);
       return '<span class="st-chip'+(a?"":" miss")+'"'+(a&&a.img?' data-aspv="1"':'')+'><button data-st="'+k+'" data-n="'+fpA(n)+'" title="'+(a?"자산에서 열기":"아직 자산에 없어요. 누르면 등록해요")+'">'+(a?(a.img?'<img src="'+a.img+'" alt="">':''):"＋ ")+esc(n)+'</button><button class="x" data-stx="'+fpA(n)+'" data-k="'+k+'" title="이 장면에서 빼기">×</button></span>'; };
     const W={char:"인물",loc:"장소",prop:"소품"}, open=k=>stPropFor===sc.id&&stKind===k;
     const row2=(k,names,extra)=>'<div class="st-row"><span class="k">'+W[k]+'</span><div class="v">'+names.map(n=>chip(k,n)).join("")+(extra||"")+
       (open(k)?'<input id="st-prop" list="st-dl" placeholder="'+W[k]+' 적고 Enter" autocomplete="off"><datalist id="st-dl">'+assetList(k).filter(x=>!names.includes(x.name)).map(x=>'<option value="'+fpA(x.name)+'">').join("")+'</datalist>'
         :k==="loc"&&names.length?'':'<button class="st-add" data-stadd="'+k+'" title="'+W[k]+' 추가">＋</button>')+'</div></div>';
-    const miss=scMissing(sc), loc=(sc.location||"").trim();
-    box.innerHTML=row2("char",assetNames(sc.characters))+row2("loc",loc?[loc]:[])+row2("prop",sceneProps(sc))+
+    const miss=scMissing(sc), loc=(sc.location||"").trim(), tm=scTime(sc), props=sceneProps(sc);
+    box.innerHTML='<div class="st-h"><span>이 장면에 나오는 것</span><span class="no">'+scNo(sc.number)+'</span></div>'+
+      row2("char",assetNames(sc.characters))+row2("loc",loc?[loc]:[],tm?'<span class="st-time">'+esc(tm)+'</span>':'')+
+      (props.length||open("prop")?row2("prop",props):'<button class="st-add" data-stadd="prop">＋ 소품 추가</button>')+
       (miss.length?'<button class="st-reg" data-streg="1">'+miss.length+'개 자산에 등록</button>':'');
     if(typing&&stPropFor===sc.id)$("#st-prop").focus();
   }
