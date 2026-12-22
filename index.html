@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261222xb">
-<script src="js/theme.js?v=20261222xb"></script>
+<link rel="stylesheet" href="css/style.css?v=20261222xc">
+<script src="js/theme.js?v=20261222xc"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -168,11 +168,12 @@
       <div class="collabel">구조</div>
       <div class="pbody" id="tree-body"></div>
       <div class="tree-rail" id="tree-rail">
+        <button class="trail-ic" data-rail="plan" title="기획"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 18h5M10.5 21h3"/><path d="M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1.1-1 1.8h-5c0-.7-.4-1.3-1-1.8z"/></svg></button>
         <button class="trail-ic" data-rail="scn" title="스토리"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10.5h18M7.5 6 6 10.5M12.5 6 11 10.5M17.5 6 16 10.5"/></svg></button>
         <button class="trail-ic" data-rail="board" title="스토리보드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></button>
+        <button class="trail-ic" data-rail="video" title="영상 생성"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg></button>
         <button class="trail-ic" data-rail="assets" title="자산"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></button>
         <button class="trail-ic" data-rail="looks" title="룩 가이드"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg></button>
-        <button class="trail-ic" data-rail="video" title="영상 생성"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg></button>
         <button class="trail-ic" data-rail="files" title="어셋"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4.2l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
         <button class="trail-ic" data-rail="trash" title="휴지통"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/><path d="M10 11v6M14 11v6"/></svg></button>
         <div class="trail-end" id="trail-end">
@@ -843,13 +844,13 @@
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261222xb"></script>
-<script src="js/cloud.js?v=20261222xb"></script>
+<script src="js/store.js?v=20261222xc"></script>
+<script src="js/cloud.js?v=20261222xc"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261222xb";
+  var ASSET_V="20261222xc";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){

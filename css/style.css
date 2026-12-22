@@ -2359,7 +2359,9 @@ body:not(:has(#sw.show)) #tl{display:none;}
 .tsec{padding:14px 10px 2px;color:var(--muted-2);}
 .tnode.group{margin-top:2px;}
 .tnode .grp-add{margin-left:auto;}
-.tnode.doc.cur .tlbl{color:var(--text-2);}
+.tgap{height:14px;}
+.tsec.eps{display:flex;align-items:center;padding-right:6px;}
+.tsec .grp-add{margin-left:auto;}
 .trail-ic.on{background:var(--panel-2);color:var(--text);}
 #vtabs{position:fixed;top:46px;left:var(--menur,0px);right:var(--aiw,0px);height:40px;z-index:119;display:none;align-items:center;gap:4px;padding:4px 6px 0;box-sizing:border-box;}
 body.vt-on #vtabs{display:flex;}
