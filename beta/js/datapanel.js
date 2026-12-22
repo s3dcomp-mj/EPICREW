@@ -96,9 +96,32 @@
   var C = window.Cloud;
   var STATUS_TEXT = { off: "클라우드에 연결되어 있지 않습니다. 지금은 이 브라우저에만 저장돼요.", ok: "클라우드에 안전하게 저장되어 있습니다.", syncing: "동기화 중…", dirty: "바뀐 내용을 곧 클라우드에 올립니다…", error: "", first: "로그인했어요. 아래에서 어느 쪽 데이터를 쓸지 골라 주세요.", pending: "다른 기기에서 바뀐 내용이 있습니다." };
   function dotClass(st) { return st === "ok" ? "ok" : st === "error" ? "err" : (st === "syncing" || st === "dirty" || st === "pending" || st === "first") ? "busy" : ""; }
+  // 시험판: 작품은 이 브라우저에만 두고, Claude에게 할 일을 전달할 때 쓰는 로그인만 받는다.
+  function renderTrialCloud() {
+    var pane = document.querySelector('[data-setpane="cloud"]'); if (!pane) return;
+    var on = C.canSend();
+    pane.innerHTML = '<p class="set-desc">시험판에서 만든 작품은 이 브라우저에 따로 저장돼요. 진짜 앱의 작품은 바뀌지 않아요.</p>' + (on
+      ? '<p class="set-desc">Claude에게 할 일을 전달할 수 있어요. 로그인한 계정: <span id="tr-who"></span></p><div class="set-row"><button class="set-btn" id="tr-out">로그아웃</button></div>'
+      : '<p class="set-desc">Claude에게 할 일을 전달하려면 한 번만 로그인해 주세요. 평소 앱에서 쓰는 이메일과 비밀번호예요.</p>' +
+        '<div class="set-field"><label for="tr-email">이메일</label><input id="tr-email" type="email" autocomplete="username"></div>' +
+        '<div class="set-field"><label for="tr-pw">비밀번호</label><input id="tr-pw" type="password" autocomplete="current-password"></div>' +
+        '<p id="tr-msg" class="set-desc" role="alert"></p><div class="set-row"><button class="set-save" id="tr-in">로그인</button></div>');
+    if (on) {
+      $("#tr-who").textContent = C.email();
+      $("#tr-out").addEventListener("click", function () { C.signOut(); renderTrialCloud(); });
+      return;
+    }
+    var go = function () {
+      var b = $("#tr-in"), m = $("#tr-msg"); b.disabled = true; m.textContent = "로그인하는 중…";
+      C.signIn($("#tr-email").value, $("#tr-pw").value).then(function () { renderTrialCloud(); document.dispatchEvent(new CustomEvent("epicrew-trial-login")); },
+        function (e) { b.disabled = false; m.textContent = e.message; });
+    };
+    $("#tr-in").addEventListener("click", go);
+    $("#tr-pw").addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
+  }
   function renderCloud() {
     if (!C) return;
-    if (C.trial) { var pane = document.querySelector('[data-setpane="cloud"]'); if (pane) pane.innerHTML = '<p>시험판은 클라우드에 연결하지 않아요. 여기서 고친 내용은 이 브라우저에만 따로 저장되고, 진짜 앱의 작품은 그대로예요.</p>'; return; }
+    if (C.trial) { renderTrialCloud(); return; }
     var cf = C.cfg(), st = C.status(), on = cf.loggedIn;
     var s = $("#cl-status");
     if (s) {

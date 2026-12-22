@@ -33,8 +33,12 @@
   function setStatus(st, msg) { status = { state: st, msg: msg || "", at: Date.now() }; listeners.forEach(function (fn) { try { fn(status); } catch (_) {} }); }
   // epicrew_task.* = "Claude에게 맡기기" 할 일. 클라우드에만 두고 앱이 직접 읽고 쓴다(자동 동기화 대상 아님).
   var TASK_PREFIX = "epicrew_task.";
-  function syncable(k) { return k && k.slice(0, 2) !== "__" && k.indexOf(TASK_PREFIX) !== 0 && Store.SECRET_KEYS.indexOf(k) < 0; }
-  function isOn() { var c = cfg(); return !!(c.url && c.key && c.refresh_token && c.enabled !== false); }
+  // 시험판: 작품 동기화를 끄고, 클라우드에는 이름이 이 글자로 시작하는 칸에만 쓸 수 있다.
+  // ("__"로 시작하는 칸은 진짜 앱이 동기화에서 건너뛴다 → 두 앱이 서로의 데이터를 볼 일이 없다)
+  var ONLY = window.EPI_TRIAL ? EPI_TRIAL.cloudPrefix : "";
+  function guard(k) { if (ONLY && String(k).indexOf(ONLY) !== 0) throw new Error("시험판은 진짜 작품 칸에 쓸 수 없어요."); return k; }
+  function syncable(k) { return !ONLY && k && k.slice(0, 2) !== "__" && k.indexOf(TASK_PREFIX) !== 0 && Store.SECRET_KEYS.indexOf(k) < 0; }
+  function isOn() { var c = cfg(); return !ONLY && !!(c.url && c.key && c.refresh_token && c.enabled !== false); }
 
   function base() { return cfg().url.replace(/\/+$/, ""); }
   function errText(r, body) {
@@ -177,6 +181,7 @@
     }, Promise.resolve()).then(function () { return out; });
   }
   function upsert(c, rows) {
+    rows.forEach(function (r) { guard(r.key); });
     return call("/rest/v1/" + TABLE + "?on_conflict=user_id,key", { method: "POST", headers: hdr(c, { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify(rows) });
   }
   function ms(t) { var v = Date.parse(t); return isNaN(v) ? 0 : v; }
@@ -196,7 +201,7 @@
   }
   function deleteKeys(c, keys, st) {
     return keys.reduce(function (p, k) {
-      return p.then(function () { return call("/rest/v1/" + TABLE + "?key=eq." + encodeURIComponent(k), { method: "DELETE", headers: hdr(c, { Prefer: "return=minimal" }) }).then(function () { if (st.remoteAt) delete st.remoteAt[k]; }); });
+      return p.then(function () { return call("/rest/v1/" + TABLE + "?key=eq." + encodeURIComponent(guard(k)), { method: "DELETE", headers: hdr(c, { Prefer: "return=minimal" }) }).then(function () { if (st.remoteAt) delete st.remoteAt[k]; }); });
     }, Promise.resolve());
   }
   function pullKeys(c, keys, st) {
@@ -262,6 +267,7 @@
 
   /* 처음 연결할 때 방향 정하기: "up" = 이 브라우저 → 클라우드, "down" = 클라우드 → 이 브라우저 */
   function firstSync(direction) {
+    if (ONLY) return Promise.reject(new Error("시험판은 작품을 클라우드와 맞추지 않아요."));
     running = true; setStatus("syncing", direction === "down" ? "클라우드에서 받는 중…" : "클라우드에 올리는 중…");
     var c, st = { uid: null, remoteAt: {}, uploaded: {} };
     return session().then(function (s) { c = s; st.uid = c.user_id; return remoteList(c); }).then(function (rows) {
@@ -324,7 +330,7 @@
       });
     },
     kvDelete: function (key) {
-      return session().then(function (c) { return call("/rest/v1/" + TABLE + "?key=eq." + encodeURIComponent(key), { method: "DELETE", headers: hdr(c, { Prefer: "return=minimal" }) }); });
+      return session().then(function (c) { return call("/rest/v1/" + TABLE + "?key=eq." + encodeURIComponent(guard(key)), { method: "DELETE", headers: hdr(c, { Prefer: "return=minimal" }) }); });
     },
     // 앱 실행 중 다른 기기의 변경을 받아 적용하고 새로고침한다(화면의 옛 내용이 다시 저장되지 않게 먼저 잠근다).
     applyRemote: function () { Store.lock(); return sync({ allowPull: true, force: true }).then(function () { location.reload(); }, function (e) { location.reload(); throw e; }); },

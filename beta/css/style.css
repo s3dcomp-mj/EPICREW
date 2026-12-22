@@ -2974,3 +2974,5 @@ body.tl-full.tl-tab #tl{left:var(--menur,0px);right:var(--aiw,0px);top:86px;bott
 .trial-note.home{justify-content:center;padding:10px 16px;}
 #p-tree.collapsed .trial-note{display:none;}
 .tnode.group.active::before{background:#262626;}
+/* 설정 창은 다크 모드에서도 흰 바탕이라 글자는 어두운 색으로 */
+#settings{--text:#141414;--text-2:#2a2a2a;--muted:#474747;--muted-2:#5c5c5c;}

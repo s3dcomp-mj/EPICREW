@@ -137,7 +137,7 @@
       };
     }).then(function (got) {
       if (!got) return 0;
-      if (replace) allKeys().forEach(function (k) { if (!isInternal(k)) rawSet(k, null); });
+      if (replace) allKeys().forEach(function (k) { if (!isInternal(k) && TRIAL.skipKeys.indexOf(k) < 0) rawSet(k, null); });   // 시험판 로그인은 남긴다
       var n = 0;
       got.forEach(function (e) {
         var k = e[0]; if ((isInternal(k) && k !== SCHEMA_KEY) || TRIAL.skipKeys.indexOf(k) >= 0) return;
