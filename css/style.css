@@ -2384,6 +2384,7 @@ body.vt-on .workspace>.panel:not(#p-tree),body.vt-on .workspace>.gutter:not([dat
 #sw-chips:empty{display:none;}
 .mp-wrap .sc-chips{margin-bottom:16px;}
 .sc-chip{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--muted);font-size:14px;}
+#sw-chips .sc-chip{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .sc-chip:hover{color:var(--text);}
 .sc-chip.on{background:var(--panel-2);border-color:var(--muted-2);color:var(--text);}
 /* 이 장면에 나오는 것 */
