@@ -186,8 +186,8 @@
   #tip.show{opacity:1;}
 
   /* 왼쪽 메뉴: 1차(아이콘 줄) + 2차(옆 목록). 접으면 2차만 닫힌다. 접기 단추는 2차 제목 줄 오른쪽 끝, 접었을 때는 1차 맨 위 */
-  /* 메뉴가 위로 쏠려 보이지 않게 줄 사이를 넓히고, 제목 아래를 조금 띄워 시작한다(2026-12-22 사용자 결정). 낮은 창에서는 덜 띄운다 */
-  #p-tree{--menu-top:clamp(12px,4vh,36px);display:grid;grid-template-columns:50px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;}
+  /* 메뉴가 위로 쏠려 보이지 않게 줄 사이를 넓히고, 제목 아래를 조금 띄워 시작한다(2026-12-22 사용자 결정). */
+  #p-tree{--menu-top:14px;display:grid;grid-template-columns:50px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;}
   #p-tree .phead{grid-area:1/1;justify-content:center;padding:0;}
   #p-tree:not(.collapsed) .phead{grid-area:1/2;justify-self:end;padding:0 10px 0 0;z-index:3;background:none;border:0;}
   #p-tree .tree-rail{grid-area:2/1/4/2;display:flex;flex-direction:column;align-items:center;gap:14px;padding:var(--menu-top) 0 12px;min-height:0;overflow-y:auto;scrollbar-width:none;}
