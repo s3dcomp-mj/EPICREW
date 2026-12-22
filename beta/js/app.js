@@ -1992,7 +1992,7 @@
      할 일 형식: {v:1,id,kind,status,order,createdAt,sentAt,projectId,projectTitle,docId,docLabel,sceneId,sceneNumber,sceneTitle,
                  title,memo(사용자 추가 요청),guide(지침),prompt(입력),output(결과 형식),result,error,doneAt,appliedAt}
      새 작업 종류: TASK_KINDS에 {label, apply(task)→설명}을 추가하고 할 일을 담는 버튼만 만들면 된다. */
-  const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
+  const TASK_PREFIX="epicrew_task.", TASK_PHRASE=window.EPI_TRIAL?"EPICREW 시험판 할 일 처리해줘":"EPICREW 할 일 처리해줘";
   const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 나누기", apply:applyScenesTask},
     split:{label:"컷 나누기", apply:applySplitTask}, frames:{label:"그림 생성", apply:applyFramesTask},
     sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, imgprompts:{label:"프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask}, asset:{label:"자산 묘사", apply:applyAssetTask}, assetimg:{label:"자산 그림", apply:applyAssetImgTask}, lookdesc:{label:"룩 설명", apply:applyLookDescTask}, looken:{label:"룩 영문", apply:applyLookEnTask} };
@@ -2015,8 +2015,8 @@
   // 자유 요청 결과: reply는 목록에 보여 주고, cuts가 있으면 해당 장면 컷의 칸을 바꾼다.
   // 그림에 보이는 칸이 바뀌었는데 새 그림(svg)도, 그대로 두기(keepImage)도 없으면 t.askImg에 남겨 할 일 목록에서 "그림도 새로 만들까요?"를 묻는다.
   function applyNoteTask(t){
-    const r=t.result||{}, list=Array.isArray(r.cuts)?r.cuts:[];
-    if(!list.length)return "답변";
+    const r=t.result||{}, list=Array.isArray(r.cuts)?r.cuts:[], vids=Array.isArray(r.vids)?applyVids(t,r):"";
+    if(!list.length)return vids||"답변";
     const sid=r.sceneId||t.sceneId;
     if(!t.docId||!sid)throw new Error("어느 장면의 컷인지 알 수 없어요(답 글은 목록에 있어요).");
     let n=0, pics=0; const held=[], ask=[];
@@ -2040,6 +2040,21 @@
     if(ask.length){ t.askImg={sceneId:sid,cuts:ask}; } else delete t.askImg;
     if(t.projectId===curProjectId){ renderCuts(); if($("#sw")&&$("#sw").classList.contains("show")){ renderSBBoard(); if(sseIdx>=0)sseFillImgPrompt(); } }
     return "컷 "+n+"개 수정"+(pics?"·그림 "+pics+"장":"")+lockHeldMsg(held)+(ask.length?" (그림도 새로 만들지 할 일 목록에서 골라 주세요)":"");
+  }
+  // Claude가 만든 컷 영상(note 결과 vids=[{cut,data:"data:video/…",name,size}])을 컷에 넣는다. 처리 도구가 파일을 Storage에 올리고, 앱이 읽을 때 data로 돌아온다.
+  function applyVids(t,r){
+    const sid=r.sceneId||t.sceneId, held=[]; let n=0;
+    if(!r.vids.every(x=>/^data:video\//.test((x&&x.data)||"")))throw new Error("영상 파일을 받지 못했어요. 잠시 뒤 새로고침해 주세요.");
+    ctEditProject(t,docs=>{ const d=ctFindDoc(docs,t), arr=(d.cutsByScene||{})[sid]||[];
+      r.vids.forEach(x=>{ const c=arr.find(c=>String(c.number)===String(x.cut)); if(!c)return;
+        if(!lockPass(t,c,x)){ held.push(c.number); return; }
+        const mid=nid("m"), v={id:nid("vd"),mid,name:x.name||"Claude 영상",type:x.data.slice(5,x.data.indexOf(";")),size:x.size||0,ts:Date.now(),by:"claude"};
+        Store.setItem(FP_MEDIA+mid,x.data); if(!Array.isArray(c.vids))c.vids=[]; c.vids.push(v); c.vidSel=v.id; n++; });
+      if(!n&&!held.length)throw new Error("영상을 넣을 컷을 찾을 수 없어요(지워졌거나 번호가 바뀌었을 수 있어요).");
+    });
+    r.vids.forEach(x=>{ x.data=""; });   // 파일은 따로 저장했으니 할 일 기록에서는 비운다
+    if(mpView==="video")renderVideo();
+    return "영상 "+n+"개"+lockHeldMsg(held);
   }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
   let ctFilter="";   // 할 일 거르기: ""=전체, "p:작품id", "k:종류"
@@ -2150,7 +2165,7 @@
   $("#td-input").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); addNote(); } });
   // 전달하기: 담아 둔 일을 모두 'Claude 대기'로 바꾸고 문구를 한 번에 복사한다.
   async function sendTodos(){
-    if(Cloud.trial){ toast("시험판에서는 담기까지만 돼요. Claude에게 맡기는 건 진짜 앱에서 해 주세요."); return; }
+    if(Cloud.trial&&!Cloud.canSend()){ toast("Claude에게 전달하려면 한 번만 로그인해 주세요."); if(window.EPIData&&EPIData.openTab)EPIData.openTab("cloud"); return; }
     const list=ctDrafts(); if(!list.length)return;
     const empty=list.find(t=>t.kind==="note"&&!(t.memo||"").trim());
     if(empty){ toast("‘"+(empty.targetLabel||empty.title)+"’에 시킬 일을 적어 주세요.",true); ctFocusMemo(empty.id); return; }
@@ -2158,16 +2173,28 @@
     const now=Date.now();
     saveActiveFromUI();
     showBusy("Claude에게 전달하는 중…");
-    try{ for(const t of list){ ctStampLocks(t); t.status="pending"; t.sentAt=now; await ctSave(t); } }
+    try{ if(Cloud.trial)await trialCopies(list);
+      for(const t of list){ ctStampLocks(t); t.status="pending"; t.sentAt=now; await ctSave(t); } }
     catch(e){ hideBusy(); toast("전달하지 못했어요: "+e.message,true); pollTasks(); return; }
     hideBusy();
     Cloud.sync({allowPull:false}).catch(()=>{});   // 지금 작품 내용도 올려 둔다(Claude가 참고할 수 있게)
     const names=list.map(t=>t.title); let sum=names.slice(0,3).join(", "); if(names.length>3)sum+=" 외 "+(names.length-3)+"개";
     ctLastSent={phrase:TASK_PHRASE+" ("+list.length+"개: "+sum+")",n:list.length};
     ctLastSent.copied=await copyText(ctLastSent.phrase);
-    ctPaint(); ctSchedule(8000);
+    ctPaint(); ctSchedule(8000); if(mpView==="video"&&!vdPlay)renderVideo();
   }
   $("#td-send").addEventListener("click",sendTodos);
+  document.addEventListener("epicrew-trial-login",()=>pollTasks());
+  // 시험판: 작품이 클라우드에 없으므로 할 일을 전달할 때 Claude가 읽을 사본을 함께 올린다.
+  // 글과 자산 대표 그림만 담고, 컷 그림·예전 버전·휴지통은 뺀다(크기 때문에).
+  async function trialCopies(list){
+    for(const pid of new Set(list.map(t=>t.projectId).filter(Boolean))){
+      let d=null; if(pid===curProjectId)d=projectPayload(); else try{ d=JSON.parse(Store.getItem(PDATA_PREFIX+pid)||"null"); }catch(_){}
+      if(!d)continue;
+      await Cloud.putCopy("project."+pid,JSON.stringify({...d,trash:[]},(k,v)=>k==="vers"?undefined:typeof v!=="string"?v:k==="svg"&&v.length>300?"(그림 있음)":k!=="img"&&v.startsWith("data:")?"(파일)":v));
+    }
+    for(const t of list)for(const f of t.files||[]){ const m=Store.getItem(FP_MEDIA+f.mid); if(m)await Cloud.putCopy("media."+f.mid,m); }
+  }
   // 전달할 때 그 이야기(문서)의 잠긴 컷 목록을 할 일에 함께 담는다 → Claude가 바꾸기 전에 사용자에게 한 번 더 확인
   function ctStampLocks(t){
     delete t.locks;
@@ -9730,14 +9757,20 @@
     if(!JSON.stringify([scenarios,trash]).includes(v.mid))Store.removeItem(FP_MEDIA+v.mid);   // 다른 컷이 같은 파일을 쓰면 남긴다
     renderVideo();
   }
+  // 컷의 대표 그림을 JPG로(영상의 첫 프레임으로 넘길 것)
+  async function vdFrame(c){ const p=tlPic(c); if(!p)return "";
+    try{ const im=await upLoadImg(frameDataURI(p)), w0=im.naturalWidth||1280, h0=im.naturalHeight||720, k=/^data:image\/svg/.test(im.src)?1600/Math.max(w0,h0):Math.min(1,1600/Math.max(w0,h0));
+      const cv=document.createElement("canvas"); cv.width=Math.round(w0*k); cv.height=Math.round(h0*k); cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height); return cv.toDataURL("image/jpeg",0.9); }catch(_){ return ""; } }
   async function vdAsk(){
     const sc=scenes.find(s=>s.id===vdScene); if(!sc)return;
     const list=(cutsByScene[sc.id]||[]).filter(c=>vdStatus(sc,c)==="wait"); if(!list.length||!(await ctNeedCloud()))return;
     saveActiveFromUI(); persistLocal();
     const nums=list.map(c=>cutNo(c.number)).join(", ");
-    const t={kind:"note",...noteContext(),vidCuts:list.map(c=>c.number),memo:scNo(sc.number)+" "+nums+" 영상을 만들어 줘.",guide:NOTE_GUIDE,output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\"}"};
+    const t={kind:"note",...noteContext(),vidCuts:list.map(c=>c.number),memo:scNo(sc.number)+" "+nums+" 영상을 만들어 줘.",guide:NOTE_GUIDE,output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\", \"vids\": [ {\"cut\": 컷 번호(정수), \"file\": \"만든 영상 파일 경로(mp4, 50MB 이하)\"} ]}"};
+    showBusy("그림을 준비하는 중…"); const pics=[]; t.refImgs=[];
+    try{ for(const c of list){ const u=await vdFrame(c); if(u){ t.refImgs.push(u); pics.push("참고 그림 "+t.refImgs.length+" = "+cutNo(c.number)); } } }finally{ hideBusy(); }
     t.title=((projectTitle||"").trim()||"작품")+" · "+scNo(sc.number)+" 영상 "+list.length+"개";
-    t.prompt=notePrompt(t)+"\n\n[영상으로 만들 "+cutWord()+"] 그림이 있으면 그 그림을 첫 프레임으로 쓴다. 화면비 "+frameAspect(sc).label+sceneRefBlock(sc)+"\n"+
+    t.prompt=notePrompt(t)+"\n\n[영상으로 만들 "+cutWord()+"] 그림이 있으면 그 그림을 첫 프레임으로 쓴다."+(pics.length?" ("+pics.join(", ")+")":"")+" 화면비 "+frameAspect(sc).label+sceneRefBlock(sc)+"\n"+
       list.map(c=>"- "+cutNo(c.number)+" ("+vdDur(c)+"초)"+(tlPic(c)?"":" [그림 없음]")+": "+String(c.description||"").trim()+(c.camera?" / 카메라: "+c.camera:"")+(c.dialogue?" / 대사: "+c.dialogue:"")).join("\n");
     if(await ctAdd(t))renderVideo();
   }

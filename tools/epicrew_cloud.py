@@ -19,6 +19,11 @@
   python3 tools/epicrew_cloud.py get <key>
   python3 tools/epicrew_cloud.py put <key> <file>
 
+시험판(/beta/) 할 일: 사용자가 "EPICREW 시험판 할 일 처리해줘 (…)"를 붙여넣으면 모든 명령에 --beta를 붙인다.
+  python3 tools/epicrew_cloud.py --beta tasks --full    (task · task-done · task-fail · project <id> 도 같음)
+  시험판은 "__beta."로 시작하는 칸만 쓴다. --beta에서 project는 할 일을 전달할 때 올라온 작품 사본(읽기 전용)이고, save-project·put은 막혀 있다.
+  ★ --beta 할 일을 처리하면서 진짜 작품(--beta 없는 save-project·put)을 고치지 말 것.
+
 "Claude에게 맡기기" 할 일 (사용자가 앱 '할 일 목록'에서 전달하기를 누르고 대화창에 "EPICREW 할 일 처리해줘 (N개 …)"를 붙여넣었을 때):
   python3 tools/epicrew_cloud.py tasks                  # 대기 중인 할 일 목록, 처리 순서대로 (--all 이면 담기만 한 것·끝난 것도)
   python3 tools/epicrew_cloud.py tasks --full           # 대기 중인 할 일 전부를 내용까지 한 번에 출력 (여러 개를 한꺼번에 처리할 때)
@@ -37,6 +42,8 @@
     그대로 두면 "keepImage": true. 둘 다 없으면 앱이 할 일 목록에서 사용자에게 다시 물음.
   ★ 잠긴 컷(할 일 locks, 앱 컷 그림 위 자물쇠): 바꾸기 전에 사용자에게 한 번 더 확인 → 허락하면 결과 항목에 "confirmed": true (lockOk에 있는 컷은 앱에서 이미 확인함).
     Claude가 frames 등 할 일을 직접 써 넣을 때도 같음(할 일에 "lockOk": [컷 번호] 또는 항목 "confirmed": true). 꺼 둔 컷(off)은 사용자가 꺼 둔 것이니 한꺼번에 하는 일에서 뺀다.
+  영상 요청(note, vidCuts=[컷 번호]): 컷 그림은 "참고 그림"으로 받아진다. 만든 영상은 결과에 "vids": [{"cut": 번호, "file": "/경로/영상.mp4"}] 로 넣으면
+  task-done이 파일을 올리고 앱이 그 컷의 영상으로 넣는다(50MB 이하, 시험판 앱만 받을 수 있음).
   화면 캡처 요청(note, target "shot"): 사용자가 Alt+C로 앱 화면 일부를 찍어 보낸 것. task/tasks --full 이 그림을 /tmp/epicrew-shots/<id>.jpg 로
   받아 경로를 출력하니, Read 도구로 그림을 먼저 보고 요청을 처리한다(결과 형식은 note와 같음).
   어셋 파일 요청(note, target "files"): 사용자가 어셋(모든 작품 공용 파일 보관함)의 파일을 할 일 목록에 끌어다 놓은 것.
@@ -66,12 +73,14 @@
    "scenarios": [{"id": "doc1", "name": "", "text": "S#1. ...", "scenes": [], "cutsByScene": {}}],
    "activeId": "doc1", "trash": [], "projectCast": {"chars": [], "rels": [], "relpos": {}}, "projectLocs": {"locs": []}}
 """
-import json, os, random, string, sys, time, urllib.error, urllib.parse, urllib.request
+import hashlib, json, mimetypes, os, random, string, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 TABLE, PIDX_KEY, PDATA_PREFIX = "epicrew_kv", "epicrew_projects.v1", "epicrew_project."
 TASK_PREFIX = "epicrew_task."
 BUCKET = "epicrew"
+BETA_PREFIX = "__beta."   # 시험판 칸. 진짜 앱은 "__"로 시작하는 칸을 동기화하지 않는다
+BETA = False
 CUT_KEYS = ("number", "shot", "camera", "description", "dialogue", "audio", "duration", "prompt")
 NOTE_CUT_FIELDS = ("imgPrompt", "prompt", "description", "shot", "camera", "dialogue", "audio", "duration")
 NOTE_CUTS_HINT = ("요청이 컷 내용을 만들거나 고치는 일(그림 프롬프트·영상 프롬프트·컷 설명·대사 등)이면 reply와 함께 "
@@ -124,12 +133,25 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def k_(key):
+    """--beta면 시험판 칸 이름으로 바꾼다."""
+    if not BETA:
+        return key
+    if key.startswith(PDATA_PREFIX):
+        return BETA_PREFIX + "project." + key[len(PDATA_PREFIX):]
+    return BETA_PREFIX + key
+
+
 def get(key):
+    key = k_(key)
     rows = http("GET", f"/rest/v1/{TABLE}?select=value&key=eq.{urllib.parse.quote(key, safe='')}")
     return rows[0]["value"] if rows else None
 
 
 def put(key, value):
+    if BETA and not key.startswith(TASK_PREFIX):
+        sys.exit("시험판(--beta)에서는 할 일 결과만 쓸 수 있습니다.")
+    key = k_(key)
     http("POST", f"/rest/v1/{TABLE}?on_conflict=user_id,key",
          [{"user_id": UID, "key": key, "value": value, "updated_at": now_iso()}],
          {"Prefer": "resolution=merge-duplicates,return=minimal"})
@@ -165,7 +187,7 @@ def save_project(d):
 
 
 def list_tasks():
-    rows = http("GET", f"/rest/v1/{TABLE}?select=key,value&key=like.{urllib.parse.quote(TASK_PREFIX, safe='')}*")
+    rows = http("GET", f"/rest/v1/{TABLE}?select=key,value&key=like.{urllib.parse.quote(k_(TASK_PREFIX), safe='')}*")
     out = []
     for r in rows or []:
         try:
@@ -264,9 +286,18 @@ def check_result(t, res):
     if t.get("kind") == "note":
         if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
             sys.exit('요청(note) 결과는 {"reply": "사용자에게 보여 줄 글"} 이어야 합니다.')
+        vids = res.get("vids")
+        if vids is not None:
+            if not BETA:
+                sys.exit("영상(vids)은 아직 시험판 앱만 받을 수 있습니다(--beta).")
+            if not isinstance(vids, list) or not vids or any(not isinstance(v, dict) or v.get("cut") is None or not os.path.isfile(str(v.get("file") or "")) for v in vids):
+                sys.exit('vids는 [{"cut": 번호, "file": "있는 영상 파일 경로"}, ...] 배열이어야 합니다.')
+            for v in vids:
+                if not (mimetypes.guess_type(v["file"])[0] or "").startswith("video/") or os.path.getsize(v["file"]) > 50 * 1024 * 1024:
+                    sys.exit(f"{v['file']} 는 50MB 이하의 영상 파일(mp4·mov·webm)이어야 합니다.")
         cuts = res.get("cuts")
         if cuts is None:
-            return None
+            return len(vids) if vids else None
         if not isinstance(cuts, list) or not cuts:
             sys.exit('cuts는 [{"cut": 번호, "imgPrompt": ...}, ...] 배열이어야 합니다(컷을 안 바꾸면 빼세요).')
         if not (res.get("sceneId") or t.get("sceneId")):
@@ -282,6 +313,23 @@ def check_result(t, res):
                 print(f"참고: cuts {i + 1}번째 항목의 {extra} 는 앱이 쓰지 않는 칸이라 버려집니다.")
         return len(cuts)
     return None
+
+
+def upload_vids(res):
+    """결과 vids의 파일을 Storage에 올리고 앱이 읽을 참조(epicrew-img:…)로 바꾼다."""
+    for v in (res.get("vids") or []) if isinstance(res, dict) else []:
+        path = v.pop("file")
+        with open(path, "rb") as f:
+            data = f.read()
+        name = os.path.basename(path)
+        obj = f"{UID}/{hashlib.sha256(data).hexdigest()[:32]}.{name.rsplit('.', 1)[-1].lower()}"
+        req = urllib.request.Request(f"{BASE}/storage/v1/object/{BUCKET}/{obj}", data=data, method="POST",
+                                     headers={"apikey": KEY, "Authorization": "Bearer " + TOKEN, "Content-Type": mimetypes.guess_type(name)[0], "x-upsert": "true"})
+        try:
+            urllib.request.urlopen(req, timeout=180).close()
+        except urllib.error.HTTPError as e:
+            sys.exit(f"영상 올리기 실패 {e.code}: {e.read().decode()[:300]}")
+        v.update({"data": "epicrew-img:" + obj, "name": v.get("name") or name, "size": len(data)})
 
 
 SHOT_DIR = "/tmp/epicrew-shots"
@@ -317,7 +365,8 @@ def fetch_img(v, name):
 def fetch_asset(t, i, f):
     """어셋 파일을 첨부한 할 일(note, target "files")의 파일 하나를 받아 /tmp/epicrew-shots/ 에 저장하고 경로를 돌려준다.
     파일 내용은 할 일에 들어 있지 않고, 클라우드 키 epicrew_media.<mid> 값(epicrew-img: 참조 또는 data:…)에 있다."""
-    v = get("epicrew_media." + str(f.get("mid") or "")) or ""
+    mid = str(f.get("mid") or "")
+    v = (http("GET", f"/rest/v1/{TABLE}?select=value&key=eq.{urllib.parse.quote(BETA_PREFIX + 'media.' + mid, safe='')}") or [{}])[0].get("value") or "" if BETA else get("epicrew_media." + mid) or ""
     safe = "".join(c if (c.isalnum() or c in "._-") else "_" for c in str(f.get("name") or "file"))[-80:]
     name = f"{t['id']}-file-{i + 1}-{safe}"
     if v.startswith("data:") and not v.startswith("data:image/"):
@@ -333,6 +382,9 @@ def fetch_asset(t, i, f):
 
 
 def print_task(t):
+    if BETA:   # 지침 속 도구 명령도 시험판 칸을 보게
+        for k in ("guide", "prompt", "output"):
+            t[k] = (t.get(k) or "").replace("epicrew_cloud.py project", "epicrew_cloud.py --beta project")
     print(f"# {t.get('title')}  (id {t['id']}, 종류 {t.get('kind')}, 상태 {t.get('status')})")
     if (t.get("memo") or "").strip() and t.get("kind") != "note":
         print("\n## 사용자 추가 요청(memo) — 지침보다 우선\n" + t["memo"].strip())
@@ -368,6 +420,9 @@ def print_task(t):
 
 
 def main(a):
+    global BETA
+    BETA = "--beta" in a
+    a = [x for x in a if x != "--beta"]
     if not a:
         sys.exit(__doc__)
     login()
@@ -377,6 +432,9 @@ def main(a):
         print(f"로그인 OK (user {UID[:8]}…), 저장된 키 {len(rows)}개")
         for r in rows:
             print(" ", r["updated_at"], r["key"])
+    elif cmd == "projects" and BETA:
+        for r in http("GET", f"/rest/v1/{TABLE}?select=key&key=like.{BETA_PREFIX}project.*") or []:
+            print(r["key"][len(BETA_PREFIX + "project."):])
     elif cmd == "projects":
         idx = json.loads(get(PIDX_KEY) or "null") or {"items": []}
         for it in idx["items"]:
@@ -407,6 +465,7 @@ def main(a):
             sys.exit(f"이 할 일은 '{t.get('status')}' 상태입니다(대기 중인 것만 처리). draft면 사용자가 아직 전달하지 않은 것입니다.")
         res = json.load(open(a[2], encoding="utf-8"))
         n = check_result(t, res)
+        upload_vids(res)
         t.update({"status": "done", "result": res, "doneAt": int(time.time() * 1000), "error": None})
         put(TASK_PREFIX + t["id"], json.dumps(t, ensure_ascii=False))
         print(f"완료 표시했습니다: {t.get('title')}" + (f" ({n}개)" if n else "") + " — 앱이 열려 있으면 곧 자동으로 들어갑니다.")
