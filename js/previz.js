@@ -56,7 +56,8 @@
     const $=q=>root.querySelector(q), stage=$(".pv-stage"), cv=$("canvas"), side=$(".pv-side"), inset=$(".pv-in"), mask=$(".pv-mask"), labels=$(".pv-labels");
 
     /* ----- 3D 무대 ----- */
-    const R=new T.WebGLRenderer({canvas:cv,antialias:true}); R.setPixelRatio(Math.min(2,devicePixelRatio||1)); R.shadowMap.enabled=true; R.shadowMap.type=T.PCFShadowMap; R.autoClear=false; R.localClippingEnabled=true;
+    const R=new T.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});   // preserve…: Alt+C 화면 캡처에 3D가 검게 비지 않게
+    R.setPixelRatio(Math.min(2,devicePixelRatio||1)); R.shadowMap.enabled=true; R.shadowMap.type=T.PCFShadowMap; R.autoClear=false; R.localClippingEnabled=true;
     const S=new T.Scene(); S.background=new T.Color("#20262b"); S.fog=new T.Fog("#20262b",25,70);
     const sky=new T.HemisphereLight("#ffffff","#5a6068",1.7); S.add(sky);
     const sun=new T.DirectionalLight("#ffffff",2.1); sun.position.set(5,11,7); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,far:40}); sun.shadow.bias=-.0006; sun.shadow.normalBias=.03; S.add(sun);

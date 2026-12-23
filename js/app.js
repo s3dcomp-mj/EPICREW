@@ -3002,15 +3002,14 @@
      Alt+C(또는 할 일 목록의 카메라 버튼) → 화면을 끌어서 영역 선택 → 그 부분을 그림으로 찍어 할 일에 담는다(메모 칸에 요청 적기).
      그림은 브라우저 안에서 화면 요소를 그려서 만든다(html2canvas) — 화면 공유 권한 창이 뜨지 않는다.
      클라우드에 올릴 때 그림은 Storage 파일로 따로 저장되고(Cloud.kvPut), 처리하는 Claude는 epicrew_cloud.py로 받아 본다. */
+  // 캡처 도구는 앱 안에 둔다. 예전 html2canvas 1.4.1은 화면 어딘가에(숨은 요소라도) color-mix 색이 하나만 있어도
+  // 캡처 전체가 멈췄다(2026-12-22 카드 끌기 안내를 넣은 뒤 Alt+C가 안 됨). html2canvas-pro(MIT)는 새 색 표기를 읽는다.
   let shotLib=null;
   function shotLoadLib(){
     if(window.html2canvas)return Promise.resolve(window.html2canvas);
-    return shotLib||(shotLib=new Promise((res,rej)=>{
-      const s=document.createElement("script");
-      s.src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-      s.onload=()=>res(window.html2canvas);
-      s.onerror=()=>{ shotLib=null; rej(new Error("캡처 도구를 불러오지 못했어요(인터넷 연결 확인)")); };
-      document.head.appendChild(s);
+    return shotLib||(shotLib=loadScript("js/vendor/html2canvas-pro.min.js").then(()=>{
+      if(window.html2canvas)return window.html2canvas;
+      shotLib=null; throw new Error("캡처 도구를 불러오지 못했어요(인터넷 연결 확인)");
     }));
   }
   const shotEl=document.createElement("div");
@@ -3042,12 +3041,29 @@
     shotTake(r);
   });
   shotEl.addEventListener("contextmenu",e=>{ e.preventDefault(); shotEnd(); });
+  // 캡처 도구가 그대로는 못 그리는 것을 찍기 직전 복사본에서만 바꾼다(실제 화면은 그대로).
+  async function shotPrep(doc){
+    // 크기가 적히지 않은 SVG 그림(컷 그림)은 일부만 확대돼 찍힌다 → 보통 그림으로
+    await Promise.all([...doc.querySelectorAll('img[src^="data:image/svg"]')].map(async im=>{
+      try{
+        const o=new Image(); o.src=im.src; await o.decode(); if(!o.naturalWidth)return;
+        const k=1280/Math.max(o.naturalWidth,o.naturalHeight), c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(o.naturalWidth*k)); c.height=Math.max(1,Math.round(o.naturalHeight*k));
+        c.getContext("2d").drawImage(o,0,0,c.width,c.height);
+        im.src=c.toDataURL(); await im.decode();
+      }catch(_){}
+    }));
+    // 영상 생성 화면의 잇는 선: 1px 칸 밖으로 그려져 있고 색이 CSS에만 있어 빠진다 → 칸을 넓히고 색을 직접 적는다
+    const g=doc.querySelector("#vg-ws"), sv=g&&g.closest("svg"), bd=sv&&sv.closest("#vg-board"); if(!bd)return;
+    g.querySelectorAll("path").forEach(p=>{ const c=doc.defaultView.getComputedStyle(p); ["stroke","stroke-width","stroke-dasharray","fill"].forEach(a=>p.setAttribute(a,c.getPropertyValue(a))); });
+    sv.style.width=Math.max(bd.scrollWidth,bd.offsetWidth)+"px"; sv.style.height=Math.max(bd.scrollHeight,bd.offsetHeight)+"px";
+  }
   // 영역을 찍는다(그림 data URL과 크기). 고르기 화면·입력창은 그림에 넣지 않는다.
   async function shotCapture(r){
     const h2c=await shotLoadLib();
     await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));   // 고르기 화면이 사라진 뒤 찍는다
     const S=Math.min(2,Math.max(1.5,window.devicePixelRatio||1));
-    const cv=await h2c(document.body,{backgroundColor:"#121212",scale:S,logging:false,useCORS:true,
+    const cv=await h2c(document.body,{backgroundColor:"#121212",scale:S,logging:false,useCORS:true,onclone:shotPrep,
       x:r.x+window.scrollX,y:r.y+window.scrollY,width:r.w,height:r.h,windowWidth:window.innerWidth,windowHeight:window.innerHeight,
       ignoreElements:el=>el.id==="shot-region"||el.id==="shot-ask"||el.id==="busy"||el.id==="toast"});
     let out=cv; const MAX=1600, big=Math.max(cv.width,cv.height);
@@ -3432,22 +3448,12 @@
       busy=false; send.disabled=false; render();
     }
     /* ---- capture ---- */
-    function ensureH2C(){
-      return new Promise((res,rej)=>{
-        if(window.html2canvas)return res(window.html2canvas);
-        const s=document.createElement("script");
-        s.src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-        s.onload=()=>res(window.html2canvas);
-        s.onerror=()=>rej(new Error("캡처 모듈을 불러오지 못했어요(네트워크)"));
-        document.head.appendChild(s);
-      });
-    }
     async function capture(targetKey){
       const el=targetKey==="scenario"?$("#p-scenario"):$("#p-scenes");
       if(!el||el.offsetParent===null){ toast("해당 패널이 화면에 없어요. 패널을 펼친 뒤 다시 시도하세요.",true); return; }
       capBtn.classList.add("on");
       try{
-        const h2c=await ensureH2C();
+        const h2c=await shotLoadLib();
         const canvas=await h2c(el,{backgroundColor:"#161616",scale:1.5,logging:false,useCORS:true});
         let outC=canvas;
         if(canvas.width>1400){ const r=1400/canvas.width, c2=document.createElement("canvas");
@@ -3477,7 +3483,7 @@
     async function captureRegion(r){
       capBtn.classList.add("on");
       try{
-        const h2c=await ensureH2C(); const S=1.5;
+        const h2c=await shotLoadLib(); const S=1.5;
         const full=await h2c(document.body,{backgroundColor:"#121212",scale:S,logging:false,useCORS:true,
           width:window.innerWidth,height:window.innerHeight,windowWidth:window.innerWidth,windowHeight:window.innerHeight,x:0,y:0,scrollX:0,scrollY:0});
         const crop=document.createElement("canvas");
