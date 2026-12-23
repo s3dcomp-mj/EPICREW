@@ -4194,6 +4194,8 @@
     if(projectMeta.genre)h+='<span class="pp-chip accent">'+esc(projectMeta.genre)+'</span>';
     if(projectMeta.runtime)h+='<span class="pp-chip">⏱ '+esc(projectMeta.runtime)+'</span>';
     if(projectMeta.aspect)h+='<span class="pp-chip">'+esc(projectMeta.aspect)+'</span>';
+    const due=dashPlan("dueDate"); if(due){ const p=due.split("-").map(Number), n=new Date(), left=Math.round((Date.UTC(p[0],p[1]-1,p[2])-Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+      if(!isNaN(left))h+='<span class="pp-chip">목표 '+(p[0]!==n.getFullYear()?p[0]+'년 ':'')+p[1]+'월 '+p[2]+'일 · '+(left>0?left+'일 남음':left<0?-left+'일 지남':'오늘')+'</span>'; }
     eb.innerHTML=h;
   }
   function renderPlanPage(){
@@ -4409,15 +4411,18 @@
         c.rows=Object.values(by); if(pid===curProjectId&&pgShown("planpage")&&JSON.stringify(c.rows)!==was)renderDash(); }).catch(()=>{}); }
     return c.rows;
   }
+  // 기획의 "크레딧 예산과 목표 날짜" 값. 기획에서 항목을 빼 두었으면(planShow.budget=false) 없는 것으로 본다
+  function dashPlan(k){ return (projectMeta.planShow||{}).budget===false?"":String(projectMeta[k]||""); }
   function dashNum(n){ return (Math.round(n*10)/10).toLocaleString("ko-KR"); }
-  function dashCreditHTML(rows){
+  function dashCreditHTML(rows,budget){
     const all=rows.reduce((n,x)=>n+x.n,0), day=ts=>{ const d=new Date(ts); return (d.getMonth()+1)+"월 "+d.getDate()+"일"; };
     const bar=(k,l)=>{ const n=rows.reduce((n,x)=>n+(x.kind===k?x.n:0),0);
       return n?'<div class="db-bar"><span class="k">'+l+'</span><span class="v">'+dashNum(n)+'</span><span class="trk"><i style="width:'+n/all*100+'%"></i></span></div>':''; };
     const old=rows.filter(x=>x.approx).map(x=>x.ts);
-    return '<div class="db-h">크레딧</div><div class="db-credit"><div class="db-stat"><b>'+dashNum(all)+'</b><span>Higgsfield에서 쓴 크레딧</span></div>'+
+    return '<div class="db-h">크레딧</div><div class="db-credit"><div class="db-stat"><b>'+dashNum(all)+(budget?' <em>/ '+dashNum(budget)+'</em>':'')+'</b><span>'+
+      (!budget?'Higgsfield에서 쓴 크레딧':all>budget?'예산보다 '+dashNum(all-budget)+' 더 썼어요':'예산에서 '+dashNum(budget-all)+' 남았어요')+'</span></div>'+
       bar("image","그림")+bar("video","영상")+bar("audio","소리")+'</div>'+
-      '<div class="db-note">'+day(Math.min(...rows.map(x=>x.ts)))+'부터 센 숫자예요.'+(old.length?' '+day(Math.max(...old))+'까지는 기록을 보고 나눈 대략의 숫자예요.':'')+'</div>';
+      (!rows.length?'':'<div class="db-note">'+day(Math.min(...rows.map(x=>x.ts)))+'부터 센 숫자예요.'+(old.length?' '+day(Math.max(...old))+'까지는 기록을 보고 나눈 대략의 숫자예요.':'')+'</div>');
   }
   function renderDash(){
     dashSig=dashTaskSig();
@@ -4447,7 +4452,7 @@
       dashBar("인물·장소 그림",as.filter(x=>x.img||x.svg).length,as.length,"")+
       (tk.draft||tk.wait?'<div class="db-task">'+[tk.wait?"Claude가 하는 중 "+tk.wait+"개":"",tk.draft?"보낼 일 "+tk.draft+"개":""].filter(Boolean).join(" · ")+'</div>':'');
     $("#db-prog").innerHTML=prog?'<div class="db-h">진행 상황</div><div class="db-bars">'+prog+'</div>':"";
-    const cr=dashCredits(), cb=$("#db-credit"); cb.hidden=!cr.length; cb.innerHTML=cr.length?dashCreditHTML(cr):"";
+    const cr=dashCredits(), bud=Number(dashPlan("creditBudget"))||0, cb=$("#db-credit"); cb.hidden=!cr.length&&!(bud>0); cb.innerHTML=cb.hidden?"":dashCreditHTML(cr,bud>0?bud:0);
     const crOf=r=>cr.reduce((n,x)=>n+(x.sceneId===r.sc.id&&(!x.docId||x.docId===r.d.id)?x.n:0),0);
     // 장면별 진행. 시나리오가 여럿이면 하나씩 골라 본다
     const show=docs.find(d=>d.id===dashDoc)||docs.find(d=>d.id===activeId)||docs[0], mine=rows.filter(r=>r.d===show);
