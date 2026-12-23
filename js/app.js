@@ -4,6 +4,7 @@
   /* ===== State ===== */
   // 새로 들어온 그림(Claude가 넣은 버전) 위 NEW 표시. 그 인물·장소·컷을 한 번 열어 보면 사라진다.
   const NEW_BADGE='<span class="new-badge" title="새로 들어온 그림. 한 번 열어 보면 사라져요">NEW</span>';
+  const TL_H_MIN=180, TL_H_VER=2;   // 타임라인 처음(최소) 높이 · 높이 저장 버전. 시작 도중에도 tlLoadUI가 불려서 맨 위에 둔다
   let scenes=[], cutsByScene={}, selectedSceneId=null, lastSel=null, uid=0;
   let dragCut=null, editingSceneId=null;
   let renamingScene=null;
@@ -7827,8 +7828,11 @@
   var tlUI=null, tlT=0, tlPlaying=false, tlRaf=0, tlLast=0, tlSel=null, tlSegs=[], tlTotal=0, tlRenderRaf=0, tlDrag=null, tlCurSeg=-1;
   var tlEnd=0, tlSndSel=null, tlSndMove=null, tlAud={}, tlMediaURL={}, tlFullOn=false, tlListLast="", tlG=null, tlHeadsLast="";
   const TL_LW_MIN=150, TL_LW_MAX=600;   // 전체 보기 왼쪽 컷 목록 폭(오른쪽 가장자리를 끌어 바꿈)
+  // 처음 높이 = 끌어서 줄일 수 있는 가장 낮은 높이(TL_H_MIN). 끌어서 바꾸면 그 높이를 기억한다.
+  // 예전 기본 높이(290)로 저장된 화면은 한 번만 최소 높이로 돌린다(hv 표시). 그림 줄 높이도 낮은 칸에 맞게 자동으로.
   function tlLoadUI(){ if(tlUI)return tlUI; let u=null; try{ u=JSON.parse(Store.getItem(TL_UI_KEY)||"null"); }catch(_){}
-    tlUI={open:!!(u&&u.open),h:(u&&u.h>=180)?u.h:290,pps:(u&&u.pps>=TL_PPS_MIN&&u.pps<=TL_PPS_MAX)?+u.pps:22,fh:(u&&u.fh>=200)?u.fh:0,fl:!(u&&u.fl===false),
+    if(u&&u.hv!==TL_H_VER){ u.h=TL_H_MIN; u.vh=0; }
+    tlUI={open:!!(u&&u.open),hv:TL_H_VER,h:(u&&u.h>=TL_H_MIN)?u.h:TL_H_MIN,pps:(u&&u.pps>=TL_PPS_MIN&&u.pps<=TL_PPS_MAX)?+u.pps:22,fh:(u&&u.fh>=200)?u.fh:0,fl:!(u&&u.fl===false),
       vh:(u&&u.vh>=40)?u.vh:0, ah:(u&&Array.isArray(u.ah))?u.ah.map(v=>(+v>=18?+v:0)):[],
       fvh:(u&&u.fvh>=40)?u.fvh:0, fah:(u&&Array.isArray(u.fah))?u.fah.map(v=>(+v>=18?+v:0)):[], mz:(u&&u.mz>=0.25&&u.mz<=3)?+u.mz:1, lw:(u&&u.lw>=TL_LW_MIN&&u.lw<=TL_LW_MAX)?+u.lw:230}; return tlUI; }
   /* 줄 높이(이 브라우저 화면 설정): V1 = vh(0이면 남는 높이를 채움), 소리 줄 A1… = ah[줄](0이면 24px). 줄 이름표 아래 가장자리를 끌어 바꾼다.
@@ -7923,7 +7927,7 @@
     if(tlFullOn){ tl.style.left=""; tl.style.height=""; tl.style.setProperty("--tlfh",tlFullH()+"px"); tl.style.setProperty("--tllw",tlListW()+"px"); return; }
     const tr=$("#p-tree"); const left=tr?Math.max(6,Math.round(tr.getBoundingClientRect().right)+8):6;
     tl.style.left=left+"px";
-    const h=u.open?Math.min(u.h,Math.max(180,window.innerHeight-260)):36;
+    const h=u.open?Math.min(u.h,Math.max(TL_H_MIN,window.innerHeight-260)):36;
     tl.style.height=h+"px";
     document.documentElement.style.setProperty("--tlh",(h+6)+"px");
   }
@@ -7973,6 +7977,7 @@
     track.innerHTML=h; track.style.width=W+"px";
     const lanes=tlSndRender(a,pps,W), g=tlG;
     for(const el of [track,$("#tl-empty")]){ el.style.top=g.top+"px"; el.style.height=g.vh+"px"; el.style.bottom="auto"; }
+    track.classList.toggle("low",g.vh<48);
     $("#tl-ph").style.height=g.total+"px"; $("#tl-ins").style.height=(g.total-34)+"px";
     // 왼쪽 줄 이름표: 컷 그림 줄 = V1, 소리 줄 = A1, A2 … (편집 프로그램처럼). 아래 가장자리를 끌면 줄 높이가 바뀐다.
     // 소리 줄에는 음소거 버튼, 전체 보기에서는 볼륨 막대도.
@@ -8439,7 +8444,7 @@
         window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up); return;
       }
       if(!tlLoadUI().open)return; e.preventDefault(); const y0=e.clientY, h0=tlUI.h; document.body.classList.add("tl-resizing");
-      const mv=ev=>{ tlUI.h=Math.max(180,Math.min(window.innerHeight-260,h0+(y0-ev.clientY))); tlReposition(); };
+      const mv=ev=>{ tlUI.h=Math.max(TL_H_MIN,Math.min(window.innerHeight-260,h0+(y0-ev.clientY))); tlReposition(); };
       const up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); document.body.classList.remove("tl-resizing"); tlSaveUI(); tlRender(); };
       window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up);
     });
