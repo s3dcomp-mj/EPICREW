@@ -7505,11 +7505,10 @@
     return u?'<img src="'+u+'" alt="" loading="lazy">':'<span class="lk-noimg">'+LK_ICON+'</span>'; }
   /* --- 그리기 --- */
   function renderLookPage(){ panelSoon();
-    const v=$("#lk-view"), cr=$("#lk-crumb"); if(!v||!cr)return;
+    const v=$("#lk-view"); if(!v)return;
     const looks=projectMeta.looks||[];
     const view=lkView&&looks.find(x=>x.id===lkView); if(lkView&&!view)lkView=null;
-    cr.innerHTML='<button class="fp-cr'+(view?'':' cur')+'" data-lkgo="1">룩 가이드</button>'+(view?'<i>›</i><span class="fp-cr cur">'+esc(view.name||"룩")+'</span>':'');
-    $("#lk-tools").hidden=!!view;
+    $("#lookpage").classList.toggle("editing",!!view);   // 룩 편집 중엔 윗줄(경로·닫기) 없이 ‘목록으로’ 줄부터 시작 (사용자 요청)
     if(view){ v.innerHTML=lkEditorHTML(view); lkBefore=lookSig(); return; }
     const intro='<div class="lk-intro">그림·영상을 만들 때 작품 전체에 공통으로 붙는 룩이에요. <b>적용</b>한 룩 하나가 모든 장면의 프롬프트·그림 생성에 들어가요.<br>장면마다 다른 점은 스토리보드의 ‘장면 룩’에 적으면 그 위에 덧붙어요.</div>';
     if(!looks.length){
@@ -7721,9 +7720,7 @@
     $("#lk-import").addEventListener("click",()=>pickFiles(imp));
     imp.addEventListener("change",()=>{ const f=imp.files&&imp.files[0]; imp.value=""; if(f)lkImport(f); });
     fi.addEventListener("change",()=>{ const l=[...(fi.files||[])]; fi.value=""; lkAddRefs(l); });
-    $("#lk-crumb").addEventListener("click",e=>{ if(!e.target.closest("[data-lkgo]"))return; if(lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } });
-    v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600);
-      if(e.target.id==="lk-name"){ const c=page.querySelector("#lk-crumb .cur"); if(c)c.textContent=e.target.value||"룩"; } });
+    v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600); });
     v.addEventListener("focusout",e=>{ if(e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))lkFinishEdit(); });
     v.addEventListener("click",e=>{
       const cp=e.target.closest("[data-lkcopy]"); if(cp){ lkCopyFrom(cp.dataset.lkcopy,cp.dataset.lkcopyid); return; }

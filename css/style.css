@@ -805,6 +805,8 @@
   #lookpage{position:fixed;top:52px;left:0;right:calc(var(--aiw,0px));bottom:7px;z-index:130;display:none;flex-direction:column;background:#0e0e0e;border-radius:13px;}
   #lookpage.show{display:flex;}
   #lookpage .grow{flex:1;}
+  #lookpage.editing .cst-top{display:none;}
+  .lk-edit>.fp-vbar{position:sticky;top:0;z-index:2;background:#0e0e0e;border-radius:13px 13px 0 0;}
   #lookpage.fp-drop .lk-refs{outline:2px dashed var(--accent-2);outline-offset:6px;border-radius:10px;}
   .lk-intro{padding:18px 22px 0;color:var(--muted);font-size:14px;line-height:1.7;}
   .lk-intro b{color:var(--text-2);font-weight:400;}
