@@ -1989,6 +1989,7 @@
   .tl-clip.nopic{background:repeating-linear-gradient(135deg,#262626 0 8px,#2c2c2c 8px 16px);}
   .tl-cl,.tl-cd{position:absolute;padding:0 5px;border-radius:4px;background:rgba(0,0,0,.62);color:#f0f0f0;white-space:nowrap;line-height:18px;font-variant-numeric:tabular-nums;}
   .tl-cl{top:4px;left:4px;} .tl-cd{bottom:4px;right:9px;color:var(--text-2);}
+  .tl-track.low .tl-cl{top:1px;} .tl-track.low .tl-cd{bottom:1px;} .tl-track.low .tl-cl,.tl-track.low .tl-cd{line-height:17px;}   /* 줄이 낮을 때 번호와 길이가 겹치지 않게 */
   .tl-clip.now .tl-cl{background:#f0f0f0;color:#111;}   /* 지금 재생 중인 컷: 번호표만 밝게 */
   .tl-trim{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;z-index:2;}
   .tl-trim::after{content:"";position:absolute;right:2px;top:50%;height:24px;margin-top:-12px;width:4px;border-radius:2px;background:#f0f0f0;opacity:0;transition:opacity .1s;box-shadow:0 0 0 1px rgba(0,0,0,.5);}
