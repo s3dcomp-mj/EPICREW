@@ -2636,6 +2636,10 @@ html[data-theme=light] .scene .no{background:#dcdcd7;border-color:#c9c9c4;}
 .vg-cut:not(.vg-g3) .vg-3d{left:0;right:auto;top:calc(100% + 5px);bottom:auto;}   /* 그림 바로 아래(그림 밖) */
 #vg-board .vg-3d svg{position:static;width:15px;height:15px;flex:none;}
 #vg-board .vg-3d svg path{stroke:currentColor;stroke-width:2;}
+/* 가로 배치: 컷 선은 아래로 나가 영상 칸 위로 들어간다 */
+#vg-board.row .vg-cut .vg-port{right:auto;left:126px;top:calc(100% - 14px);}
+#vg-board.row .vg-node .vg-in{width:14px;height:24px;margin:-12px 0 0 -7px;}
+#vg-board.row .vg-g3 .vg-in{left:140px !important;top:0 !important;width:14px;height:24px;margin:-12px 0 0 -7px;}
 span.vg-port,span.vg-in{pointer-events:none;}
 .g3{height:100%;display:flex;flex-direction:column;}
 .g3-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-soft);}
