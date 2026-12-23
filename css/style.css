@@ -1162,12 +1162,12 @@
   /* ===== Index (My Epics / Recent Project) ===== */
   #index{position:fixed;inset:0;z-index:200;background:var(--bg);display:block;overflow:auto;padding:0;}
   #index.hidden{display:none;}
-  .idx-head{display:flex;align-items:center;gap:12px;padding:26px 44px 10px;max-width:1360px;margin:0 auto;}
+  .idx-head{display:flex;align-items:center;gap:12px;padding:26px 44px 10px;max-width:1180px;margin:0 auto;}
   .idx-brand{display:flex;align-items:center;gap:10px;}
   .idx-word{font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Pretendard",sans-serif;font-size:14px;line-height:1;letter-spacing:.01em;}
   .idx-word b{color:var(--text);font-weight:400;}
   .idx-word i{color:var(--text);font-style:normal;font-weight:400;}
-  .idx-body{display:block;max-width:1360px;margin:0 auto;padding:0 44px 0;}
+  .idx-body{display:block;max-width:1180px;margin:0 auto;padding:0 44px 0;}
   .idx-hero{max-width:640px;margin:0 auto;padding:60px 0 40px;text-align:center;}
   .idx-hero-title{font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Pretendard",sans-serif;font-size:14px;font-weight:400;color:var(--text);line-height:1.3;letter-spacing:-.01em;margin-bottom:22px;}
   .idx-hero-input{position:relative;text-align:left;}
