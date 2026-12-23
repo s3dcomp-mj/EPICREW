@@ -2138,7 +2138,7 @@
     const now=Date.now();
     saveActiveFromUI();
     showBusy("Claude에게 전달하는 중…");
-    try{ for(const t of list){ ctStampLocks(t); t.status="pending"; t.sentAt=now; await ctSave(t); } }
+    try{ for(const t of list){ ctStampLocks(t); planStamp(t); t.status="pending"; t.sentAt=now; await ctSave(t); } }
     catch(e){ hideBusy(); toast("전달하지 못했어요: "+e.message,true); pollTasks(); return; }
     hideBusy();
     Cloud.sync({allowPull:false}).catch(()=>{});   // 지금 작품 내용도 올려 둔다(Claude가 참고할 수 있게)
@@ -6459,9 +6459,10 @@
           required:["target"],additionalProperties:false}},
       {name:"delete_location",description:"등록된 장소를 삭제한다. 사용자 확인 창이 뜬다.",
         input_schema:{type:"object",properties:{target:{type:"string"}},required:["target"],additionalProperties:false}},
-      {name:"update_project_info",description:"기획 정보(작품 제목, 로그라인, 장르, 작품 유형, 러닝타임, 화면비, 해상도)를 바꾼다. 바꿀 항목만 넣는다.",
+      {name:"update_project_info",description:"기획 정보(작품 제목, 로그라인, 장르, 기획 의도와 주제, 톤앤매너, 시놉시스, 세계관과 규칙, 참고 작품, 하지 않을 것, 작품 유형, 러닝타임, 화면비, 해상도)를 바꾼다. 바꿀 항목만 넣는다.",
         input_schema:{type:"object",properties:{
           title:{type:"string"},logline:{type:"string"},genre:{type:"string"},
+          intent:{type:"string"},tone:{type:"string"},synopsis:{type:"string"},world:{type:"string"},refWorks:{type:"string"},dont:{type:"string"},
           format:{type:"string",enum:FORMAT_KEYS,description:"작품 유형: film_short=영화 단편, film_feature=영화 장편, drama_short=드라마 숏폼, drama_long=드라마 롱폼, anim_short=애니 숏, anim_long=애니 롱, ad=광고, webtoon=웹툰"},
           runtime:{type:"string"},aspect:{type:"string"},resolution:{type:"string"}},
           additionalProperties:false}},
@@ -6488,6 +6489,7 @@
       const pm=[["로그라인",projectMeta.logline],["장르",projectMeta.genre],["러닝타임",projectMeta.runtime],["화면비",projectMeta.aspect],["해상도",projectMeta.resolution]]
         .filter(x=>x[1]&&String(x[1]).trim()).map(x=>x[0]+": "+x[1]);
       parts.push("기획 정보: "+(pm.length?pm.join(" / "):"(비어 있음)"));
+      { const pt=planText("note"); if(pt)parts.push("기획 화면에 적은 내용:\n"+pt); }
       parts.push("작품 유형: "+(fmtKey()?fmt().label:"(미지정 — 시리즈처럼 화 단위)")+" · 구조: "+fmt().tree+" · 문서 단계 이름: "+unitGroupLabel());
       { const cl=curLook(); parts.push("룩 가이드(적용 룩): "+(cl?(cl.name||"룩")+" — "+(String(cl.desc||"").trim()||"(설명 없음)")+((cl.refs||[]).length?" · 참고 이미지 "+cl.refs.length+"장":""):"(없음)")); }
       parts.push(unitGroupLabel()+": "+scenarios.map(s=>(s.id===activeId?"▶":"")+epLabel(s)+"(장면 "+(s.scenes||[]).length+"개)").join(", "));
@@ -6682,7 +6684,7 @@
         case "update_project_info":{
           const ch=[];
           if(aiStr(inp.title).trim()){ projectTitle=aiStr(inp.title).trim(); ch.push("제목"); }
-          [["logline","로그라인"],["genre","장르"],["runtime","러닝타임"],["aspect","화면비"],["resolution","해상도"]].forEach(([k,lb])=>{
+          [["logline","로그라인"],["genre","장르"],["intent","기획 의도와 주제"],["tone","톤앤매너"],["synopsis","시놉시스"],["world","세계관과 규칙"],["refWorks","참고 작품"],["dont","하지 않을 것"],["runtime","러닝타임"],["aspect","화면비"],["resolution","해상도"]].forEach(([k,lb])=>{
             if(typeof inp[k]==="string"){ projectMeta[k]=inp[k].trim(); ch.push(lb); }
           });
           if(FORMATS[inp.format]){ setProjectFormat(inp.format); ch.push("작품 유형("+fmt().label+")"); }
@@ -8492,7 +8494,7 @@
      - 새 화면 세 개(기획 plan · 장면 정리 table · 영상 생성 video)는 #mpage 하나를 나눠 쓴다. 다른 화면을 열면 mpClose()로 닫힌다.
      - 타임라인은 스토리보드 화면에서만 보인다. 다른 화면으로 가면 재생을 멈춘다(navSync).
      새 데이터는 칸만 더한다(옛 앱은 모르는 칸을 그대로 지켜 준다):
-       projectMeta.intent / synopsis / treatment / props[]   기획 글, 소품 어셋
+       projectMeta.intent / synopsis / … (아래 '기획') / props[]   기획 글, 소품 어셋
        scene.props / propsOff (쉼표 글자)                     장면 소품, 자동으로 잡힌 소품 중 뺀 것
        cut.vids[{id,mid,name,type,size,ts}] / vidSel          예전 컷 영상. 파일은 Store 키 epicrew_media.<mid>
        cut.cid, scene.vg                                       영상 생성 노드(아래 '영상 생성 (노드 방식)') */
@@ -8599,16 +8601,133 @@
     $("#mpage").innerHTML='<div class="mp-wrap"><div class="mp-empty">'+(scenarios.length>1?esc(unitNoLabel(epNo(a)))+'에는 ':'')+'아직 장면이 없어요.<br>시나리오를 쓰고 장면으로 나누면 여기서 '+cutWord()+'을 만들 수 있어요.<br><button class="btn" data-vt="scn">시나리오 쓰러 가기</button></div></div>';
   }
 
-  /* ----- 기획 ----- */
-  const PLAN_F=[["logline","로그라인","한두 문장으로 쓴 이야기 전체",2],["genre","톤·장르","예: 잔잔한 드라마, 따뜻하고 쓸쓸한",1],["intent","기획 의도","왜 이 이야기를 하려는지",4],
-    ["synopsis","시놉시스","처음부터 끝까지의 줄거리",8],["treatment","트리트먼트","장면 흐름대로 자세히 풀어 쓴 줄거리 (없어도 돼요)",12]];
+  /* ----- 기획 (2026-12-23 새 구성) -----
+     기준: 채우면 시나리오·컷·그림·영상을 만들 때 실제로 쓰이는 것만 둔다. 적은 내용은 할 일을 전달할 때 planStamp가 함께 보낸다.
+     - 기본 6칸은 늘 보이고, opt 항목은 '＋ 항목 추가'로 꺼낸다. 적은 글이 있으면 저절로 보인다.
+       planShow[k] = 사용자가 직접 꺼냄(true)/뺌(false). 빼도 글은 지우지 않고, Claude에게 보내지만 않는다.
+     - 저장(projectMeta): epCount, runtime(한 화/전체 길이), logline, intent, tone, synopsis, beats{start,event,crisis,climax,end}, epPlots{화 번호:글},
+       world, refWorks, aspect·resolution, names[{ko,en}], dont, creditBudget(숫자), dueDate("YYYY-MM-DD")
+     - 트리트먼트는 새 구성에서 빠졌다. 예전에 적은 글이 있는 작품에서만 맨 아래에 보인다.
+     - 입력칸의 data-pf = 저장 자리(점으로 이은 경로), 항목의 data-ps = 항목 키 */
+  const PLAN_BEATS=[["start","시작","어떤 사람이 어떤 일상을 사는지"],["event","사건","그 일상을 깨는 일"],["crisis","위기","일이 가장 나빠지는 순간"],["climax","절정","마지막으로 맞서는 순간"],["end","결말","무엇이 달라졌는지"]];
+  const PLAN_F=[
+    {k:"basic",t:"작품 기본",html:planBasicHTML},
+    {k:"logline",t:"로그라인",d:"한두 문장으로 쓴 이야기 전체",rows:2},
+    {k:"intent",t:"기획 의도와 주제",d:"왜 이 이야기를 하려는지, 무엇을 말하고 싶은지",rows:3},
+    {k:"tone",t:"톤앤매너",d:"이야기의 온도. 예: 건조하고 담담하게, 끝에만 따뜻하게 (그림의 느낌은 룩 가이드에서 정해요)",rows:2},
+    {k:"synopsis",t:"시놉시스",d:"처음부터 끝까지의 줄거리",rows:7},
+    {k:"beats",t:"구성",html:()=>'<div class="pl-rows">'+PLAN_BEATS.map(b=>planRow(b[1],"beats."+b[0],b[2])).join("")+'</div>'},
+    {k:"epPlots",t:"화별 줄거리",opt:"화마다 두세 줄",html:planEpsHTML,need:()=>fmt().unit==="화"},
+    {k:"world",t:"세계관과 규칙",opt:"시대, 장소, 되는 것과 안 되는 것",d:"예: 2070년 심해 기지. 바깥과 통신은 하루 한 번만 된다",rows:4},
+    {k:"refWorks",t:"참고 작품",opt:"닮고 싶은 분위기나 전개",d:"예: A의 분위기에 B의 전개",rows:2},
+    {k:"spec",t:"촬영 규격",opt:"화면비와 해상도",html:planSpecHTML,has:()=>false,now:()=>[projectMeta.aspect,projectMeta.resolution].filter(Boolean).join(" · ")},
+    {k:"names",t:"고유 이름 사전",opt:"인물·장소·물건의 정확한 표기와 영어 이름",html:planNamesHTML},
+    {k:"dont",t:"하지 않을 것",opt:"이 작품에서 피할 표현이나 장면",d:"예: 피는 직접 보여 주지 않는다",rows:2},
+    {k:"budget",t:"크레딧 예산과 목표 날짜",opt:"쓸 수 있는 크레딧과 끝낼 날",html:planBudgetHTML,has:()=>!!(projectMeta.creditBudget||projectMeta.dueDate)},
+    {k:"treatment",t:"트리트먼트",opt:"예전에 적어 둔 글",d:"",rows:8,need:()=>planFull(projectMeta.treatment)}];
+  function planFull(v){ return v&&typeof v==="object"?Object.values(v).some(planFull):!!String(v==null?"":v).trim(); }
+  function planShown(f){ if(!f.opt)return true; if(f.need&&!f.need())return false;
+    const s=(projectMeta.planShow||{})[f.k]; return s==null?(f.has?f.has():planFull(projectMeta[f.k])):!!s; }
+  function planGet(path){ return path.split(".").reduce((o,k)=>o&&typeof o==="object"?o[k]:undefined,projectMeta); }
+  function planPut(path,v){ const ks=path.split("."), last=ks.pop(); let o=projectMeta;
+    ks.forEach((k,i)=>{ if(!o[k]||typeof o[k]!=="object")o[k]=ks[i]==="names"?[]:{}; o=o[k]; }); o[last]=v; }
+  function planV(path){ const v=planGet(path); return fpA(v==null?"":String(v)); }
+  function planTa(path,rows,ph,label){ return '<textarea data-pf="'+path+'" rows="'+rows+'" placeholder="'+fpA(ph||"")+'" aria-label="'+fpA(label)+'">'+esc(String(planGet(path)||""))+'</textarea>'; }
+  function planRow(label,path,ph){ return '<div class="pl-row"><span>'+esc(label)+'</span>'+planTa(path,1,ph,label)+'</div>'; }
+  function planIn(label,path,attr){ return '<label class="pl-in"><span>'+label+'</span><input data-pf="'+path+'" value="'+planV(path)+'" autocomplete="off" '+attr+'></label>'; }
+  function planBasicHTML(){ const ser=fmt().unit==="화";
+    return '<div class="pl-grid"><label class="pl-in"><span>제목</span><input data-pt="title" value="'+fpA(projectTitle||"")+'" placeholder="작품 제목" autocomplete="off"></label>'+
+      '<label class="pl-in"><span>형식</span><select data-pt="format">'+formatOptionsHTML(fmtKey())+'</select></label>'+
+      planIn("장르","genre",'placeholder="예: 드라마, 스릴러"')+
+      (ser||projectMeta.epCount?planIn("모두 몇 화","epCount",'type="number" min="1" max="200" placeholder="예: 8"'):'')+
+      planIn(ser?"한 화 길이":"목표 길이","runtime",'placeholder="'+(fmt().noVideo?"예: 60칸":ser?"예: 3분":"예: 15분")+'"')+'</div>'; }
+  function planEpsHTML(){ const ks=Object.keys(projectMeta.epPlots||{}).filter(k=>planFull(projectMeta.epPlots[k])).map(Number);
+    const n=Math.min(200,Math.max(1,scenarios.length,Math.floor(+projectMeta.epCount)||0,...ks.filter(Number.isFinite)));
+    return '<div class="pl-rows">'+Array.from({length:n},(_,i)=>planRow((i+1)+"화","epPlots."+(i+1),"이 화에서 일어나는 일")).join("")+'</div>'+
+      (projectMeta.epCount?"":'<div class="mp-note">작품 기본에 ‘모두 몇 화’를 적으면 그만큼 칸이 생겨요.</div>'); }
+  function planSpecHTML(){ const cur=String(projectMeta.aspect||"").trim(), list=ASPECTS.slice(); if(cur&&!list.includes(cur))list.unshift(cur);
+    return '<div class="pl-grid"><label class="pl-in"><span>화면비</span><select data-pt="aspect"><option value="">선택 안 함 (16:9로 생성)</option>'+
+      list.map(a=>'<option value="'+fpA(a)+'"'+(a===cur?" selected":"")+'>'+esc(a)+'</option>').join("")+'</select></label>'+planIn("해상도","resolution",'list="sf-res" placeholder="예: 3840×2160"')+'</div>'; }
+  function planBudgetHTML(){ return '<div class="pl-grid">'+planIn("크레딧 예산","creditBudget",'type="number" min="0" placeholder="예: 500"')+planIn("목표 날짜","dueDate",'type="date"')+'</div>'; }
+  function planNames(){ return (Array.isArray(projectMeta.names)?projectMeta.names:[]).filter(x=>x&&(planFull(x.ko)||planFull(x.en))); }
+  function planNameMiss(){ const have=new Set(planNames().map(x=>String(x.ko||"").trim()));
+    return [...new Set([].concat(projectCast.chars,projectLocs.locs,projectMeta.props||[]).map(x=>String(x.name||"").trim()))].filter(n=>n&&!have.has(n)); }
+  function planNamesHTML(){ const n=planNames().length, miss=planNameMiss().length;
+    projectMeta.names=planNames();   // 빈 줄은 저장하지 않고, 화면에만 새로 적을 줄을 하나 둔다
+    return '<div class="pl-names"><span>이름</span><span>영어 이름</span><span></span>'+Array.from({length:n+1},(_,i)=>
+      '<input data-pf="names.'+i+'.ko" value="'+planV("names."+i+".ko")+'" placeholder="'+(i<n?"":"예: 해령호")+'" aria-label="이름" autocomplete="off"><input data-pf="names.'+i+'.en" value="'+planV("names."+i+".en")+'" placeholder="'+(i<n?"":"예: Haeryeong")+'" aria-label="영어 이름" autocomplete="off">'+
+      (i<n?'<button class="pl-x" data-pnrm="'+i+'" aria-label="이 이름 지우기" title="이 이름 지우기">×</button>':'<span></span>')).join("")+'</div>'+
+      (miss?'<button class="btn" data-pnget="1">어셋의 이름 '+miss+'개 가져오기</button>':''); }
+  function planSecHTML(f){
+    return '<section class="mp-f" data-ps="'+f.k+'"><div class="k"><span>'+f.t+'</span>'+(f.opt?'<button class="pl-x" data-phide="'+f.k+'" aria-label="'+f.t+' 항목 빼기" title="항목 빼기">×</button>':'')+'</div>'+
+      (f.html?f.html():planTa(f.k,f.rows,f.d,f.t))+'</section>'; }
+  // 한 항목만 다시 그린다. 칸을 옮겨 다니는 중일 수 있어 커서가 있던 칸으로 되돌린다.
+  function planRedraw(k){ const el=$('#mpage [data-ps="'+k+'"]'), f=PLAN_F.find(x=>x.k===k); if(!el)return;
+    const a=el.contains(document.activeElement)&&document.activeElement.dataset.pf; el.outerHTML=planSecHTML(f);
+    const now=$('#mpage [data-ps="'+k+'"]'); mpGrowAll(now.querySelectorAll("textarea"));
+    if(a){ const t=now.querySelector('[data-pf="'+a+'"]'); if(t)t.focus({preventScroll:true}); } }
+  // 꺼낼 수 있는 항목 목록. 팝업 대신 그 자리에 펼친다.
+  function planAddHTML(open){ const list=PLAN_F.filter(f=>f.opt&&!planShown(f)&&(!f.need||f.need())); if(!list.length)return "";
+    return '<button class="btn" data-padd="1" aria-expanded="'+!!open+'">＋ 항목 추가</button>'+(open?'<div class="pl-list">'+list.map(f=>
+      '<button data-pshow="'+f.k+'"><b>'+f.t+'</b><span>'+esc((f.now&&f.now())||f.opt)+'</span></button>').join("")+'</div>':''); }
+  function planClick(e){
+    const q=s=>e.target.closest(s); let b;
+    const show=(k,on)=>{ projectMeta.planShow=Object.assign({},projectMeta.planShow,{[k]:on}); persistLocal(); renderPlanTab(); };
+    if(q("[data-padd]")){ const box=$("#pl-add"); box.innerHTML=planAddHTML(!box.querySelector(".pl-list")); const l=box.querySelector(".pl-list"); if(l)l.scrollIntoView({block:"nearest"}); return true; }
+    if(b=q("[data-pshow]")){ const k=b.dataset.pshow; show(k,true); const el=$('#mpage [data-ps="'+k+'"]'), t=el.querySelector("textarea,input,select"); el.scrollIntoView({block:"nearest"}); if(t)t.focus({preventScroll:true}); return true; }
+    if(b=q("[data-phide]")){ const k=b.dataset.phide, f=PLAN_F.find(x=>x.k===k); show(k,false);
+      toast("‘"+f.t+"’ 항목을 뺐어요."+((f.has?f.has():planFull(projectMeta[k]))?" 적은 내용은 남아 있어서 다시 추가하면 그대로 나와요.":"")); return true; }
+    if(b=q("[data-pnrm]")){ projectMeta.names=planNames(); projectMeta.names.splice(+b.dataset.pnrm,1); persistLocal(); planRedraw("names"); return true; }
+    if(q("[data-pnget]")){ projectMeta.names=planNames().concat(planNameMiss().map(ko=>({ko,en:""}))); persistLocal(); planRedraw("names"); return true; }
+    return false;
+  }
+  function planChange(t){
+    if(t.dataset.pt){ const v=t.value.trim();
+      if(t.dataset.pt==="title"){ projectTitle=v||"제목 없음"; t.value=projectTitle; setTopTitle(); renderTree(); persistLocal(); return true; }
+      if(t.dataset.pt==="format")setProjectFormat(v); else projectMeta.aspect=v;
+      persistLocal(); afterFormatChange(); if(t.dataset.pt==="format")renderPlanTab(); return true; }
+    const p=t.dataset.pf; if(!p)return false;
+    let v=t.value.trim(); if(t.type==="number")v=v===""?"":Math.max(+t.min||0,Math.floor(+v)||0)||"";
+    if(t.type==="number")t.value=v;
+    planPut(p,v); persistLocal();
+    // 줄 수가 달라지는 항목은 다시 그린다. 다음 칸으로 옮겨 간 뒤에 해야 커서와 누르던 버튼이 사라지지 않는다.
+    const k=p.startsWith("names.")?"names":p==="epCount"?"epPlots":"";
+    if(k)setTimeout(()=>{ const el=$('#mpage [data-ps="'+k+'"]'); if(!el)return;
+      if(k==="epPlots"||+p.split(".")[1]>=el.querySelectorAll("[data-pnrm]").length)planRedraw(k); },150);
+    return true;
+  }
+  function renderPlanTab(){
+    $("#mpage").innerHTML='<div class="mp-wrap plan">'+PLAN_F.filter(planShown).map(planSecHTML).join("")+'<div id="pl-add">'+planAddHTML()+'</div></div>';
+    mpGrowAll($("#mpage").querySelectorAll("textarea"));
+  }
+  // 할 일에 함께 보낼 기획 글. kind에 맞는 항목만: 이야기 일(장면·컷 나누기)에는 줄거리와 구성, 그림·영상 일에는 세계관·이름·규격.
+  const PLAN_STORY=["scenes","sceneinfo","split","cuts","draft"], PLAN_PIC=["cuts","split","frames","imgprompts","asset","assetimg","endimg","sceneset"], PLAN_MARK="\n\n[작품 기획]\n";
+  function planText(kind,docId){
+    const all=kind==="note", st=all||PLAN_STORY.includes(kind), pic=all||PLAN_PIC.includes(kind); if(!st&&!pic)return "";
+    const m=projectMeta, out=[], f=k=>planShown(PLAN_F.find(x=>x.k===k)), add=(l,v)=>{ v=String(v==null?"":v).trim(); if(v)out.push("- "+l+": "+v); };
+    add("장르",m.genre); add("로그라인",m.logline); add("톤앤매너",m.tone); add("기획 의도와 주제",m.intent);
+    if(st){
+      add("목표 길이",[m.epCount?"모두 "+m.epCount+"화":"",m.runtime?(fmt().unit==="화"?"한 화 ":"")+m.runtime:""].filter(Boolean).join(", "));
+      add("시놉시스",m.synopsis);
+      add("구성",PLAN_BEATS.map(b=>[b[1],String((m.beats||{})[b[0]]||"").trim()]).filter(x=>x[1]).map(x=>"\n  "+x[0]+": "+x[1]).join(""));
+      if(f("epPlots")){ const no=docId?epNo(scenarios.find(d=>d.id===docId)):0;   // 화가 정해진 일이면 그 화의 줄거리만
+        add("화별 줄거리",Object.keys(m.epPlots||{}).filter(k=>planFull(m.epPlots[k])&&(!no||+k===no)).sort((a,b)=>a-b).map(k=>"\n  "+k+"화: "+m.epPlots[k]).join("")); }
+      if(f("treatment"))add("트리트먼트",m.treatment);
+    }
+    if(f("world"))add("세계관과 규칙(어기지 않는다)",m.world);
+    if(f("refWorks"))add("참고 작품(분위기와 전개만 참고)",m.refWorks);
+    if(f("names"))add("고유 이름(이 표기 그대로 쓰고, 영어 프롬프트에는 영어 이름을 쓴다)",planNames().map(x=>[x.ko,x.en].filter(Boolean).join(" = ")).join(", "));
+    if(f("dont"))add("하지 않을 것(반드시 지킨다)",m.dont);
+    if(pic){ add("촬영 규격(장면에 따로 정한 화면비가 있으면 그것을 따른다)",[m.aspect,m.resolution].filter(Boolean).join(", "));
+      if(f("budget")&&m.creditBudget)add("작품 전체 크레딧 예산",m.creditBudget+" 크레딧. 아껴 쓰고, 많이 드는 일은 먼저 알린다"); }
+    return out.join("\n");
+  }
+  // 전달할 때 지금 기획을 할 일 글 끝에 붙인다. 여러 번 불러도 한 번만 붙는다.
+  function planStamp(t){ if(t.projectId!==curProjectId||!t.prompt)return; const x=planText(t.kind,t.docId), at=t.prompt.lastIndexOf(PLAN_MARK);
+    t.prompt=(at<0?t.prompt:t.prompt.slice(0,at))+(x?PLAN_MARK+x:""); }
   function mpGrow(t){ t.style.height="auto"; t.style.height=(t.scrollHeight+2)+"px"; }
   // 여러 칸을 한꺼번에: 재기와 바꾸기를 번갈아 하면 그때마다 화면 배치를 다시 계산해 느리다
   function mpGrowAll(els){ els=[...els]; els.forEach(t=>t.style.height="auto"); const h=els.map(t=>t.scrollHeight+2); els.forEach((t,i)=>t.style.height=h[i]+"px"); }
-  function renderPlanTab(){
-    $("#mpage").innerHTML='<div class="mp-wrap plan">'+PLAN_F.map(f=>'<label class="mp-f"><span class="k">'+f[1]+'</span><textarea data-pf="'+f[0]+'" rows="'+f[3]+'" placeholder="'+f[2]+'">'+esc(projectMeta[f[0]]||"")+'</textarea></label>').join("")+'</div>';
-    $("#mpage").querySelectorAll("textarea").forEach(mpGrow);
-  }
 
   /* ----- 장면 정리 ----- */
   function scTime(sc){ const s=scSetGet(sc,"timeOfday"); if(s)return s;
@@ -9161,6 +9280,7 @@
     const nodeAt=t=>{ const d=t.closest&&t.closest("[data-vn]"); return d?d.dataset.vn:""; };
     mp.addEventListener("click",e=>{
       const q=s=>e.target.closest(s); let b;
+      if(mpView==="plan"){ if(planClick(e))return; }
       if(b=q("[data-g3]"))g3Open(b.dataset.g3);
       else if(q("[data-g3close]")){ g3Drop(); persistLocal(); renderVideo(); }
       else if(q("[data-g3save]"))g3Save();
@@ -9189,9 +9309,9 @@
       else if(q("[data-vgundo]"))vgUndo();
       else if(q("[data-vgtidy]")){ vgEdit(g=>{ g.pos={}; g.gp={}; delete g.fin; g.nodes.forEach(n=>{ delete n.x; delete n.y; }); }); vgFit(); }
     });
-    mp.addEventListener("input",e=>{ const t=e.target; if(t.tagName!=="TEXTAREA")return; mpGrow(t); if(t.dataset.pf)projectMeta[t.dataset.pf]=t.value; });
+    mp.addEventListener("input",e=>{ const t=e.target; if(t.tagName==="TEXTAREA")mpGrow(t); if(t.dataset.pf&&t.type!=="number")planPut(t.dataset.pf,t.value); });
     mp.addEventListener("change",e=>{
-      const t=e.target; if(t.dataset.pf){ projectMeta[t.dataset.pf]=t.value.trim(); persistLocal(); return; }
+      const t=e.target; if(planChange(t))return;
       if(t.dataset.vet){ const id=nodeAt(t), x=vgCtx(true), n=x&&x.g.nodes.find(k=>k.id===id); if(n&&n.end){ n.end.text=t.value; persistLocal(); vgLater(x,n); } return; }
       if(t.dataset.vgt){ const id=nodeAt(t), x=vgCtx(true), n=x&&x.g.nodes.find(k=>k.id===id); if(n){ n.text=t.value; persistLocal(); vgLater(x,n); const as=t.closest("[data-vn]").querySelector(".vg-as"); if(as)as.innerHTML=vgAssetRow(x.sc,apUsed(x.sc,n.text)); } return; }
     });
