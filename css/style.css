@@ -805,7 +805,6 @@
   #lookpage{position:fixed;top:52px;left:0;right:calc(var(--aiw,0px));bottom:7px;z-index:130;display:none;flex-direction:column;background:#0e0e0e;border-radius:13px;}
   #lookpage.show{display:flex;}
   #lookpage .grow{flex:1;}
-  #lookpage.editing .cst-top{display:none;}
   .lk-edit>.fp-vbar{position:sticky;top:0;z-index:2;background:#0e0e0e;border-radius:13px 13px 0 0;}
   #lookpage.fp-drop .lk-refs{outline:2px dashed var(--accent-2);outline-offset:6px;border-radius:10px;}
   .lk-intro{padding:18px 22px 0;color:var(--muted);font-size:14px;line-height:1.7;}
@@ -817,6 +816,12 @@
   .lk-from{color:var(--text-2);}
   .lk-get{display:none;}
   .lk-card:hover .lk-get{display:block;}
+  .lk-newcard{display:flex;flex-direction:column;min-height:200px;border:1px dashed #444;border-radius:10px;overflow:hidden;}
+  .lk-newcard button{background:transparent;border:0;color:var(--text-2);font-family:inherit;font-size:14px;cursor:pointer;padding:12px 8px;}
+  .lk-newcard button:first-child{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text);}
+  .lk-newcard button:last-child{border-top:1px dashed #444;}
+  .lk-newcard b{font-size:34px;line-height:1;font-weight:400;}
+  .lk-newcard button:hover{background:#1a1a1a;color:var(--text);}
   .lk-card.on{border-color:#5a5a5a;}
   .lk-on{position:absolute;left:8px;top:8px;font-size:14px;line-height:1;padding:4px 8px;border-radius:5px;background:#f0f0f0;color:#131313;}
   .lk-noimg{color:var(--muted-2);display:flex;}
