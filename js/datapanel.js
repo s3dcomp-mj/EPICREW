@@ -112,7 +112,7 @@
     if (!on) {
       // 기본 창고면 주소·키 칸은 비워 둔다(비우면 기본 창고). 따로 쓰는 창고만 채워서 보여 준다.
       if (cf.custom) { if (!$("#cl-url").value) $("#cl-url").value = cf.url; if (!$("#cl-key").value) $("#cl-key").value = cf.key; $("#cl-adv").open = true; }
-      if (!$("#cl-email").value) $("#cl-email").value = cf.email;
+      if (cf.email && !$("#cl-email").value) $("#cl-email").value = cf.email;
     }
     else { $("#cl-acc").textContent = cf.email || "-"; $("#cl-where").textContent = cf.custom ? cf.url.replace(/^https:\/\//, "") + " (내 창고)" : "기본 EPICREW 창고"; $("#cl-last").textContent = fmtTime(C.state().lastSyncAt); $("#cl-auto").checked = cf.enabled; }
   }
@@ -199,7 +199,7 @@
       if (Store.getItem(OFF_KEY)) return;
       try { if (sessionStorage.getItem(LATER_KEY)) return; } catch (_) {}
     }
-    var cf = C.cfg(); if (!$("#cw-email").value) $("#cw-email").value = cf.email || "";
+    var cf = C.cfg(); if (cf.email && !$("#cw-email").value) $("#cw-email").value = cf.email;   // 빈 값을 넣으면 브라우저가 이 칸을 채워 주지 않는다
     cwMsg(""); cw.classList.add("show");
     setTimeout(function () { ($("#cw-email").value ? $("#cw-pw") : $("#cw-email")).focus(); }, 30);
   }
@@ -235,7 +235,6 @@
   }
   if (cw && C) {
     $("#cw-login").addEventListener("click", welcomeLogin);
-    $("#cw-pw").addEventListener("keydown", function (e) { if (e.key === "Enter") welcomeLogin(); });
     $("#cw-later").addEventListener("click", later);
     $("#cw-x").addEventListener("click", later);
   }

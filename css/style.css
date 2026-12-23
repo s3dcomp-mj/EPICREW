@@ -556,6 +556,8 @@
   .set-field input{width:100%;box-sizing:border-box;height:40px;padding:0 13px;border-radius:10px;border:1px solid #d7dbe0;background:#f8f9fa;color:#131311;font:inherit;font-size:14px;outline:0;transition:border-color .12s,background .12s,box-shadow .12s;}
   .set-field input::placeholder{color:var(--muted-2);}
   .set-field input:focus{border-color:#111418;background:#fff;box-shadow:0 0 0 3px rgba(17,20,24,.08);}
+  .key-in{-webkit-text-security:disc;}   /* API 키 칸: 비밀번호 칸은 아니지만 글자를 ●로 가린다 */
+  .cw-form{display:contents;}
   .set-foot{display:flex;justify-content:flex-end;margin-top:2px;}
   .set-save{height:38px;padding:0 22px;border-radius:10px;border:0;background:#111418;color:#f0f0f0;font:inherit;font-size:14px;font-weight:400;cursor:pointer;transition:background .12s;}
   .set-save:hover{background:#2a2f36;}
