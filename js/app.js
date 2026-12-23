@@ -6829,7 +6829,7 @@
     const t=(f.type||"").toLowerCase(); if(t)return t;
     const e=fpExt(f.name), map={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",svg:"image/svg+xml",
       mp4:"video/mp4",mov:"video/quicktime",webm:"video/webm",mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",ogg:"audio/ogg",flac:"audio/flac",
-      pdf:"application/pdf",txt:"text/plain",md:"text/markdown",json:"application/json",csv:"text/csv",zip:"application/zip",psd:"image/vnd.adobe.photoshop",blend:"application/x-blender"};
+      pdf:"application/pdf",txt:"text/plain",md:"text/markdown",json:"application/json",csv:"text/csv",zip:"application/zip",psd:"image/vnd.adobe.photoshop",blend:"application/x-blender",glb:"model/gltf-binary"};
     return map[e]||"application/octet-stream";
   }
   // 미리보기 종류: img / video / audio / pdf / text / other
@@ -8596,17 +8596,20 @@
      영상 생성 캔버스의 컷에서 여는 3D 화면(js/previz.js). 저장하면 컷과 영상 사이에 '3D 가이드' 칸이 생기고, 맡길 때 함께 간다.
      - 컷에 저장: c.pv={data(3D 장면), img(첫 화면 그림 mid), vid(가이드 영상 mid), type, size, dur, ts, old}. 고치는 대로 data만 저장되고,
        img·vid는 '이 컷에 저장'을 눌러야 생긴다. old = 저장한 뒤 3D를 더 고쳤음. 칸 자리는 sc.vg.gp={cid:[x,y]}.
-     - three.js가 커서(약 560KB) 처음 열 때만 불러온다. */
+     - 블렌더 세트(.glb)는 data.items의 t:"glb"(mid)로 들어 있고, 어느 컷에서도 안 쓰게 되면 파일도 지운다.
+     - three.js가 커서(약 660KB) 처음 열 때만 불러온다. */
   var g3=null;   // 열려 있는 3D 화면 {pid,sid,cid,pv,dur,busy}
   const G3_COL={"#e2a51c":"노란색(yellow)","#d5d9dc":"흰색(white)","#2f64c9":"파란색(blue)","#3f9f63":"초록색(green)","#c9473d":"빨간색(red)","#8a5cc7":"보라색(purple)","#d97a35":"주황색(orange)","#3aa6a6":"청록색(teal)"};
   // 직육면체 아이콘
   const G3_IC='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5 14 12.5v8L2.5 17.5zM2.5 9.5 10 4.5l11.5 3L14 12.5M21.5 7.5v8L14 20.5"/></svg>';
   const G3_RULE="\n\n[3D 가이드] 사용자가 앱에서 3D로 직접 잡은 구도와 움직임이다. 컷 그림의 구도와 다르면 3D 가이드를 따른다.\n"+
     "- 그대로 지킬 것: 인물의 위치·크기·방향·걷는 길, 카메라의 위치·렌즈·움직임, 길이. 쓰지 않을 것: 마네킹·회색 벽·상자의 생김새(생김새는 시트와 컷 그림에서 가져온다).\n"+
+    "- 블렌더 세트가 있으면 벽·가구·물건의 자리와 크기도 그대로 지킨다. 재질과 색은 장소 시트를 따른다.\n"+
     "- 만드는 법: 먼저 '3D 첫 화면'의 구도에 시트와 컷 그림의 생김새를 입힌 완성 그림을 만든다. 그 그림과 시트는 참고 이미지로, 가이드 영상은 참고 영상(video reference)으로 넣어 영상을 만든다. "+
     "프롬프트에는 'the yellow mannequin = the woman in reference image 2'처럼 마네킹 색과 인물을 짝지어 적는다.\n";
+  function g3Sets(d){ return ((d||{}).items||[]).filter(i=>i.t==="glb"&&i.mid); }   // 블렌더 세트(.glb). 파일은 스토리지 파일과 같은 키 epicrew_media.<mid>
   function g3Has(c){ return !!(c.pv&&c.pv.img); }
-  function g3Files(c){ return c.pv?[c.pv.img,c.pv.vid].filter(Boolean).map(mid=>({mid})):[]; }
+  function g3Files(c){ return c.pv?[c.pv.img,c.pv.vid,...g3Sets(c.pv.data).map(i=>i.mid)].filter(Boolean).map(mid=>({mid})):[]; }
   function g3Name(c){ return "3D-"+cutNo(c.number)+(/mp4/.test(c.pv.type)?".mp4":".webm"); }
   function g3Stale(c){ return !!c.pv.old||c.pv.dur!==vdDur(c); }
   function g3Cut(){ return g3&&g3.pid===curProjectId?(cutsByScene[g3.sid]||[]).find(c=>c.cid===g3.cid)||null:null; }
@@ -8616,7 +8619,19 @@
       '<button class="vg-3d" data-g3="'+c.cid+'" title="'+(g3Stale(c)?"저장한 뒤에 바뀌었어요. 열어서 다시 저장해 주세요":"3D 화면 열기")+'">열기</button>'+
       '<button class="vg-rm" data-vgrm="g:'+c.cid+'" aria-label="'+cutNo(c.number)+' 3D 가이드 지우기" title="3D 가이드 지우기">×</button></div>'; }
   async function g3Lines(c,add,cnt){ const p=c.pv, men=((p.data||{}).items||[]).filter(i=>i.t==="man"); await add(fpURL(p.img),cutNo(c.number)+" 3D 첫 화면(구도 참고)");
-    return "- "+cutNo(c.number)+": 첫 화면 = 참고 그림 "+cnt()+(p.vid?", 가이드 영상 = "+g3Name(c)+" ("+p.dur+"초)":"")+", 렌즈 "+p.data.cam.mm+"mm"+(men.length?", 마네킹: "+men.map(i=>(G3_COL[i.c]||i.c)+" = "+(i.name||"이름 없음")).join(", "):""); }
+    return "- "+cutNo(c.number)+": 첫 화면 = 참고 그림 "+cnt()+(p.vid?", 가이드 영상 = "+g3Name(c)+" ("+p.dur+"초)":"")+", 렌즈 "+p.data.cam.mm+"mm"+(men.length?", 마네킹: "+men.map(i=>(G3_COL[i.c]||i.c)+" = "+(i.name||"이름 없음")).join(", "):"")+(g3Sets(p.data).length?", 블렌더 세트: "+g3Sets(p.data).map(i=>i.name||"세트").join(", "):""); }
+  // 블렌더 파일 고르기. 이 작품의 다른 컷에서 이미 쓴 같은 파일이면 새로 저장하지 않고 함께 쓴다.
+  function g3Pick(){ return new Promise(res=>{ const fi=document.createElement("input"); fi.type="file"; fi.accept=".glb,model/gltf-binary"; fi.oncancel=()=>res(null);
+    fi.onchange=async()=>{ const f=fi.files&&fi.files[0], m=g3; if(!f||!m)return res(null);
+      if(fpExt(f.name)!=="glb"){ toast("블렌더 파일은 .glb만 넣을 수 있어요. 블렌더에서 ‘파일 › 내보내기 › glTF 2.0’으로 저장해 주세요.",true); return res(null); }
+      if(f.size>FP_MAX){ toast("‘"+f.name+"’은 50MB보다 커요. 그림(텍스처) 크기를 줄여서 다시 내보내 주세요.",true); return res(null); }
+      try{ showBusy("블렌더 파일을 여는 중…"); const data=await upReadURL(new Blob([f],{type:"model/gltf-binary"})); if(g3!==m)return res(null);
+        const have=new Set(); scenarios.forEach(d=>Object.values(d.cutsByScene||{}).forEach(a=>(a||[]).forEach(c=>g3Sets(c.pv&&c.pv.data).forEach(i=>have.add(i.mid))))); let mid=[...have].find(k=>Store.getItem(FP_MEDIA+k)===data);
+        if(!mid){ mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data)throw new Error("저장 공간이 부족해서 이 파일을 저장하지 못했어요."); }
+        m.sets.add(mid); res({mid,name:f.name}); }
+      catch(e){ toast((e&&e.message)||"파일을 읽지 못했어요.",true); res(null); } finally{ hideBusy(); } };
+    pickFiles(fi); }); }
+  async function g3Load(mid){ const u=fpURL(mid); if(!u)throw new Error("파일이 아직 이 기기에 없어요. 동기화가 끝난 뒤 다시 열어 주세요."); return (await fetch(u)).arrayBuffer(); }
   async function g3Open(cid){
     const x=vgCtx(), c=x&&x.arr.find(k=>k.cid===cid); if(!c)return; const pid=curProjectId;
     if(!window.Previz){ showBusy("3D 화면을 여는 중…"); try{ await loadScript("js/vendor/three-pv.min.js"); await loadScript("js/previz.js"); }finally{ hideBusy(); } }
@@ -8624,16 +8639,16 @@
     if(!window.Previz||!window.THREE){ toast("3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",true); return; }
     g3Drop(); vdStop(); const all=assetNames(x.sc.characters), txt=(c.description||"")+(c.dialogue||""), some=all.filter(n=>txt.includes(n)), dur=Math.min(30,vdDur(c)), d=c.pv&&c.pv.data?Object.assign({},c.pv.data,{dur}):null;
     $("#mpage").innerHTML='<div class="g3"><div class="g3-head"><button class="btn" data-g3close="1">‹ 돌아가기</button><span class="vg-t">'+scNo(x.sc.number)+' '+cutNo(c.number)+' · 3D Previz</span><span class="grow"></span><button class="btn g3-save" data-g3save="1">이 컷에 저장</button></div><div id="g3-box"></div></div>';
-    g3={pid,sid:x.sc.id,cid,dur};
-    try{ g3.pv=Previz.mount($("#g3-box"),d,{ratio:frameAspect(x.sc).r,dur,names:some.length?some:all,onChange:n=>{ const k=g3Cut(); if(!k)return; k.pv=Object.assign(k.pv||{},{data:n}); if(k.pv.img)k.pv.old=true; persistLocal(); }}); }
+    g3={pid,sid:x.sc.id,cid,dur,sets:new Set(g3Sets(d).map(i=>i.mid))};
+    try{ g3.pv=Previz.mount($("#g3-box"),d,{ratio:frameAspect(x.sc).r,dur,names:some.length?some:all,pick:g3Pick,load:g3Load,say:toast,onChange:n=>{ const k=g3Cut(); if(!k)return; k.pv=Object.assign(k.pv||{},{data:n}); if(k.pv.img)k.pv.old=true; persistLocal(); }}); }
     catch(e){ console.warn("[3D]",e); g3=null; renderVideo(); toast("이 브라우저에서는 3D 화면을 열 수 없어요. 크롬이나 엣지에서 열어 주세요.",true); }
   }
   // 닫기. 고친 내용은 그때그때 저장돼 있어 보던 자리만 남긴다.
-  function g3Drop(){ const m=g3; if(!m)return; const c=g3Cut(); if(m.pv){ if(c&&c.pv)c.pv.data=m.pv.data(); m.pv.destroy(); } g3=null; }
+  function g3Drop(){ const m=g3; if(!m)return; const c=g3Cut(); if(m.pv){ if(c&&c.pv)c.pv.data=m.pv.data(); m.pv.destroy(); } g3=null; if(m.pid===curProjectId)vgFree([...m.sets].map(mid=>({mid}))); }
   async function g3Save(){
     const m=g3; if(!m||!m.pv||m.busy)return; m.busy=true; const b=$(".g3-save"), k=$("[data-g3close]"); b.disabled=k.disabled=true;
     try{
-      const img=m.pv.still(0); let blob=null, only=false;
+      await m.pv.ready(); if(g3!==m)return; const img=m.pv.still(0); let blob=null, only=false;
       try{ blob=await m.pv.record(p=>{ b.textContent="영상으로 저장하는 중 "+Math.round(p*100)+"%"; }); }catch(e){ if(g3!==m)return; if(e&&e.hid)throw e; console.warn("[3D] 영상",e); }
       const vd=blob&&blob.size&&blob.size<=FP_MAX?await upReadURL(blob):""; only=!vd; if(g3!==m)return;
       const c=g3Cut(); if(!c)return; const put=d=>{ const mid=nid("m"); Store.setItem(FP_MEDIA+mid,d); if(Store.getItem(FP_MEDIA+mid)!==d)throw new Error("저장 공간이 부족해서 저장하지 못했어요."); return mid; };
@@ -8643,7 +8658,7 @@
         // 컷과 영상 사이에 가이드가 들어갈 자리가 모자라면 오른쪽 칸들을 함께 민다
         const right=g.nodes.filter(n=>n.x>=q.x+VG_CW), xs=right.map(n=>n.x), fin=g.fin&&g.fin[0]>=q.x+VG_CW; if(fin)xs.push(g.fin[0]); const add=xs.length?q.x+VG_G3+VG_CW+70-Math.min(...xs):0;
         if(add>0){ right.forEach(n=>{ n.x+=add; }); if(fin)g.fin=[g.fin[0]+add,g.fin[1]]; } });
-      vgFree(old); toast(only?"3D 첫 화면을 저장했어요. 이 브라우저에서는 움직임 영상을 만들 수 없어 그림만 넣었어요.":"3D 가이드를 넣었어요. 이 "+cutWord()+"으로 영상을 맡기면 함께 보내요.");
+      vgFree(old.concat([...m.sets].map(mid=>({mid})))); toast(only?"3D 첫 화면을 저장했어요. 이 브라우저에서는 움직임 영상을 만들 수 없어 그림만 넣었어요.":"3D 가이드를 넣었어요. 이 "+cutWord()+"으로 영상을 맡기면 함께 보내요.");
     }catch(e){ if(g3===m)toast((e&&e.message)||"저장하지 못했어요.",true); }
     finally{ m.busy=false; if(g3===m&&b.isConnected){ b.disabled=k.disabled=false; b.textContent="이 컷에 저장"; } }
   }
