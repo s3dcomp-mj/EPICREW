@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261223g">
-<script src="js/theme.js?v=20261223g"></script>
+<link rel="stylesheet" href="css/style.css?v=20261223h">
+<script src="js/theme.js?v=20261223h"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -281,18 +281,22 @@ S#1. 장소 / 시간
     <div class="pp-resize" id="pp-resize"></div>
     <div class="pp-panel">
     <div class="pp-container">
-      <div class="pp-hero">
-        <div class="pp-hero-bg" id="pp-hero-bg"></div>
-        <button class="pp-imgclear" id="pp-imgclear" hidden>✕ 이미지 제거</button>
-        <button class="pp-upload pp-infobtn" id="pp-info">✎ 작품 정보 · 삭제</button>
-        <button class="pp-upload" id="pp-upload">＋ 대표 이미지</button>
-        <input type="file" id="pp-file" accept="image/*" hidden>
-        <div class="pp-hero-body">
-          <div class="pp-eyebrow" id="pp-eyebrow"></div>
+      <div class="db-head">
+        <button class="db-pic" id="pp-poster" title="포스터 바꾸기"></button>
+        <div class="db-head-t">
           <input class="pp-title-in" id="pp-title-in" placeholder="작품 제목" autocomplete="off">
-          <textarea class="pp-hero-logline" id="pp-logline" rows="2" placeholder="로그라인을 입력하세요…"></textarea>
+          <textarea class="pp-hero-logline" id="pp-logline" rows="1" placeholder="로그라인을 입력하세요…"></textarea>
+          <div class="pp-eyebrow" id="pp-eyebrow"></div>
         </div>
+        <button class="db-info" id="pp-info">작품 정보</button>
       </div>
+      <div class="db-stats" id="db-stats"></div>
+      <div class="db-two">
+        <div id="db-now"></div>
+        <div id="db-prog"></div>
+      </div>
+      <div id="db-scenes"></div>
+      <div id="pp-assets"></div>
       <div class="pp-section gone">
         <div class="pp-sec-title">프로젝트 정보</div>
         <div class="pp-format"><span class="k">작품 유형</span><select id="pp-format"></select><span class="pp-format-tree" id="pp-format-tree"></span></div>
@@ -303,13 +307,9 @@ S#1. 장소 / 시간
           <div class="pp-info-f"><span class="k">해상도</span><input id="pp-res" list="sf-res" placeholder="예: 3840×2160 (4K UHD)" autocomplete="off"></div>
         </div>
       </div>
-      <div class="pp-section">
-        <div class="pp-sec-title">룩 가이드 <span class="pp-sec-sub">적용한 룩이 작품 전체의 프롬프트·그림 생성에 자동으로 붙어요</span></div>
+      <div class="db-look">
+        <div class="db-h">룩 가이드</div>
         <div class="pp-look" id="pp-look"></div>
-      </div>
-      <div class="pp-section">
-        <div class="pp-sec-title">어셋 <span class="pp-sec-sub">한 번 정해 두면 그 이름이 나오는 장면의 컷·그림에 자동으로 붙어요</span></div>
-        <div class="pp-assets" id="pp-assets"></div>
       </div>
       <div class="pp-section gone">
         <div class="pp-sec-title">등장인물</div>
@@ -317,7 +317,7 @@ S#1. 장소 / 시간
         <input type="file" id="pp-char-file" accept="image/*" hidden>
       </div>
       <div class="pp-section">
-        <div class="pp-sec-title">내보낸 파일 <span class="pp-sec-sub">스토리보드에서 ‘덱 내보내기’로 만든 파일이 여기에 모여요</span></div>
+        <div class="db-h">내보낸 파일</div>
         <div class="pp-deliv-grid" id="pp-deliv"></div>
       </div>
     </div>
@@ -847,13 +847,13 @@ S#1. 장소 / 시간
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261223g"></script>
-<script src="js/cloud.js?v=20261223g"></script>
+<script src="js/store.js?v=20261223h"></script>
+<script src="js/cloud.js?v=20261223h"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261223g";
+  var ASSET_V="20261223h";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
