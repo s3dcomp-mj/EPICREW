@@ -29,15 +29,19 @@
     const tail="(?:\\s*(?:화면\\s*비율|화면비|비율|포맷|프레임|화면|format|frame|ratio))*(?:의|와|과|으로|로|인|에)?(?=[\\s,.)~]|$)";
     spec.forEach(r=>{ t=t.replace(new RegExp("(?:"+r.source+")"+tail,r.flags),""); });
     return t.replace(/\(\s*\)/g,"").replace(/\s*([,，、])\s*(?=[,，、.。]|$)/gm,"").replace(/^[\s,，、]+/gm,"").replace(/[ \t]{2,}/g," ").replace(/\s+([,.。])/g,"$1").trim(); }
+  // 룩 참고 이미지를 그림 모델에도 함께 넣는 규칙(2026-12-23 사용자 결정, 모든 작품의 기본). 글만으로는 대비·조명이 약하게 나온다.
+  const LK_REF_RULE="그림 모델(밖의 생성 사이트 등)로 만들 때는 룩 참고 이미지도 모델의 참고 이미지로 함께 넣는다(기본). 인물·장소·글자·워터마크가 옮겨 오지 않게 크게 흐려서 빛·대비·색만 남긴 그림으로 넣고(tools/epicrew_cloud.py look 이 만들어 줌), "+
+    "프롬프트 맨 끝에 'Use reference image N only as a lighting and tone reference: match its overall exposure, contrast, black level, softness of light and color grade. Do not copy its people, place, objects, composition or blur; render this scene in normal detail.'를 붙인다. [장면 설정]의 빛이 룩과 다르면 넣지 않는다.";
   // 룩 항목(사용자 정리, 2026-12-17). 칸마다 비워 둬도 된다. 'etc'(그 밖에)는 예전 한 칸 설명을 옮겨 둔 곳이라 글이 있을 때만 보인다.
   // 두 묶음(사용자 결정, 2026-12-17): fix=항상 같게(영문 고정 문장 l.en으로 모든 컷 프롬프트 끝에 글자 그대로 붙음) / 아니면 컷에 맞게(기본 방향만, 컷마다 다시 씀).
+  // 조명 분위기·대비는 2026-12-23부터 '항상 같게'(사용자 결정: 컷마다 다시 쓰면 무드가 약해짐). 빛의 방향·광원만 컷마다 정한다. was = 예전 칸 이름(옛 글에서 되살릴 때).
   const LK_PARTS=[
+    {k:"light",fix:true,label:"조명 분위기 · 대비",was:"조명",hint:"전체 밝기 · 명암 대비 · 빛의 부드러움",ph:"예: 전체 대비 낮게, 검정은 살짝 띄우고, 약하고 부드러운 빛, 인물도 주변만큼 어둡게"},
     {k:"camera",fix:true,label:"카메라 · 렌즈",hint:"카메라·필름 종류 · 렌즈 성격(아나모픽, 보케, 왜곡)",ph:"예: 35mm 필름 카메라 느낌, 아나모픽 렌즈의 타원 보케, 가장자리 약한 왜곡"},
     {k:"color",fix:true,label:"색 처리",hint:"로그·필름 스톡 느낌 · 계조 · 하이라이트",ph:"예: 로그로 찍어 보정한 듯한 넓은 계조, 필름 프린트 느낌, 부드럽게 넘어가는 하이라이트"},
     {k:"texture",fix:true,label:"질감",hint:"필름 그레인 · 선명도 · 빛 번짐",ph:"예: 고운 필름 그레인, 살짝 무른 선명도, 약한 할레이션"},
     {k:"people",fix:true,label:"인물 표현",hint:"피부 질감·톤 · 실사 정도 · 분장 · 연기 톤",ph:"예: 모공이 보이는 사실적인 피부, 옅은 분장, 절제된 표정 연기"},
     {k:"tone",label:"톤앤매너",hint:"기본 팔레트 · 채도 · 색온도 · 분위기",ph:"예: 저채도 청록과 주황 대비, 차가운 색온도, 쓸쓸하고 조용한 분위기"},
-    {k:"light",label:"조명",hint:"기본 방향 · 시간대·장소는 컷마다",ph:"예: 대체로 부드럽고 대비 낮은 빛, 그림자는 검게 뭉개지지 않게"},
     {k:"dof",label:"심도 · 초점거리",hint:"기본 경향 · 컷의 사이즈를 따라가요",ph:"예: 대체로 얕은 심도, 클로즈업은 망원 느낌, 풀샷은 표준 렌즈 느낌"}];
   const LK_FIX=LK_PARTS.filter(x=>x.fix), LK_FLEX=LK_PARTS.filter(x=>!x.fix);
   const LK_ETC={k:"etc",label:"그 밖에",hint:"예전 설명 · 위 칸으로 옮겨도 돼요"};
@@ -47,16 +51,18 @@
     .concat(String(p.etc||"").trim()?[String(p.etc).trim()]:[]).join("\n"); }
   // parts 없이 desc만 남은 룩(예전 앱이 저장하며 parts를 빠뜨린 경우 포함): "톤앤매너: …" 줄을 항목으로 되살린다.
   function lkPartsFromDesc(desc){ const o={}, rest=[], lab=t=>String(t).replace(/\s/g,"");
-    String(desc||"").split("\n").forEach(line=>{ const m=line.match(/^\s*([^:：]{2,12})\s*[:：]\s*(.*)$/), x=m&&LK_PARTS.find(y=>lab(y.label)===lab(m[1]));
+    String(desc||"").split("\n").forEach(line=>{ const m=line.match(/^\s*([^:：]{2,12})\s*[:：]\s*(.*)$/), x=m&&LK_PARTS.find(y=>lab(y.label)===lab(m[1])||y.was===lab(m[1]));
       if(x&&!o[x.k])o[x.k]=m[2].trim(); else if(line.trim())rest.push(line.trim()); });
     if(rest.length)o.etc=rest.join("\n"); return o; }
   function lkSetParts(l,p){ l.parts=lkParts({parts:p}); l.desc=lkCompose(l.parts); }
   // '항상 같게' 묶음: 한국어 글(+피할 것), 그 지문, 영문 고정 문장이 한국어보다 뒤처졌는지
-  function lkFixedKo(l){ const p=lkParts(l);
-    return LK_FIX.map(x=>{ const v=lkClean(p[x.k]); return v?x.label.replace(" · ","·")+": "+v:""; }).filter(Boolean)
+  function lkFixedKo(l,noLight){ const p=lkParts(l);   // noLight: 조명이 이 묶음에 들어오기 전 글(예전 지문과 비교할 때)
+    return LK_FIX.filter(x=>!(noLight&&x.k==="light")).map(x=>{ const v=lkClean(p[x.k]); return v?x.label.replace(" · ","·")+": "+v:""; }).filter(Boolean)
       .concat(lkClean(l&&l.avoid)?["피할 것: "+lkClean(l.avoid)]:[]).join("\n"); }
   function lkFixSig(l){ return ipHash(lkFixedKo(l)); }
   function lkEnStale(l){ return !!(l&&String(l.en||"").trim()&&l.enSig!==lkFixSig(l)); }
+  // 조명이 '항상 같게'로 옮겨 오기 전에 쓴 영문이라 조명 분위기만 빠져 있는지
+  function lkEnNoLight(l){ return lkEnStale(l)&&!!lkClean(lkParts(l).light)&&l.enSig===ipHash(lkFixedKo(l,true)); }
   // 적용 룩의 영문 고정 문장(없으면 "")
   function lookFixedEn(){ const l=curLook(); return l?lkClean(l.en):""; }
   // 컷의 그림 프롬프트 + 룩 고정 문장(복사·밖의 생성 사이트용 전체 프롬프트)
@@ -2073,7 +2079,7 @@
     // 룩 가이드: 이 작품에 적용한 룩의 지문(나중에 룩이 바뀌었는지 알아챔)과, 그림 관련 일이면 참고 이미지(작은 JPEG)를 함께 담는다.
     if(t.projectId===curProjectId){ t.lookSig=lookSig(); { const sc=t.sceneId&&scenes.find(x=>x.id===t.sceneId); if(sc)t.sceneSig=sceneSig(sc); }
       if(["cuts","frames","imgprompts"].includes(t.kind)){ let refs=[]; try{ refs=await lookRefsForAI(); }catch(_){}
-        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다. 내용·구도·인물의 생김새, 그림의 가로세로 비율·해상도는 따라 하지 않는다."; } } }
+        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다. 내용·구도·인물의 생김새, 그림의 가로세로 비율·해상도는 따라 하지 않는다."+(t.kind==="frames"?" "+LK_REF_RULE:""); } } }
     try{ await ctSave(t); }catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return null; }
     hideBusy(); ctasks.push(t); if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
     toast(msg||"할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
@@ -2285,9 +2291,10 @@
     return (t.assetName||"")+" 묘사";
   }
   // 영문 고정 문장 쓰는 법(lookdesc·looken 공용)
-  const LK_EN_RULE="en(영문 프롬프트): '항상 같게' 항목(카메라·렌즈, 색 처리, 질감, 인물 표현)과 피할 것을 이미지 생성 프롬프트용 영어로 옮긴 문장. "+
+  const LK_EN_RULE="en(영문 프롬프트): '항상 같게' 항목(조명 분위기·대비, 카메라·렌즈, 색 처리, 질감, 인물 표현)과 피할 것을 이미지 생성 프롬프트용 영어로 옮긴 문장. "+
     "모든 컷의 영어 그림 프롬프트 끝에 글자 그대로 붙으므로, 어느 컷에 붙어도 맞게 특정 장면·시간대·인물·사물·구도는 쓰지 않는다. "+
-    "한국어의 뜻을 더하거나 빼지 않고 옮긴다. 짧은 구를 쉼표로 이은 한 문단(25~70단어) + 피할 것이 있으면 줄을 바꿔 'Avoid: …' 한 문장. "+
+    "한국어의 뜻을 더하거나 빼지 않고 옮긴다. 조명 분위기·대비를 맨 앞에 구체적으로 쓰고(예: very low overall contrast, lifted soft blacks, dim diffuse light, people as dim as their surroundings), 빛이 오는 방향이나 특정 광원은 컷마다 다르니 쓰지 않는다. "+
+    "짧은 구를 쉼표로 이은 한 문단(30~100단어) + 피할 것이 있으면 줄을 바꿔 'Avoid: …' 한 문장. "+
     "화면비·해상도·'aspect ratio'는 쓰지 않는다. 비어 있는 항목은 넣지 않는다";
   // 룩 설명 담기: 룩의 참고 이미지를 보고 룩 설명·피할 것을 써 달라고 한다. 결과 {"desc": "룩 설명", "avoid": "피할 것"}
   function lkDescBusy(id){ return ctasks.some(t=>(t.status==="pending"||t.status==="draft"||t.status==="done")&&t.kind==="lookdesc"&&t.lookId===id&&t.projectId===curProjectId); }
@@ -2309,8 +2316,9 @@
         "그림에 무엇이 나오는지(인물·장소·사물·이야기)는 적지 않고, 어떻게 보이는지만 적는다.\n"+
         "항목마다 한국어 1~2문장(또는 쉼표로 이은 짧은 말)으로, 그림 프롬프트에 그대로 붙여도 되게 구체적으로 쓴다. 여러 장이 서로 다르면 공통점을 중심으로 쓴다. 이미지에서 알 수 없는 항목은 빈 문자열로 둔다.\n"+
         "항목은 두 묶음이다. [항상 같게]는 작품 내내 같은 것(모든 컷에 같은 문장으로 붙음), [컷에 맞게]는 기본 방향만(컷마다 시간대·장소·사이즈에 맞춰 다시 씀). "+
-        "그래서 [컷에 맞게]에는 특정 시간대·장소가 아니라 이 룩의 경향(예: '대체로 부드럽고 대비 낮은 빛')을 쓴다.\n"+
+        "그래서 [컷에 맞게]에는 특정 시간대·장소가 아니라 이 룩의 경향(예: '대체로 얕은 심도')을 쓴다.\n"+
         "[항상 같게]\n"+LK_FIX.map(x=>"- "+x.k+"("+x.label+"): "+x.hint).join("\n")+"\n[컷에 맞게]\n"+LK_FLEX.map(x=>"- "+x.k+"("+x.label+"): "+x.hint).join("\n")+"\n"+
+        "  · light(조명 분위기·대비)는 가장 중요하다. 전체 노출(얼마나 어둡거나 밝은지), 명암 대비, 검정이 뜨는 정도, 빛의 부드러움, 인물이 주변보다 밝은지를 눈에 보이는 대로 구체적으로 쓴다. 빛이 오는 방향·특정 광원은 쓰지 않는다.\n"+
         "  · color(색 처리)의 로그·필름 스톡·계조는 실제 파일 규격이 아니라 '로그로 찍어 보정한 듯한 넓은 계조'처럼 보이는 느낌으로 쓴다.\n"+
         "  · people(인물 표현)은 특정 인물의 생김새·의상이 아니라 사람이 어떻게 그려지는지(피부 질감·톤, 실사 정도, 분장, 표정·연기 톤)만 쓴다. 사람이 없으면 빈 문자열.\n"+
         "avoid(피할 것): 이 룩을 깨뜨리는 것을 쉼표로 이어 짧게(예: 만화풍, 과한 채도, 글자, 워터마크). 5~10개.\n"+
@@ -2539,7 +2547,8 @@
   const IMGPROMPT_SYS="너는 영화 스토리보드 아티스트이자 이미지 생성 프롬프트 작가다. 아래 컷마다 스토리보드 그림 한 장을 만들 이미지 생성용 프롬프트를 영어로 쓴다. "+
     "사용자가 Higgsfield·Midjourney·Nano Banana 같은 이미지 생성 사이트에 그대로 붙여넣어 쓸 수 있어야 한다.\n"+
     "- 컷마다 영어 한 문단, 40~90단어. 순서: 샷 사이즈·카메라 앵글 → 인물(이름보다 외형 묘사 위주, [등장인물 시트]의 나이·외형·헤어·의상 핵심 단어를 넣는다) → 행동·표정·자세 → 장소·배경([장소 시트] 반영) → 조명·색감·분위기([장면 설정] 반영) → 그림 스타일.\n"+
-    "- 그림 스타일: [룩 가이드]의 [컷에 맞게] 항목(톤앤매너·조명·심도·초점거리)을 이 컷의 시간대·장소·사이즈에 맞춰 그 방향 안에서 영어로 써 넣는다. "+
+    "- 그림 스타일: [룩 가이드]의 [컷에 맞게] 항목(톤앤매너·심도·초점거리)을 이 컷의 시간대·장소·사이즈에 맞춰 그 방향 안에서 영어로 써 넣는다. "+
+      "빛의 방향과 광원은 컷의 시간대·장소·[장면 설정]에 맞춰 쓰되, 전체 밝기·대비·빛의 부드러움은 [항상 같게]의 조명과 어긋나는 말(예: 대비 낮은 룩에 dramatic high-contrast light)을 쓰지 않는다. [장면 설정]이 룩과 다르게 정했으면 장면 설정이 먼저다. "+
       "[항상 같게]에 영문 고정 문장이 있으면 그 내용은 프롬프트에 쓰지 않는다(앱이 끝에 글자 그대로 붙임). 영문 고정 문장이 없으면 [항상 같게] 한국어를 뜻 그대로 영어로 옮겨 넣는다. 룩이 없으면 'cinematic storyboard frame, film still' 느낌으로.\n"+
     "- 정지 그림 한 장이다. 카메라 무빙은 그 움직임이 시작되는 순간의 구도로만 표현한다.\n"+
     "- [등장인물 시트]·[장소 시트]·[소품 시트]에 있는 것이 나오면 그 영어 묘사 바로 뒤에 시트 이름을 그대로 (@이름)으로 붙인다. 예: a lean woman with short black hair (@한서진). 앱이 이 표시로 어셋 그림을 보여 주고, 밖으로 복사할 때는 빼 준다.\n"+
@@ -7445,22 +7454,25 @@
   /* 프롬프트에 넣을 룩 글(적용 룩이 없거나 비면 "").
      - 항상 같게: 영문 고정 문장(l.en)이 있으면 그 문장을 영어 그림 프롬프트 끝에 글자 그대로 붙인다(컷 프롬프트 본문엔 다시 쓰지 않음).
        없으면 한국어 항목을 뜻 그대로 영어로 옮겨 쓴다(예전 방식).
-     - 컷에 맞게: 톤앤매너·조명·심도·초점거리는 기본 방향만. 컷마다 시간대·장소·사이즈에 맞춰 그 방향 안에서 영어로 다시 쓴다. */
+     - 조명 분위기·대비는 항상 같게. 빛의 방향·광원만 컷마다. 영문이 조명보다 뒤처졌으면(다시 쓰기 전) 한국어 조명을 따로 넣어 무드가 빠지지 않게 한다.
+     - 컷에 맞게: 톤앤매너·심도·초점거리는 기본 방향만. 컷마다 시간대·장소·사이즈에 맞춰 그 방향 안에서 영어로 다시 쓴다. */
   function lookPromptText(){ const l=curLook(); if(!l)return "";
     const p=lkParts(l), en=lkClean(l.en), fixKo=lkFixedKo(l), n=(l.refs||[]).length;
     const flex=LK_FLEX.map(x=>{ const v=lkClean(p[x.k]); return v?x.label.replace(" · ","·")+": "+v:""; }).filter(Boolean).concat(lkClean(p.etc)?[lkClean(p.etc)]:[]).join("\n");
     if(!en&&!fixKo&&!flex&&!n)return "";
     let out="룩 이름: "+(l.name||"룩");
     if(en) out+="\n[항상 같게 — 영문 고정 문장. 영어 그림 프롬프트(imgPrompt)를 쓸 때는 이 내용을 본문에 다시 쓰지 않는다. 앱이 복사·생성 때 프롬프트 끝에 글자 그대로 붙인다. "+
-      "그림을 직접 만들 때(SVG·밖의 생성 사이트)는 컷 프롬프트 끝에 이 문장을 한 글자도 바꾸지 않고 그대로 붙여 쓴다. 'Avoid:' 부분은 모델에 네거티브 칸이 있으면 거기에 넣어도 된다]\n"+en;
+      "그림을 직접 만들 때(SVG·밖의 생성 사이트)는 컷 프롬프트 끝에 이 문장을 한 글자도 바꾸지 않고 그대로 붙여 쓴다. 'Avoid:' 부분은 모델에 네거티브 칸이 있으면 거기에 넣어도 된다. 단 [장면 설정]과 부딪히는 구가 있으면 장면이 먼저라 그 구만 뺀다]\n"+en+
+      (lkEnStale(l)&&lkClean(p.light)?"\n[조명 분위기·대비 — 위 영문에 아직 반영되지 않음. 뜻 그대로 영어로 옮겨 모든 컷 프롬프트 본문에 똑같은 표현으로 넣는다]\n"+lkClean(p.light):"");
     else if(fixKo) out+="\n[항상 같게 — 모든 컷에 똑같이. 영어로는 뜻 그대로 옮기고 컷마다 표현을 바꾸지 않는다]\n"+fixKo+(lkClean(l.avoid)?"\n("+LK_AVOID_RULE+")":"");
-    if(flex) out+="\n[컷에 맞게 — 기본 방향. 컷마다 시간대·장소·컷 사이즈에 맞춰 이 방향 안에서 영어로 다시 써서 프롬프트 본문(조명·색감·렌즈 부분)에 넣는다]\n"+flex;
+    if(flex) out+="\n[컷에 맞게 — 기본 방향. 컷마다 시간대·장소·컷 사이즈에 맞춰 이 방향 안에서 영어로 다시 써서 프롬프트 본문(색감·렌즈 부분)에 넣는다. 빛의 방향·광원도 컷마다 정하되 [항상 같게]의 조명 분위기·대비 안에서]\n"+flex;
     if(n) out+="\n(참고 이미지 "+n+"장이 함께 있으면 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고하고, 내용·구도·인물의 생김새·화면비·해상도는 따라 하지 않는다)";
     return out+"\n("+LK_SCOPE+")"; }
   // 룩 지문: 컷 프롬프트 본문에 들어가는 것만(컷에 맞게 항목·참고 이미지, 영문 고정 문장이 없으면 '항상 같게' 한국어도). 영문 고정 문장은 끝에 붙기만 하니 바뀌어도 컷 프롬프트를 다시 쓰지 않는다.
+  // 조명은 본문의 빛 묘사와도 맞아야 하니 지문에 남긴다. 칸 순서·계산은 예전과 같게 둔다(바꾸면 이미 만든 프롬프트가 모두 낡은 것으로 보인다).
   function lookSig(){ const l=curLook(); if(!l)return ipHash("");
-    const p=lkParts(l), flex=LK_FLEX.concat([LK_ETC]).map(x=>String(p[x.k]||"").trim()).join("\u0003");
-    return ipHash(flex+"\u0001"+(l.refs||[]).map(r=>r.mid).join(",")+(String(l.en||"").trim()?"\u0004en":"\u0002"+lkFixedKo(l))); }
+    const p=lkParts(l), flex=["tone","light","dof","etc"].map(k=>String(p[k]||"").trim()).join("\u0003");
+    return ipHash(flex+"\u0001"+(l.refs||[]).map(r=>r.mid).join(",")+(String(l.en||"").trim()?"\u0004en":"\u0002"+lkFixedKo(l,true))); }
   // AI가 쓴 그림 프롬프트 중 지금 룩과 다른 룩으로 쓴 것(다음 그림 때 새로 씀)
   function lookStaleCount(){ let n=0; const s=lookSig();
     scenarios.forEach(d=>Object.values(d.cutsByScene||{}).forEach(arr=>(arr||[]).forEach(c=>{ const a=c&&c.imgPromptAuto; if(a&&!a.manual&&a.l!=null&&a.l!==s&&String(c.imgPrompt||"").trim())n++; })));
@@ -7590,7 +7602,7 @@
     const has=!!String(l.en||"").trim(), stale=lkEnStale(l), ko=!!lkFixedKo(l);
     if(!has&&!ko)return '<span>위 칸을 채우면 영어 문장으로 옮겨 저장할 수 있어요.</span>';
     return '<button class="fp-btn" data-lken="1">✦ '+(has?'영문 다시 써 줘':'영문으로 써 줘')+'</button>'+
-      (stale?'<span class="lk-en-stale">한글 항목이 바뀌었어요. 다시 쓰면 영문도 맞춰져요.</span>':'<span>'+(has?'모든 컷의 프롬프트 끝에 이 문장이 그대로 붙어요. 직접 고쳐도 돼요.':'Claude가 위 한글 항목을 영어 문장으로 옮겨 저장해요.')+'</span>'); }
+      (stale?'<span class="lk-en-stale">'+(lkEnNoLight(l)?'조명 분위기가 영문에 아직 없어요. 다시 쓰면 들어가요.':'한글 항목이 바뀌었어요. 다시 쓰면 영문도 맞춰져요.')+'</span>':'<span>'+(has?'모든 컷의 프롬프트 끝에 이 문장이 그대로 붙어요. 직접 고쳐도 돼요.':'Claude가 위 한글 항목을 영어 문장으로 옮겨 저장해요.')+'</span>'); }
   function lkEnPaint(){ const l=lkView&&projectMeta.looks.find(x=>x.id===lkView), b=l&&document.querySelector("#lk-view .lk-en-row"); if(!b)return; const h=lkEnHTML(l); if(b.innerHTML!==h)b.innerHTML=h; }
   function lkEditorHTML(l){
     const on=l.id===projectMeta.lookId, refs=l.refs||[];
@@ -7637,7 +7649,7 @@
     projectMeta.looks.push(l);
     if(!projectMeta.lookId)projectMeta.lookId=l.id;   // 첫 룩은 바로 적용
     lookChanged(before); lkView=l.id; renderLookPage(); renderTree();
-    setTimeout(()=>{ const d=$("#lk-p-camera"); if(d)d.focus(); },30);
+    setTimeout(()=>{ const d=$("#lk-p-light"); if(d)d.focus(); },30);
   }
   function lkApply(id){ const before=lookSig(); lkFlush(); projectMeta.lookId=id||""; const more=lookChanged(before,true); renderLookPage(); renderPlanLook(); renderTree();
     toast((id?"이 룩을 작품에 적용했어요.":"룩 적용을 껐어요.")+(more?" "+more:(id?" 앞으로 만드는 프롬프트·그림에 들어가요.":""))); }
@@ -7694,7 +7706,7 @@
       main:tpPath([(projectTitle||"").trim()||"이 작품","룩 가이드"])+'<div class="tp-desc">'+esc(l.name||"룩")+'</div>'+
         '<div class="tp-meta">'+esc(String(l.desc||"").trim().slice(0,120)||"설명 없음")+(String(l.avoid||"").trim()?' · 피할 것: '+esc(String(l.avoid).trim().slice(0,60)):'')+((l.refs||[]).length?' · 참고 이미지 '+l.refs.length+'장':'')+'</div>' };
   }
-  // 파일로 내보내기·가져오기: {kind:"epicrew-look",version:1,name,desc,parts:{camera,color,texture,people,tone,light,dof,etc},avoid,en(영문 고정 문장),refs:[{name,type,data}]} (parts 없는 옛 파일은 desc를 '그 밖에'로)  (avoid가 없는 옛 파일도 그대로 읽힘)
+  // 파일로 내보내기·가져오기: {kind:"epicrew-look",version:1,name,desc,parts:{light,camera,color,texture,people,tone,dof,etc},avoid,en(영문 고정 문장),refs:[{name,type,data}]} (parts 없는 옛 파일은 desc를 '그 밖에'로)  (avoid가 없는 옛 파일도 그대로 읽힘)
   function lkExport(id){
     const l=projectMeta.looks.find(x=>x.id===id); if(!l)return; lkFlush();
     const obj={kind:"epicrew-look",version:1,app:"EPICREW",name:l.name,desc:l.desc,parts:lkParts(l),avoid:l.avoid||"",en:String(l.en||""),
