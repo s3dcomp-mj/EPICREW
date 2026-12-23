@@ -502,6 +502,15 @@
 
   /* ===== Char count + scenario highlight ===== */
 
+  /* 브라우저가 로그인 칸이 아닌 글칸에 이메일을 넣는 것 막기(2026-12-23, 기획 '목표 길이' 칸에 로그인 이메일이 저장됨).
+     근본 원인은 index.html에서 로그인 칸을 <form>으로 묶어 없앴고, 여기는 확장 프로그램 등까지 막는 마지막 안전장치다.
+     직접 치거나 붙여넣은 글에는 inputType이 있고 자동으로 채운 값에는 없다 → 자동으로 들어온 이메일이면 저장되기 전에 원래 값으로 되돌린다. */
+  { const last=new WeakMap(), isText=t=>t instanceof HTMLTextAreaElement||(t instanceof HTMLInputElement&&/^(text|search)$/.test(t.type));
+    window.addEventListener("focusin",e=>{ const t=e.target; if(!isText(t))return; last.set(t,t.value); if(!t.hasAttribute("autocomplete"))t.setAttribute("autocomplete","off"); },true);
+    window.addEventListener("input",e=>{ const t=e.target; if(!isText(t))return;
+      if(!e.inputType&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.value.trim())){ t.value=last.has(t)?last.get(t):t.defaultValue; e.stopImmediatePropagation(); return; }
+      last.set(t,t.value); },true); }
+
   /* 브라우저 비밀번호 자동 채우기가 이 검색칸에 로그인 이메일을 넣어 왼쪽 목록(에피소드·장면)이 몽땅 걸러져 사라지던 문제(2026-12-20):
      읽기 전용으로 두었다가 사용자가 누를 때만 풀고, 사용자가 직접 치지 않은 값은 지운다. */
   { const ts=$("#tree-search"); let typed=false;
@@ -3043,6 +3052,7 @@
   shotEl.addEventListener("contextmenu",e=>{ e.preventDefault(); shotEnd(); });
   // 캡처 도구가 그대로는 못 그리는 것을 찍기 직전 복사본에서만 바꾼다(실제 화면은 그대로).
   async function shotPrep(doc){
+    doc.querySelectorAll(".key-in").forEach(i=>{ i.value="●".repeat(i.value.length); });   // API 키는 그림에 글자로 찍히지 않게 가린다
     // 크기가 적히지 않은 SVG 그림(컷 그림)은 일부만 확대돼 찍힌다 → 보통 그림으로
     await Promise.all([...doc.querySelectorAll('img[src^="data:image/svg"]')].map(async im=>{
       try{

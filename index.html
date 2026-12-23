@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261223r">
-<script src="js/theme.js?v=20261223r"></script>
+<link rel="stylesheet" href="css/style.css?v=20261223s">
+<script src="js/theme.js?v=20261223s"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -457,15 +457,15 @@ S#1. 장소 / 시간
         <p class="set-desc">키는 이 브라우저에만 저장됩니다.</p>
         <div class="set-field">
           <label for="set-anthropic">Anthropic (Claude) API 키</label>
-          <input id="set-anthropic" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+          <input id="set-anthropic" class="key-in" type="text" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
         </div>
         <div class="set-field">
           <label for="set-higgs">Higgsfield API 키</label>
-          <input id="set-higgs" type="password" autocomplete="off" spellcheck="false" placeholder="hf_...">
+          <input id="set-higgs" class="key-in" type="text" autocomplete="off" spellcheck="false" placeholder="hf_...">
         </div>
         <div class="set-field">
           <label for="set-google">Google AI (Gemini) API 키</label>
-          <input id="set-google" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
+          <input id="set-google" class="key-in" type="text" autocomplete="off" spellcheck="false" placeholder="AIza...">
         </div>
         <div class="set-foot">
           <button class="set-save" id="set-save">저장</button>
@@ -492,7 +492,9 @@ S#1. 장소 / 시간
       </div>
       <div class="set-body" data-setpane="cloud" hidden>
         <div class="set-status" id="cl-status"></div>
-        <div id="cl-form">
+        <!-- 로그인 칸은 꼭 <form>으로 묶는다. 묶지 않으면 브라우저가 화면의 다른 글칸(기획의 목표 길이 등)을 아이디 칸으로 착각해 이메일을 넣는다.
+             같은 까닭으로 진짜 로그인 비밀번호가 아닌 칸(API 키 등)은 type="password" 대신 class="key-in"(●로 가리기)을 쓴다. -->
+        <form id="cl-form" onsubmit="return false" novalidate>
           <p class="set-desc">EPICREW 클라우드 창고에 자동 저장합니다. <b>이메일과 비밀번호만</b> 넣으면 다른 PC·브라우저에서도 같은 작품을 이어서 볼 수 있어요.</p>
           <div class="set-field"><label for="cl-email">로그인 이메일</label><input id="cl-email" type="email" autocomplete="username" spellcheck="false" placeholder="가입한 이메일"></div>
           <div class="set-field"><label for="cl-pw">비밀번호</label><input id="cl-pw" type="password" autocomplete="current-password" placeholder="비밀번호는 저장하지 않아요"></div>
@@ -501,9 +503,9 @@ S#1. 장소 / 시간
             <summary>내 창고 따로 쓰기 (고급)</summary>
             <p class="set-desc">내 Supabase 프로젝트를 따로 만든 경우에만 채우세요(안내서: docs/클라우드-저장-설정.md). 비워 두면 기본 EPICREW 창고를 씁니다.</p>
             <div class="set-field"><label for="cl-url">Project URL</label><input id="cl-url" type="url" autocomplete="off" spellcheck="false" placeholder="비워 두면 기본 창고"></div>
-            <div class="set-field"><label for="cl-key">Publishable 키 (또는 anon 키)</label><input id="cl-key" type="password" autocomplete="off" spellcheck="false" placeholder="sb_publishable_... 또는 eyJ..."></div>
+            <div class="set-field"><label for="cl-key">Publishable 키 (또는 anon 키)</label><input id="cl-key" class="key-in" type="text" autocomplete="off" spellcheck="false" placeholder="sb_publishable_... 또는 eyJ..."></div>
           </details>
-        </div>
+        </form>
         <div id="cl-on" hidden>
           <div class="set-kv"><span>계정</span><b id="cl-acc"></b></div>
           <div class="set-kv"><span>창고</span><b id="cl-where"></b></div>
@@ -822,13 +824,15 @@ S#1. 장소 / 시간
         <button class="x" id="cw-x" aria-label="닫기">×</button></header>
       <div class="set-body">
         <p class="set-desc">이 브라우저는 아직 클라우드에 연결되지 않았어요. <b>이메일과 비밀번호</b>로 로그인하면 저장해 둔 작품을 불러오고, 앞으로 작업도 자동으로 저장됩니다.</p>
+        <form class="cw-form" onsubmit="return false" novalidate>
         <div class="set-field"><label for="cw-email">이메일</label><input id="cw-email" type="email" autocomplete="username" spellcheck="false"></div>
         <div class="set-field"><label for="cw-pw">비밀번호</label><input id="cw-pw" type="password" autocomplete="current-password" placeholder="비밀번호는 저장하지 않아요"></div>
         <div class="set-status" id="cw-msg" hidden></div>
         <div class="set-row cw-foot">
-          <button class="set-btn" id="cw-later">나중에</button>
+          <button type="button" class="set-btn" id="cw-later">나중에</button>
           <button class="set-save" id="cw-login">로그인하고 불러오기</button>
         </div>
+        </form>
         <label class="set-check"><input type="checkbox" id="cw-never"> 이 브라우저에서는 다시 묻지 않기</label>
         <p class="set-desc">나중에 연결하려면 설정 &gt; 클라우드 저장에서 로그인하면 됩니다.</p>
       </div>
@@ -837,13 +841,13 @@ S#1. 장소 / 시간
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261223r"></script>
-<script src="js/cloud.js?v=20261223r"></script>
+<script src="js/store.js?v=20261223s"></script>
+<script src="js/cloud.js?v=20261223s"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261223r";
+  var ASSET_V="20261223s";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
