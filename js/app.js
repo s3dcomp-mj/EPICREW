@@ -4380,25 +4380,20 @@
     el.innerHTML=sec("char",projectCast.chars,(a,x)=>a.chars.includes(x))+sec("loc",projectLocs.locs,(a,x)=>a.loc===x);
   }
   /* ===== 대시보드 (2026-12-23 사용자 요청) =====
-     작품 요약(개수·예상 길이) → 최근 작업한 장면 · 진행 상황 → 장면별 진행 → 인물·장소·룩.
+     작품 요약(개수·예상 길이) | 크레딧 → 장면별 진행 → 인물·장소·룩.
+     "최근 작업한 장면"과 "진행 상황" 칸은 사용자 요청으로 뺐다(같은 날).
      보기만 하는 화면이다: 다른 화면으로 가는 링크는 두지 않는다(같은 날 사용자 결정). 누를 수 있는 것은 작품 정보, 화 고르기, 인물·장소 그림 크게 보기뿐.
      숫자는 저장하지 않고 열 때마다 작품 내용에서 센다. 꺼 둔 컷(c.off)은 세지 않는다. */
   var dashDoc="", dashSig="";
   function dashScene(d,sc){
     const all=(d.id===activeId?cutsByScene:d.cutsByScene||{})[sc.id]||[], cuts=all.filter(c=>!c.off), done=new Set();
     ((sc.vg&&sc.vg.nodes)||[]).forEach(n=>{ const v=(n.vids||[]).length?vgCur(n):null; if(v)(v.cuts||n.cuts||[]).forEach(k=>done.add(k)); });
-    let ts=0; all.forEach(c=>["image","storyboard"].forEach(k=>{ const v=repVer((c.pipe||{})[k]); if(v)ts=Math.max(ts,v.ts||0); }));
-    return {d,sc,ts,cuts:cuts.length,pic:cuts.filter(tlPic).length,vid:cuts.filter(c=>c.cid&&done.has(c.cid)||(c.vids||[]).length).length,
+    return {d,sc,cuts:cuts.length,pic:cuts.filter(tlPic).length,vid:cuts.filter(c=>c.cid&&done.has(c.cid)||(c.vids||[]).length).length,
       sec:cuts.reduce((n,c)=>n+vdDur(c),0),guess:cuts.filter(c=>!normSec(c.duration)).length,img:tlPic(cuts.find(tlPic))};
   }
   function dashSecTxt(n){ n=Math.round(n); const h=Math.floor(n/3600), m=Math.floor(n%3600/60), s=n%60; return [h?h+"시간":"",m?m+"분":"",s&&!h||!n?s+"초":""].filter(Boolean).join(" "); }
-  function dashTasks(){ const mine=ctasks.filter(t=>t.projectId===curProjectId); return {draft:mine.filter(t=>t.status==="draft").length,wait:mine.filter(t=>t.status==="pending"||t.status==="done").length}; }
   function dashTaskSig(){ return ctasks.map(t=>t.id+t.status).join(); }
   function dashTasksChanged(){ if(pgShown("planpage")&&dashSig!==dashTaskSig())renderPlanPage(); }
-  function dashBar(label,n,all,unit){
-    if(!all)return "";   // 셀 것이 아직 없는 줄은 보이지 않는다
-    return '<div class="db-bar"><span class="k">'+label+'</span><span class="v">'+n+' / '+all+unit+'</span><span class="trk"><i style="width:'+n/all*100+'%"></i></span></div>';
-  }
   function dashPic(svg){ return svg?'<img loading="lazy" draggable="false" src="'+frameDataURI(svg)+'" alt="">':'<i>그림 없음</i>'; }
   /* 크레딧: Claude가 그림·영상을 만들며 쓴 Higgsfield 크레딧. Claude가 tools/epicrew_cloud.py로 클라우드 __credits.<작품 id>.<묶음> 에 적고,
      앱은 읽기만 한다("__" 키는 자동 동기화 대상이 아니라 작품 저장과 부딪히지 않는다). 줄 = {id,n,kind:"image"|"video"|"audio",ts,docId?,sceneId?,approx?} */
@@ -4419,16 +4414,16 @@
     const bar=(k,l)=>{ const n=rows.reduce((n,x)=>n+(x.kind===k?x.n:0),0);
       return n?'<div class="db-bar"><span class="k">'+l+'</span><span class="v">'+dashNum(n)+'</span><span class="trk"><i style="width:'+n/all*100+'%"></i></span></div>':''; };
     const old=rows.filter(x=>x.approx).map(x=>x.ts);
-    return '<div class="db-h">크레딧</div><div class="db-credit"><div class="db-stat"><b>'+dashNum(all)+(budget?' <em>/ '+dashNum(budget)+'</em>':'')+'</b><span>'+
-      (!budget?'Higgsfield에서 쓴 크레딧':all>budget?'예산보다 '+dashNum(all-budget)+' 더 썼어요':'예산에서 '+dashNum(budget-all)+' 남았어요')+'</span></div>'+
-      bar("image","그림")+bar("video","영상")+bar("audio","소리")+'</div>'+
-      (!rows.length?'':'<div class="db-note">'+day(Math.min(...rows.map(x=>x.ts)))+'부터 센 숫자예요.'+(old.length?' '+day(Math.max(...old))+'까지는 기록을 보고 나눈 대략의 숫자예요.':'')+'</div>');
+    const note=(rows.length?day(Math.min(...rows.map(x=>x.ts)))+"부터 Higgsfield에서 쓴 크레딧이에요.":"")+(old.length?" "+day(Math.max(...old))+"까지는 기록을 보고 나눈 대략의 숫자예요.":"");
+    return '<div class="db-stat"'+(note?' title="'+fpA(note)+'"':'')+'><b>'+dashNum(all)+(budget?' <em>/ '+dashNum(budget)+'</em>':'')+'</b><span>'+
+      (!budget?'쓴 크레딧'+(old.length?' (대략)':''):all>budget?'크레딧 · '+dashNum(all-budget)+' 넘음':'크레딧 · '+dashNum(budget-all)+' 남음')+'</span></div>'+
+      bar("image","그림")+bar("video","영상")+bar("audio","소리");
   }
   function renderDash(){
     dashSig=dashTaskSig();
     const docs=dashDocs(), cw=cutWord(), noVid=!!fmt().noVideo;
     const rows=[].concat(...docs.map(d=>(d.id===activeId?scenes:d.scenes||[]).map(sc=>dashScene(d,sc)))), sum=k=>rows.reduce((n,r)=>n+r[k],0);
-    const cuts=sum("cuts"), pic=sum("pic"), vid=sum("vid"), guess=sum("guess");
+    const cuts=sum("cuts"), guess=sum("guess");
     // 작품 이름 줄
     const k=keyImageOf({scenarios,projectMeta});
     $("#pp-poster").innerHTML=k&&k.url?'<img src="'+fpA(k.url)+'" alt="">':k?dashPic(k.svg):'<i>포스터 없음</i>';
@@ -4437,21 +4432,6 @@
     $("#db-stats").innerHTML=st("시나리오",docs.length)+st("장면",rows.length)+st(cw,cuts)+
       (noVid?"":st("예상 길이",cuts?dashSecTxt(sum("sec")):"-",guess?"길이를 정하지 않은 "+cw+" "+guess+"개는 "+CUT_DEF_DUR+"초로 계산했어요":cw+" 길이를 모두 더한 시간이에요"))+
       st("인물",projectCast.chars.length)+st("장소",projectLocs.locs.length);
-    // 최근 작업한 장면: 마지막으로 보던 장면 → 그림을 가장 최근에 만든 장면 → 첫 장면
-    const seen=atScene[activeId], cur=rows.find(r=>r.d.id===activeId&&r.sc.id===seen)||rows.filter(r=>r.ts).sort((a,b)=>b.ts-a.ts)[0]||rows[0];
-    $("#db-now").innerHTML='<div class="db-h">최근 작업한 장면</div>'+(cur?
-      '<div class="db-cont"><div class="db-pic">'+dashPic(cur.img)+'</div><div><div class="db-cont-n">'+(docs.length>1?esc(epLabel(cur.d))+' · ':'')+scNo(cur.sc.number)+' '+esc(stripSlug(cur.sc.title))+'</div>'+
-        '<div class="db-cont-s">'+esc(cur.sc.summary||"")+'</div></div></div>'
-      :'<div class="db-none">'+(docs.length?"시나리오를 장면으로 나누면 여기에 보여요.":"시나리오를 쓰면 장면과 "+cw+"이 여기에 모여요.")+'</div>');
-    // 진행 상황
-    const as=projectCast.chars.concat(projectLocs.locs), tk=dashTasks();
-    const prog=
-      dashBar(cw+" 나누기",rows.filter(r=>r.cuts).length,rows.length," 장면")+
-      dashBar(cw+" 그림",pic,cuts,"")+
-      (noVid?"":dashBar(cw+" 영상",vid,cuts,""))+
-      dashBar("인물·장소 그림",as.filter(x=>x.img||x.svg).length,as.length,"")+
-      (tk.draft||tk.wait?'<div class="db-task">'+[tk.wait?"Claude가 하는 중 "+tk.wait+"개":"",tk.draft?"보낼 일 "+tk.draft+"개":""].filter(Boolean).join(" · ")+'</div>':'');
-    $("#db-prog").innerHTML=prog?'<div class="db-h">진행 상황</div><div class="db-bars">'+prog+'</div>':"";
     const cr=dashCredits(), bud=Number(dashPlan("creditBudget"))||0, cb=$("#db-credit"); cb.hidden=!cr.length&&!(bud>0); cb.innerHTML=cb.hidden?"":dashCreditHTML(cr,bud>0?bud:0);
     const crOf=r=>cr.reduce((n,x)=>n+(x.sceneId===r.sc.id&&(!x.docId||x.docId===r.d.id)?x.n:0),0);
     // 장면별 진행. 시나리오가 여럿이면 하나씩 골라 본다
