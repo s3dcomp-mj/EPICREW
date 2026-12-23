@@ -4370,14 +4370,16 @@
   function renderPlanAssets(){
     const el=$("#pp-assets"); if(!el)return;
     const eps=match=>dashDocs().length>1&&fmt().unit?scenarios.filter(d=>(d.scenes||[]).some(match)).map(d=>unitNoLabel(epNo(d))).join(" · "):"";
-    const card=(x,kind,sub)=>'<button class="db-card" data-dbasset="'+kind+'" data-id="'+fpA(x.id)+'"><span class="db-pic">'+(x.img?'<img loading="lazy" src="'+x.img+'" alt="">':(x.svg||'<i>그림 없음</i>'))+'</span>'+
-      '<span class="db-t">'+esc(x.name||"이름 없음")+'</span>'+(sub?'<span class="db-s">'+esc(sub)+'</span>':'')+'</button>';
+    const card=(x,sub)=>{ const tag=x.img||x.svg?"button":"div";   // 그림이 있으면 눌러서 크게 보기
+      return '<'+tag+' class="db-card"'+(tag==="button"?' data-dbzoom="1" title="크게 보기"':'')+'><span class="db-pic">'+(x.img?'<img loading="lazy" src="'+x.img+'" alt="">':(x.svg||'<i>그림 없음</i>'))+'</span>'+
+        '<span class="db-t">'+esc(x.name||"이름 없음")+'</span>'+(sub?'<span class="db-s">'+esc(sub)+'</span>':'')+'</'+tag+'>'; };
     const sec=(kind,list,match)=>'<div class="db-h">'+asWord(kind)+' <span>'+list.length+'</span></div><div class="db-grid">'+
-      (list.map(x=>card(x,kind,eps(sc=>match(sceneAssets(sc),x)))).join("")||'<button class="db-add" data-dbasset="'+kind+'">＋ '+asWord(kind)+' 등록하기</button>')+'</div>';
+      (list.map(x=>card(x,eps(sc=>match(sceneAssets(sc),x)))).join("")||'<div class="db-none">아직 없어요.</div>')+'</div>';
     el.innerHTML=sec("char",projectCast.chars,(a,x)=>a.chars.includes(x))+sec("loc",projectLocs.locs,(a,x)=>a.loc===x);
   }
   /* ===== 대시보드 (2026-12-23 사용자 요청) =====
-     작품 요약(개수·예상 길이) → 이어서 하기 · 진행 상황 → 장면별 진행 → 인물·장소·룩.
+     작품 요약(개수·예상 길이) → 최근 작업한 장면 · 진행 상황 → 장면별 진행 → 인물·장소·룩.
+     보기만 하는 화면이다: 다른 화면으로 가는 링크는 두지 않는다(같은 날 사용자 결정). 누를 수 있는 것은 작품 정보, 화 고르기, 인물·장소 그림 크게 보기뿐.
      숫자는 저장하지 않고 열 때마다 작품 내용에서 센다. 꺼 둔 컷(c.off)은 세지 않는다. */
   var dashDoc="", dashSig="";
   function dashScene(d,sc){
@@ -4391,10 +4393,9 @@
   function dashTasks(){ const mine=ctasks.filter(t=>t.projectId===curProjectId); return {draft:mine.filter(t=>t.status==="draft").length,wait:mine.filter(t=>t.status==="pending"||t.status==="done").length}; }
   function dashTaskSig(){ return ctasks.map(t=>t.id+t.status).join(); }
   function dashTasksChanged(){ if(pgShown("planpage")&&dashSig!==dashTaskSig())renderPlanPage(); }
-  function dashBar(label,n,all,unit,go){
+  function dashBar(label,n,all,unit){
     if(!all)return "";   // 셀 것이 아직 없는 줄은 보이지 않는다
-    const left=all-n;
-    return '<button class="db-bar'+(left?"":" full")+'"'+(go?' '+go:' disabled')+'><span class="k">'+label+'</span><span class="v">'+n+' / '+all+unit+'</span><span class="trk"><i style="width:'+(all?n/all*100:0)+'%"></i></span></button>';
+    return '<div class="db-bar"><span class="k">'+label+'</span><span class="v">'+n+' / '+all+unit+'</span><span class="trk"><i style="width:'+n/all*100+'%"></i></span></div>';
   }
   function dashPic(svg){ return svg?'<img loading="lazy" draggable="false" src="'+frameDataURI(svg)+'" alt="">':'<i>그림 없음</i>'; }
   function renderDash(){
@@ -4402,50 +4403,44 @@
     const docs=dashDocs(), cw=cutWord(), noVid=!!fmt().noVideo;
     const rows=[].concat(...docs.map(d=>(d.id===activeId?scenes:d.scenes||[]).map(sc=>dashScene(d,sc)))), sum=k=>rows.reduce((n,r)=>n+r[k],0);
     const cuts=sum("cuts"), pic=sum("pic"), vid=sum("vid"), guess=sum("guess");
-    const at=(r,sec)=>r?'data-dbgo="'+sec+'" data-doc="'+fpA(r.d.id)+'" data-sc="'+fpA(r.sc.id)+'"':'';
     // 작품 이름 줄
     const k=keyImageOf({scenarios,projectMeta});
-    $("#pp-poster").innerHTML=k&&k.url?'<img src="'+fpA(k.url)+'" alt="">':k?dashPic(k.svg):'<i>＋ 포스터</i>';
+    $("#pp-poster").innerHTML=k&&k.url?'<img src="'+fpA(k.url)+'" alt="">':k?dashPic(k.svg):'<i>포스터 없음</i>';
     // 요약
     const st=(l,v,t)=>'<div class="db-stat"'+(t?' title="'+fpA(t)+'"':'')+'><b>'+v+'</b><span>'+l+'</span></div>';
     $("#db-stats").innerHTML=st("시나리오",docs.length)+st("장면",rows.length)+st(cw,cuts)+
       (noVid?"":st("예상 길이",cuts?dashSecTxt(sum("sec")):"-",guess?"길이를 정하지 않은 "+cw+" "+guess+"개는 "+CUT_DEF_DUR+"초로 계산했어요":cw+" 길이를 모두 더한 시간이에요"))+
       st("인물",projectCast.chars.length)+st("장소",projectLocs.locs.length);
-    // 이어서 하기: 마지막으로 보던 장면 → 그림을 가장 최근에 만든 장면 → 첫 장면
+    // 최근 작업한 장면: 마지막으로 보던 장면 → 그림을 가장 최근에 만든 장면 → 첫 장면
     const seen=atScene[activeId], cur=rows.find(r=>r.d.id===activeId&&r.sc.id===seen)||rows.filter(r=>r.ts).sort((a,b)=>b.ts-a.ts)[0]||rows[0];
-    $("#db-now").innerHTML='<div class="db-h">이어서 하기</div>'+(cur?
-      '<div class="db-cont"><button class="db-pic" '+at(cur,"board")+' title="스토리보드 열기">'+dashPic(cur.img)+'</button><div class="db-cont-t"><div class="db-cont-n">'+(docs.length>1?esc(epLabel(cur.d))+' · ':'')+scNo(cur.sc.number)+' '+esc(stripSlug(cur.sc.title))+'</div>'+
-        '<div class="db-cont-s">'+esc(cur.sc.summary||"")+'</div><div class="db-cont-b"><button '+at(cur,"board")+'>스토리보드</button>'+(noVid?'':'<button '+at(cur,"video")+'>영상 생성</button>')+'</div></div></div>'
-      :'<button class="db-start" data-dbgo="story"><b>'+(docs.length?"장면 나누기":"시나리오 쓰기")+'</b><span>'+(docs.length?"시나리오를 장면으로 나누면 진행 상황이 여기에 보여요":"이야기를 쓰면 장면과 "+cw+"이 여기에 모여요")+'</span></button>');
-    // 진행 상황: 누르면 아직 안 된 첫 장면으로
-    const need=(f,sec)=>at(rows.find(f)||cur,sec), as=projectCast.chars.map(x=>["char",x]).concat(projectLocs.locs.map(x=>["loc",x])), asLeft=as.find(a=>!a[1].img&&!a[1].svg)||as[0], tk=dashTasks();
+    $("#db-now").innerHTML='<div class="db-h">최근 작업한 장면</div>'+(cur?
+      '<div class="db-cont"><div class="db-pic">'+dashPic(cur.img)+'</div><div><div class="db-cont-n">'+(docs.length>1?esc(epLabel(cur.d))+' · ':'')+scNo(cur.sc.number)+' '+esc(stripSlug(cur.sc.title))+'</div>'+
+        '<div class="db-cont-s">'+esc(cur.sc.summary||"")+'</div></div></div>'
+      :'<div class="db-none">'+(docs.length?"시나리오를 장면으로 나누면 여기에 보여요.":"시나리오를 쓰면 장면과 "+cw+"이 여기에 모여요.")+'</div>');
+    // 진행 상황
+    const as=projectCast.chars.concat(projectLocs.locs), tk=dashTasks();
     const prog=
-      dashBar(cw+" 나누기",rows.filter(r=>r.cuts).length,rows.length," 장면",need(r=>!r.cuts,"board"))+
-      dashBar(cw+" 그림",pic,cuts,"",need(r=>r.pic<r.cuts,"board"))+
-      (noVid?"":dashBar(cw+" 영상",vid,cuts,"",need(r=>r.vid<r.cuts,"video")))+
-      dashBar("인물·장소 그림",as.filter(a=>a[1].img||a[1].svg).length,as.length,"",'data-dbasset="'+(asLeft?asLeft[0]:"char")+'"')+
-      (tk.draft||tk.wait?'<button class="db-task" data-dbtodo="1">'+[tk.wait?"Claude가 하는 중 "+tk.wait+"개":"",tk.draft?"보낼 일 "+tk.draft+"개":""].filter(Boolean).join(" · ")+'<span>할 일 목록 ›</span></button>':'');
+      dashBar(cw+" 나누기",rows.filter(r=>r.cuts).length,rows.length," 장면")+
+      dashBar(cw+" 그림",pic,cuts,"")+
+      (noVid?"":dashBar(cw+" 영상",vid,cuts,""))+
+      dashBar("인물·장소 그림",as.filter(x=>x.img||x.svg).length,as.length,"")+
+      (tk.draft||tk.wait?'<div class="db-task">'+[tk.wait?"Claude가 하는 중 "+tk.wait+"개":"",tk.draft?"보낼 일 "+tk.draft+"개":""].filter(Boolean).join(" · ")+'</div>':'');
     $("#db-prog").innerHTML=prog?'<div class="db-h">진행 상황</div><div class="db-bars">'+prog+'</div>':"";
     // 장면별 진행. 시나리오가 여럿이면 하나씩 골라 본다
     const show=docs.find(d=>d.id===dashDoc)||docs.find(d=>d.id===activeId)||docs[0], mine=rows.filter(r=>r.d===show);
     const box=$("#db-scenes"); box.hidden=!rows.length;
     box.innerHTML='<div class="db-h">장면 <span>'+mine.length+'</span></div>'+(docs.length>1?'<div class="db-tabs">'+docs.map(d=>'<button class="'+(d===show?"on":"")+'" data-dbdoc="'+fpA(d.id)+'">'+esc(epLabel(d))+'</button>').join("")+'</div>':'')+
-      (mine.length?'<div class="db-grid big">'+mine.map(r=>'<button class="db-card" '+at(r,"board")+'><span class="db-pic">'+dashPic(r.img)+'</span><span class="db-t"><em>'+scNo(r.sc.number)+'</em>'+esc(stripSlug(r.sc.title))+'</span>'+
+      (mine.length?'<div class="db-grid big">'+mine.map(r=>'<div class="db-card"><span class="db-pic">'+dashPic(r.img)+'</span><span class="db-t"><em>'+scNo(r.sc.number)+'</em>'+esc(stripSlug(r.sc.title))+'</span>'+
         '<span class="db-s">'+(r.cuts?cw+' '+r.cuts+(noVid?'':' · '+dashSecTxt(r.sec)):cw+' 없음')+'</span>'+
         '<span class="db-mini"><span>그림 '+r.pic+'/'+r.cuts+'</span><span class="trk"><i style="width:'+(r.cuts?r.pic/r.cuts*100:0)+'%"></i></span></span>'+
-        (noVid?'':'<span class="db-mini"><span>영상 '+r.vid+'/'+r.cuts+'</span><span class="trk"><i style="width:'+(r.cuts?r.vid/r.cuts*100:0)+'%"></i></span></span>')+'</button>').join("")+'</div>'
+        (noVid?'':'<span class="db-mini"><span>영상 '+r.vid+'/'+r.cuts+'</span><span class="trk"><i style="width:'+(r.cuts?r.vid/r.cuts*100:0)+'%"></i></span></span>')+'</div>').join("")+'</div>'
       :'<div class="db-none">아직 장면이 없어요.</div>');
   }
   function dashClick(e){
     const q=s=>e.target.closest(s); let b;
-    if(q("#pp-poster"))openProjectInfo();
-    else if(b=q("[data-dbdoc]")){ dashDoc=b.dataset.dbdoc; renderDash(); }
-    else if(b=q("[data-dbgo]")){ const d=b.dataset.doc, sec=b.dataset.dbgo;
-      if(d&&d!==activeId)switchScenario(d);
-      if(b.dataset.sc)atScene[activeId]=b.dataset.sc;
-      treeGo(activeId,sec,()=>navGo(sec)); }
-    else if(b=q("[data-dbasset]")){ const k=b.dataset.dbasset, id=b.dataset.id; if(id&&assetFind(k,id)){ asTab=k; aeOpen(k,id); renderTree(); } else goAssetMenu(k); }
-    else if(q("[data-dbtodo]")){ openTodo(); }
+    if(b=q("[data-dbdoc]")){ dashDoc=b.dataset.dbdoc; renderDash(); }
+    else if(b=q("[data-dbzoom]")){ const im=b.querySelector(".db-pic img,.db-pic svg");
+      if(im)openLightbox(im.tagName==="IMG"?'<img alt="" src="'+im.src+'" style="max-width:100%;max-height:100%;display:block;margin:auto">':im.outerHTML); }
   }
   /* ===== 작품 정보 수정 · 삭제 창 (홈 카드의 ⋯ 버튼, 기획 화면의 '작품 정보' 버튼) ===== */
   function openProjectInfo(){
@@ -7703,9 +7698,9 @@
   function renderPlanLook(){
     const el=$("#pp-look"); if(!el)return;
     const l=curLook(), n=(projectMeta.looks||[]).length;
-    if(!l){ el.innerHTML='<button class="pp-look-card" data-pplook="1"><span class="pp-look-th">'+LK_ICON+'</span><span class="pp-look-t"><b>'+(n?'적용한 룩이 없어요':'아직 룩이 없어요')+'</b><span>'+(n?'룩 가이드에서 룩 하나를 골라 적용해 주세요':'룩 가이드에서 작품의 색감·조명·질감을 정해 두세요')+'</span></span><span class="pp-look-go">룩 가이드 ›</span></button>'; return; }
+    if(!l){ el.innerHTML='<div class="pp-look-card"><span class="pp-look-th">'+LK_ICON+'</span><span class="pp-look-t"><b>'+(n?'적용한 룩이 없어요':'아직 룩이 없어요')+'</b><span>'+(n?'룩 가이드에서 룩 하나를 골라 적용해 주세요':'룩 가이드에서 작품의 색감·조명·질감을 정해 두세요')+'</span></span></div>'; return; }
     const d=String(l.desc||"").trim();
-    el.innerHTML='<button class="pp-look-card" data-pplook="'+l.id+'"><span class="pp-look-th">'+lkThumb(l)+'</span><span class="pp-look-t"><b>'+esc(l.name||"룩")+'</b><span>'+(d?esc(d):'설명 없음')+'</span></span><span class="pp-look-go">룩 가이드 ›</span></button>';
+    el.innerHTML='<div class="pp-look-card"><span class="pp-look-th">'+lkThumb(l)+'</span><span class="pp-look-t"><b>'+esc(l.name||"룩")+'</b><span>'+(d?esc(d):'설명 없음')+'</span></span></div>';
   }
   /* --- 이벤트 --- */
   (function(){
@@ -7740,7 +7735,6 @@
     page.addEventListener("drop",e=>{ if(!isFiles(e))return; e.preventDefault(); page.classList.remove("fp-drop");
       if(!lkView){ toast("룩을 먼저 열고 이미지를 놓아 주세요.",true); return; }
       lkAddRefs([...(e.dataTransfer.files||[])]); });
-    const pl=$("#pp-look"); if(pl)pl.addEventListener("click",e=>{ const b=e.target.closest("[data-pplook]"); if(!b)return; openLookPage(b.dataset.pplook!=="1"?b.dataset.pplook:null); });
   })();
   /* ===== 새로고침해도 보던 화면 그대로 =====
      떠나기 직전 지금 화면(작품·화·페이지·장면)을 이 탭의 sessionStorage에 적어 두고, 다시 열리면 그 화면으로 돌아간다. */
