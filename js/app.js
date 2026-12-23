@@ -1145,7 +1145,7 @@
   }
   // 장면 카드에서 지금 장면 표시. 읽는 중에는 읽는 자리, 쓰는 중에는 고른 장면(둘 다 stId)
   function markRow(show){
-    if(bootInitDone&&stId&&navKey().tab==="scn"){ atScene[activeId]=stId; }
+    if(bootInitDone&&stId&&navKey().tab==="scn"){ atScene[activeId]=stId; panelScene(stId); }
     let row=null; scenesBody.querySelectorAll(".scene.card[data-id]").forEach(r=>{ const on=r.dataset.id===stId; r.classList.toggle("sel",on); if(on)row=r; });
     if(show&&row){ const b=scenesBody.getBoundingClientRect(), r=row.getBoundingClientRect(); if(r.top<b.top+8)scenesBody.scrollTop-=b.top+8-r.top; else if(r.bottom>b.bottom-8)scenesBody.scrollTop+=Math.min(r.bottom-b.bottom+8,r.top-b.top-8); }
   }
@@ -1329,16 +1329,20 @@
   /* ===== Tree navigator ===== */
   // 어셋·룩·스토리지 화면 안에서 다른 것을 열었을 때 옆 목록의 표시도 맞춘다
   function panelSoon(){ if(!panelSoon.t)panelSoon.t=setTimeout(()=>{ panelSoon.t=0; if(!renamingDocId)renderTree(); },0); }
+  // 스토리를 읽어 내려가는 동안 2차 메뉴의 장면 표시만 바꾼다(메뉴 전체를 다시 그리지 않게)
+  function panelScene(id){ let on=null; treeBody.querySelectorAll(".sc").forEach(r=>{ const k=r.dataset.goscene===id; r.classList.toggle("at",k); if(k)on=r; }); panelScene.k=activeId+"/"+id; panelShow(on); }
+  function panelShow(r){ if(!r)return; const b=treeBody.getBoundingClientRect(), t=r.getBoundingClientRect(), top=b.top+48; if(t.top-40<top)treeBody.scrollTop-=top-t.top+40; else if(t.bottom>b.bottom-8)treeBody.scrollTop+=t.bottom-b.bottom+8; }
   function stripSlug(t){return (t||"").replace(/^\s*S\s*#?\s*\d+\s*[.\-·:]?\s*/i,"")||t;}
   function renderTree(){
     setTopTitle();
     const fq=treeQuery.trim().toLowerCase();
     // 2차 메뉴: 위 = 그 묶음의 메뉴, 아래 = 고른 메뉴의 목록(2026-12-22 사용자 구성)
-    //   기획 → 기획·룩 가이드 / 스토리 → 화마다 스토리·스토리보드·영상 생성 / 어셋 → 캐릭터·로케이션·소품 / 스토리지 → 폴더
+    //   기획 → 기획·룩 가이드 / 스토리 → 화마다 스토리 + 장면마다 스토리보드·영상 생성 / 어셋 → 캐릭터·로케이션·소품 / 스토리지 → 폴더
     const curId=treeGo.hint?treeGo.hint.id:activeId, key=menuKey();
     if(railPick&&railPick.key!==key)railPick=null;   // 다른 화면으로 옮겨 가면 2차 메뉴도 그 화면을 따라간다
     const pg=railPick?railPick.pg:railOf(key);
     if(/^(story|board|video)$/.test(key))docSec=key;
+    if(key==="board"||key==="video")scSec=key;
     const head=(t,add,tip)=>'<div class="tsec"><span>'+t+'</span>'+(add?'<button class="grp-add" data-grpadd="'+add+'" title="'+tip+'">＋</button>':"")+'</div>';
     const title=(t,add,tip)=>head(t,add,tip).replace('"tsec"','"tsec ptitle"');
     const menu=(attr,list)=>list.map(([k,l])=>'<div class="tnode menu'+(k===key?" active":"")+'" '+attr+'="'+k+'"><span class="tw">'+icSvg(k)+'</span><span class="tlbl">'+l+'</span></div>').join("");
@@ -1354,18 +1358,23 @@
       h+=title("스토리지","folder","새 폴더")+item('data-gofolder=""',key==="files"&&!fpFolder,"모든 파일","",projectFiles.items.length||"")+sub(null,0); }
     else if(pg==="trash")h+=title("휴지통")+item('data-gotrash="1"',key==="trash","지운 항목","",(trash.length+projectFiles.trash.length)||"")+none("지운 장면·"+cutWord()+"·파일이<br>여기로 모여요");
     else {
-      // 화가 큰 묶음: 고른 화만 펼쳐서 그 화의 세 화면을 보여 준다(2026-12-22 사용자 결정). 한 편짜리는 세 화면이 바로 나온다.
-      const NAV3=[["story","스토리"],["board","스토리보드"],["video","영상 생성"]], showDocs=scenarios.length>1||!!fmt().unit, tip=unitGroupLabel()+" 추가";
+      // 화 → 장면 → 할 일 순서: 고른 화만 펼치고, 그 안에서 고른 장면만 펼쳐 스토리보드·영상 생성을 보여 준다(2026-12-23 사용자 결정). 한 편짜리는 화 줄 없이 바로 나온다.
+      // 스토리 화면에서는 읽는 자리를 따라 장면이 계속 바뀌므로 펼치지 않고 표시만 한다(panelScene).
+      const showDocs=scenarios.length>1||!!fmt().unit, tip=unitGroupLabel()+" 추가";
+      const inDoc=()=>{ const list=curId===activeId?scenes:(scenarios.find(d=>d.id===curId)||{scenes:[]}).scenes, at=atScene[curId];
+        return menu("data-nav",[["story","스토리"]])+(list.map(x=>{ const open=x.id===at&&key!=="story";
+          return item('data-goscene="'+fpA(x.id)+'"',false,stripSlug(x.title),scNo(x.number)).replace("tnode leaf","tnode leaf sc"+(open?" open":x.id===at?" at":""))+(open?'<div class="tsub">'+menu("data-nav",[["board","스토리보드"],["video","영상 생성"]])+'</div>':""); }).join("")||none("시나리오에 장면을 쓰면<br>여기에 나와요")); };
       h+=(showDocs?title("스토리"):title("스토리","scn",tip));
-      if(!showDocs)h+=menu("data-nav",NAV3);
+      if(!showDocs)h+=inDoc();
       else {
         h+=head(unitGroupLabel(),"scn",tip);
         scenarios.forEach(sc=>{ const on=sc.id===curId, nm=(renamingDocId===sc.id)?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(sc)))+'">':'<span class="tlbl">'+esc(epLabel(sc))+'</span>';
           h+='<div class="tnode doc" data-doc="'+sc.id+'" title="'+fpA(epLabel(sc))+'"><span class="tw"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(on?"M6 9l6 6 6-6":"M9 6l6 6-6 6")+'"/></svg></span>'+nm+'<span class="docbtns"><button class="dbtn menu" data-docmenu="'+sc.id+'" title="메뉴">⋯</button></span></div>'+
-            (on?'<div class="tsub" data-sub="'+sc.id+'">'+menu("data-nav",NAV3)+'</div>':""); });
+            (on?'<div class="tsub">'+inDoc()+'</div>':""); });
       }
     }
     h+='</div>'; if(treeBody.dataset.pg!==pg){ treeBody.dataset.pg=pg; treeBody.scrollTop=0; } treeBody.innerHTML=h;
+    { const k=curId+"/"+atScene[curId]; if(pg==="story"&&panelScene.k!==k){ panelScene.k=k; panelShow(treeBody.querySelector(".sc.open+.tsub,.sc.at")); } }
     syncRail(pg);
     if(renamingDocId){
       const inp=treeBody.querySelector(".docname-edit");
@@ -1449,12 +1458,12 @@
       if(self){cuts.forEach(c=>c.style.display="");}
       else if(!cuts.some(c=>c.style.display!=="none"))r.style.display="none";
     });
-    rows.filter(r=>r.classList.contains("doc")).forEach(r=>{
-      const id=r.dataset.doc, self=r.textContent.toLowerCase().includes(q);
-      const scs=rows.filter(x=>x.classList.contains("scene")&&x.dataset.doc===id);
-      if(!self&&!scs.some(s=>s.style.display!=="none")){ r.style.display="none"; const sub=treeBody.querySelector('[data-sub="'+id+'"]'); if(sub)sub.style.display="none"; }
-    });
-    rows.filter(r=>r.classList.contains("leaf")).forEach(r=>{if(!r.textContent.toLowerCase().includes(q))r.style.display="none";});
+    const has=r=>r.textContent.toLowerCase().includes(q), hide=r=>{ r.style.display="none"; const n=r.nextElementSibling; if(n&&n.classList.contains("tsub"))n.style.display="none"; };
+    rows.filter(r=>r.classList.contains("doc")&&!has(r)).forEach(r=>{   // 화 이름이 맞으면 그 화를 통째로, 아니면 맞는 장면만
+      const n=r.nextElementSibling, sub=n&&n.classList.contains("tsub")?n:null, sc=sub?[...sub.querySelectorAll(".sc")]:[];
+      if(!sc.some(has)){ hide(r); return; }
+      sub.querySelector(".menu").style.display="none"; sc.filter(x=>!has(x)).forEach(hide); });
+    rows.filter(r=>r.classList.contains("leaf")&&!r.closest(".tsub")&&!has(r)).forEach(hide);
   }
   function tog(id){treeOpen.has(id)?treeOpen.delete(id):treeOpen.add(id);renderTree();}
   function deleteScenario(id){
@@ -1751,6 +1760,7 @@
       else if(k==="char")openCastPage("casting");
       else if(k==="loc")openLocPage("gen");
       return;}
+    { const go=e.target.closest("[data-goscene]"); if(go){ goScene(go.dataset.goscene); return; } }
     { const nv=e.target.closest("[data-nav]"); if(nv){ const k=nv.dataset.nav; treeGo(activeId,k,()=>navGo(k)); return; } }
     if(e.target.closest("[data-gotrash]")){ openTrashPage(); return; }
     { const am=e.target.closest("[data-asmenu]"); if(am){ goAssetMenu(am.dataset.asmenu); return; } }
@@ -2888,8 +2898,8 @@
     const sc=el.closest(".scene.card[data-id]");
     if(sc&&scenesBody.contains(sc))return sc.classList.contains("editing")?null:{el:sc,type:"scene",sid:sc.dataset.id};
     // 왼쪽 메뉴의 장면(S#)도 끌 수 있다(지금 연 이야기의 장면만). 스토리보드 화면에는 장면 카드가 없어서 타임라인에 올릴 때 쓴다.
-    const tn=el.closest(".tnode.scene[data-id]");
-    if(tn&&treeBody.contains(tn))return (tn.dataset.doc===activeId&&!tn.querySelector("input"))?{el:tn,type:"scene",sid:tn.dataset.id}:null;
+    const tn=el.closest(".tnode.sc");
+    if(tn&&treeBody.contains(tn))return {el:tn,type:"scene",sid:tn.dataset.goscene};
     const c=el.closest(".cut.card, .ct-row, .sb-card, .sb-ctrow"); if(!c)return null;
     const x=ctCutEls().find(x=>x.el===c); return x?{el:c,type:"cut",sid:x.sid,i:x.i}:null;
   }
@@ -4523,7 +4533,7 @@
   function switchSWScene(id){
     if(!id||id===swSceneId)return;
     if(!sseBusy&&$("#sbshotedit").classList.contains("show"))closeSbShot();
-    swSceneId=id; swStage="storyboard";
+    swSceneId=id; atScene[activeId]=id; swStage="storyboard";
     const a=active(), sc=a&&a.scenes.find(x=>x.id===id);
     setTopTitle();
      updateSWContext();
@@ -8444,7 +8454,7 @@
        scene.props / propsOff (쉼표 글자)                     장면 소품, 자동으로 잡힌 소품 중 뺀 것
        cut.vids[{id,mid,name,type,size,ts}] / vidSel          예전 컷 영상. 파일은 Store 키 epicrew_media.<mid>
        cut.cid, scene.vg                                       영상 생성 노드(아래 '영상 생성 (노드 방식)') */
-  var mpView="", docSec="story", vdScene=null, navLast="", stId=null, stSel=null, stRaf=0, vdPlay=null, vdUp=null;
+  var mpView="", docSec="story", scSec="board", vdScene=null, navLast="", stId=null, stSel=null, stRaf=0, vdPlay=null, vdUp=null;
   function icSvg(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+navIc(k)+'</svg>'; }
   // 메뉴 아이콘. r- 로 시작하는 것은 1차 메뉴
   function navIc(k){ return {
@@ -8494,6 +8504,8 @@
   function sceneAt(){ const id=atScene[activeId]; return scenes.some(s=>s.id===id)?id:""; }
   // 스토리에서 그 장면으로. 이미 그 장면을 보던 중이면 읽던 자리를 그대로 둔다.
   function storyAt(id){ if(!id||id===stId||navKey().tab!=="scn")return; stSel=null; selectScene(id,true); markRow(true); }
+  // 2차 메뉴에서 장면을 눌렀을 때: 보고 있던 화면(스토리보드나 영상 생성) 그대로 그 장면을 연다. 다른 화면에서는 마지막에 쓰던 쪽으로
+  function goScene(id){ if(treeGo.run)treeGo.run(); atScene[activeId]=id; const sec=scSec; treeGo(activeId,sec,()=>navGo(sec)); }
   function navGo(sec){
     const at=sceneAt();
     if(sec==="video"&&at&&at!==vdScene){ vdScene=at; vgOpen=""; vgSel.clear(); }
@@ -9114,7 +9126,7 @@
       else if(q("[data-g3save]"))g3Save();
       else if(b=q("[data-vt]"))navGo("story");
       else if(b=q("[data-tboard]"))openSceneWorkspace(b.dataset.tboard);
-      else if(b=q("[data-vsc]")){ vdScene=b.dataset.vsc; vgOpen=""; vgSel.clear(); renderVideo(); }
+      else if(b=q("[data-vsc]")){ vdScene=b.dataset.vsc; vgOpen=""; vgSel.clear(); renderVideo(); renderTree(); }
       else if(q("[data-vplay]")){ if(vdPlay)vdStop(); else vdStart(); }
       else if(q("[data-vup]")){ vdUp=nodeAt(e.target); if(vdUp)pickFiles(fi); }
       else if(q("[data-veadd]")){ const id=nodeAt(e.target); vgEdit(g=>{ const n=g.nodes.find(k=>k.id===id); if(n&&!n.end)n.end={text:""}; }); const t=mp.querySelector('[data-vn="'+id+'"] [data-vet]'); if(t)t.focus({preventScroll:true}); }
