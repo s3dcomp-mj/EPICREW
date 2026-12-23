@@ -1337,7 +1337,7 @@
     setTopTitle();
     const fq=treeQuery.trim().toLowerCase();
     // 2차 메뉴: 위 = 그 묶음의 메뉴, 아래 = 고른 메뉴의 목록(2026-12-22 사용자 구성)
-    //   기획 → 기획·룩 가이드 / 스토리 → 화마다 스토리 + 장면마다 스토리보드·영상 생성 / 어셋 → 캐릭터·로케이션·소품 / 스토리지 → 폴더
+    //   기획 → 대시보드·기획·룩 가이드 / 스토리 → 화마다 스토리 + 장면마다 스토리보드·영상 생성 / 어셋 → 캐릭터·로케이션·소품 / 스토리지 → 폴더
     const curId=treeGo.hint?treeGo.hint.id:activeId, key=menuKey();
     if(railPick&&railPick.key!==key)railPick=null;   // 다른 화면으로 옮겨 가면 2차 메뉴도 그 화면을 따라간다
     const pg=railPick?railPick.pg:railOf(key);
@@ -1352,7 +1352,7 @@
     if(pg==="asset"){   // 이름은 하나하나 적지 않는다(2026-12-22 사용자 결정). 추가·고르기는 오른쪽 화면에서
       h+=title("어셋")+menu("data-asmenu",[["char","캐릭터"],["loc","로케이션"],["prop","소품"]]);
     }
-    else if(pg==="plan")h+=title("기획")+menu("data-nav",[["plan","기획"]])+menu("data-asmenu",[["looks","룩 가이드"]]);   // 작품 전체의 방향(화마다 있는 것은 스토리에)
+    else if(pg==="plan")h+=title("기획")+menu("data-asmenu",[["home","대시보드"]])+menu("data-nav",[["plan","기획"]])+menu("data-asmenu",[["looks","룩 가이드"]]);   // 작품 전체의 방향(화마다 있는 것은 스토리에)
     else if(pg==="files"){ const n=id=>projectFiles.items.filter(x=>(x.folder||null)===id).length;
       const sub=(par,d)=>d>8?"":projectFiles.folders.filter(f=>(f.parent||null)===par).map(f=>item('data-gofolder="'+fpA(f.id)+'" style="padding-left:'+(10+d*14)+'px"',key==="files"&&fpFolder===f.id,f.name||"폴더","",n(f.id)||"")+sub(f.id,d+1)).join("");
       h+=title("스토리지","folder","새 폴더")+item('data-gofolder=""',key==="files"&&!fpFolder,"모든 파일","",projectFiles.items.length||"")+sub(null,0); }
@@ -3760,14 +3760,14 @@
       if(collapsed.tree)toggleFold("tree");
       renderTree();
     }); });
-  // 지금 보는 2차 메뉴: plan·story·board·video / looks·char·loc·prop / files / trash / ""(작품 홈)
+  // 지금 보는 2차 메뉴: plan·story·board·video / looks·char·loc·prop / files / trash / home(대시보드 = 작품을 열면 처음 나오는 화면)
   function menuKey(){
     const s=treeGo.hint?treeGo.hint.sec:navKey().sec; if(s)return s;
     if(pgShown("castpage"))return aeCur?aeCur.kind:asTab;
-    return ({lookpage:"looks",filepage:"files",trashpage:"trash"})[["lookpage","filepage","trashpage"].find(pgShown)]||"";
+    return ({planpage:"home",lookpage:"looks",filepage:"files",trashpage:"trash"})[["planpage","lookpage","filepage","trashpage"].find(pgShown)]||"";
   }
-  function railOf(k){ return k==="plan"||k==="looks"?"plan":/^(char|loc|prop)$/.test(k)?"asset":k==="files"||k==="trash"?k:"story"; }
-  function goAssetMenu(k){ if(k==="looks")openLookPage(); else { asTab=k; aeCur=null; openCastPage("assets"); } renderTree(); }
+  function railOf(k){ return k==="home"||k==="plan"||k==="looks"?"plan":/^(char|loc|prop)$/.test(k)?"asset":k==="files"||k==="trash"?k:"story"; }
+  function goAssetMenu(k){ if(k==="home")openPlanPage(); else if(k==="looks")openLookPage(); else { asTab=k; aeCur=null; openCastPage("assets"); } renderTree(); }
   function syncRail(k){
     $("#tree-rail").querySelectorAll("[data-rail]").forEach(b=>{ const n=b.dataset.rail;
       if(!b.firstChild&&navIc("r-"+n))b.innerHTML=icSvg("r-"+n);
@@ -4574,6 +4574,8 @@
   function siScene(){ return scenes.find(x=>x.id===swSceneId)||null; }
   // 지금 설정·룩·컷 내용과 다르게 쓰인 그림 프롬프트(직접 고친 것·꺼 둔 컷 제외)
   function siStale(){ return swCutArr().map((c,i)=>i).filter(i=>{ const c=swCutArr()[i]; return !c.off&&imgPromptStale(c); }); }
+  // 장면 요약 한 줄. 스토리보드와 영상 생성 화면 맨 위에 똑같이 보인다(2026-12-23 사용자: "장면 요약은 있어야 돼")
+  function sceneLine(sc){ const t=String(sc.summary||sc.description||"").trim(); return t?'<div class="sb-si-summary" title="'+fpA(t)+'">'+esc(t)+'</div>':'<div class="sb-si-empty">아직 장면 요약이 없어요.</div>'; }
   function renderSceneInfo(){
     const box=$("#sb-sceneinfo"), sc=siScene(); if(!box)return;
     if(!sc){ box.innerHTML=""; delete box.dataset.sid; return; }
@@ -4582,8 +4584,7 @@
     const ta=(k,v,ph)=>'<textarea rows="1" data-si="'+k+'" placeholder="'+fpA(ph)+'">'+esc(v||"")+'</textarea>';
     const fold='<button class="sc-fold" data-sifold="1" aria-expanded="'+siOpen+'">'+(siOpen?"접기":"장면 정보 펼치기")+'</button>';
     if(!siOpen){
-      const line=String(sc.summary||sc.description||"").trim();
-      box.innerHTML='<div class="sb-si-line">'+(line?'<div class="sb-si-summary">'+esc(line)+'</div>':'<div class="sb-si-empty">아직 장면 요약이 없어요.</div>')+assetChipsHTML(sc,true)+fold+'</div>';
+      box.innerHTML='<div class="sb-si-line">'+sceneLine(sc)+assetChipsHTML(sc,true)+fold+'</div>';
       return;
     }
     const row=(k,label,v,ph,wide)=>'<label class="sc-row'+(wide?" wide":"")+'"><span class="k">'+label+'</span>'+ta(k,v,ph)+'</label>';
@@ -6004,10 +6005,8 @@
     const s1=$("#tt-sep1"), s2=$("#tt-sep2"), s3=$("#tt-sep3");
     const show=(el,on)=>{ if(el)el.hidden=!on; };
     // 시나리오
-    if(a&&scn){ const k=menuKey(); scn.textContent=({plan:"기획",looks:"룩 가이드",files:"스토리지",trash:"휴지통"})[k]||AS_NAME[k]||epLabel(a); }   // 화와 상관없는 화면은 그 화면 이름
-    // 작품 홈에서는 경로가 작품 제목까지만(왼쪽 메뉴에 작품 홈이 없어서, 여기가 작품 홈이라는 표시가 된다)
-    const home=pgShown("planpage");
-    show(scn,!!a&&!home); show(s1,!!a&&!home);
+    if(a&&scn){ const k=menuKey(); scn.textContent=({home:"대시보드",plan:"기획",looks:"룩 가이드",files:"스토리지",trash:"휴지통"})[k]||AS_NAME[k]||epLabel(a); }   // 화와 상관없는 화면은 그 화면 이름
+    show(scn,!!a); show(s1,!!a);
     // 장면 (스토리보드와 영상 생성에서 표시)
     const sceneId=crumbScene();
     const s=(a&&sceneId)?a.scenes.find(x=>x.id===sceneId):null;
@@ -6146,10 +6145,9 @@
     const k=c.dataset.tb;
     if(k==="proj"){ openPlanPage(); }
     else if(k==="scn"&&epPickable())toggleSceneMenu("ep");
-    else if(k==="scn"){
+    else if(k==="scn"&&!pgShown("planpage")){
       mpClose();
       if($("#sw").classList.contains("show"))closeSceneWorkspace();
-      if($("#planpage").classList.contains("show"))closePlanPage();
     }
     else if(k==="scene"&&!$("#tt-dd").hidden)toggleSceneMenu("scene");
     else if(k==="scene"){ const id=swSceneId||selectedSceneId; if(id)openSceneWorkspace(id); }
@@ -6269,7 +6267,7 @@
       }
       if(mpView==="board")return "스토리보드"; if(mpView==="plan")return "기획"; if(tlFullOn)return "스토리보드 · 타임라인";
       if(mpView==="video"){ const a=active(), sc=a&&a.scenes.find(x=>x.id===vdScene); return "영상 생성"+(sc?" · "+scNo(sc.number):""); }
-      if($("#planpage")&&$("#planpage").classList.contains("show"))return "작품 홈";
+      if($("#planpage")&&$("#planpage").classList.contains("show"))return "대시보드";
       if($("#index")&&!$("#index").classList.contains("hidden"))return "홈";
       const a=active(); return a?(unitGroupLabel()+" · "+epLabel(a)):unitGroupLabel();
     }catch(_){ return "작업 중"; }
@@ -7675,7 +7673,7 @@
     lookChanged(before); lkPick=false; lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
     toast("‘"+l.name+"’ 룩을 가져왔어요."+(l.id===projectMeta.lookId?" 작품에 적용했어요.":" ‘이 작품에 적용’을 누르면 써요."));
   }
-  // 작품 홈의 '룩 가이드' 칸: 적용 중인 룩 요약 + 누르면 룩 가이드로
+  // 대시보드의 '룩 가이드' 칸: 적용 중인 룩 요약 + 누르면 룩 가이드로
   function renderPlanLook(){
     const el=$("#pp-look"); if(!el)return;
     const l=curLook(), n=(projectMeta.looks||[]).length;
@@ -8459,6 +8457,7 @@
   function icSvg(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+navIc(k)+'</svg>'; }
   // 메뉴 아이콘. r- 로 시작하는 것은 1차 메뉴
   function navIc(k){ return {
+    home:'<rect x="3.5" y="3.5" width="7" height="9" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.5"/>',
     plan:'<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 3h6v3.4H9zM8.8 11.5h6.4M8.8 15.5h4.2"/>',
     "r-plan":'<path d="M9.5 18h5M10.5 21h3"/><path d="M8.5 15a6 6 0 1 1 7 0c-.6.5-1 1.1-1 1.8h-5c0-.7-.4-1.3-1-1.8z"/>',
     story:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
@@ -8809,10 +8808,10 @@
     if(!x){ $("#mpage").innerHTML='<div class="mp-wrap"><div class="mp-empty">아직 장면이 없어요.<br>시나리오와 스토리보드를 먼저 만들면 여기서 '+cw+'들을 이어 영상을 만들 수 있어요.<br><button class="btn" data-vt="scn">시나리오로 가기</button></div></div>'; return; }
     const {sc,arr,g}=x; applyFrameAspect(sc);
     const shown=vgShown(g,arr), undo=(vgUndos[sc.id]||[]).length;
-    if(!arr.some(c=>!c.off)){ $("#mpage").innerHTML='<div class="mp-wrap vd"><div class="mp-empty">이 장면에는 아직 '+cw+'이 없어요.<br><button class="btn" data-tboard="'+sc.id+'">스토리보드에서 만들기</button></div></div>'; return; }
+    if(!arr.some(c=>!c.off)){ $("#mpage").innerHTML='<div class="mp-wrap vd">'+sceneLine(sc)+'<div class="mp-empty">이 장면에는 아직 '+cw+'이 없어요.<br><button class="btn" data-tboard="'+sc.id+'">스토리보드에서 만들기</button></div></div>'; return; }
     const ord=vgOrder(g,arr), P=vgLayout(sc,g,arr), full=ord.filter(n=>vgInFin(n,arr)), out=ord.filter(n=>vgCuts(n,arr).length&&n.out===false).length, todo=ord.filter(n=>vgCuts(n,arr).length&&!vgCur(n)&&!vgTask(sc,n,arr)&&!veTask(sc,n)), linked=new Set([].concat(...g.nodes.map(n=>n.cuts))), free=shown.filter(c=>!linked.has(c.cid)).length;
     const at=(p,w)=>'left:'+p.x+'px;top:'+p.y+'px;width:'+w+'px';
-    $("#mpage").innerHTML='<div class="vg"><div class="vg-head">'+
+    $("#mpage").innerHTML='<div class="vg"><div class="vg-head">'+sceneLine(sc)+
       '<div class="vg-bar"><span class="grow"></span><span class="vg-k">한 번에 잇기</span>'+
         '<button class="btn" data-vgset="one">'+cw+'마다 하나씩</button><button class="btn" data-vgset="all">장면 전체를 하나로</button><button class="btn" data-vgadd="1">＋ 칸 추가</button>'+
         (todo.length?'<button class="btn vg-ask" data-vgaskall="1">✦ '+todo.length+'개 AI에게 맡기기</button>':'')+'</div></div>'+
