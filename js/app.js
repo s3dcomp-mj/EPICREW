@@ -15,7 +15,7 @@
   const FP_MEDIA="epicrew_media.", FP_MAX=50*1024*1024;
   const fpURLs={};
   const FP_KEY="epicrew_assets.v1"; projectFiles=fpLoad();   // 스토리지 목록(공용)
-  let lkView=null, lkTimer=0, lkBefore=null, lkPick=false;   // lkPick: "다른 작품에서 가져오기" 화면
+  let lkView=null, lkTimer=0, lkBefore=null;
   const LK_MAX_REFS=12, LK_AI_REFS=4, LK_AI_PX=768;
   // 룩의 '피할 것'을 그림 만들 때 쓰는 법(프롬프트 블록에 함께 들어감)
   const LK_AVOID_RULE="그림을 만드는 모델에 네거티브 프롬프트 칸이 있으면 이 내용을 거기에 넣는다. 칸이 없으면 프롬프트에 '이런 것은 피할 것'이라는 문장으로 섞는다. 영어 그림 프롬프트(imgPrompt)를 쓸 때는 끝에 영어로 'Avoid: …' 한 문장을 붙인다";
@@ -7492,10 +7492,10 @@
     if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();
     if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();
     if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();
-    $("#lookpage").classList.add("show"); lkPick=false; lkView=(id&&projectMeta.looks.some(x=>x.id===id))?id:null;
+    $("#lookpage").classList.add("show"); lkView=(id&&projectMeta.looks.some(x=>x.id===id))?id:null;
     lkReposition(); renderLookPage(); renderTree();
   }
-  function closeLookPage(){ const p=$("#lookpage"); if(!p)return; lkFlush(); p.classList.remove("show"); p.style.left=""; lkView=null; lkPick=false; setTimeout(()=>renderTree(),0); }
+  function closeLookPage(){ const p=$("#lookpage"); if(!p)return; lkFlush(); p.classList.remove("show"); p.style.left=""; lkView=null; setTimeout(()=>renderTree(),0); }
   function lkReposition(){
     const p=$("#lookpage"); if(!p)return;
     if(!p.classList.contains("show")){p.style.left="";return;}
@@ -7508,45 +7508,46 @@
     const v=$("#lk-view"), cr=$("#lk-crumb"); if(!v||!cr)return;
     const looks=projectMeta.looks||[];
     const view=lkView&&looks.find(x=>x.id===lkView); if(lkView&&!view)lkView=null;
-    if(view)lkPick=false;
-    if(lkPick){ cr.innerHTML='<button class="fp-cr" data-lkgo="1">룩 가이드</button><i>›</i><span class="fp-cr cur">다른 작품에서 가져오기</span>';
-      $("#lk-tools").hidden=true; v.innerHTML=lkPickHTML(); return; }
     cr.innerHTML='<button class="fp-cr'+(view?'':' cur')+'" data-lkgo="1">룩 가이드</button>'+(view?'<i>›</i><span class="fp-cr cur">'+esc(view.name||"룩")+'</span>':'');
     $("#lk-tools").hidden=!!view;
     if(view){ v.innerHTML=lkEditorHTML(view); lkBefore=lookSig(); return; }
     const intro='<div class="lk-intro">그림·영상을 만들 때 작품 전체에 공통으로 붙는 룩이에요. <b>적용</b>한 룩 하나가 모든 장면의 프롬프트·그림 생성에 들어가요.<br>장면마다 다른 점은 스토리보드의 ‘장면 룩’에 적으면 그 위에 덧붙어요.</div>';
     if(!looks.length){
-      v.innerHTML=intro+'<div class="fp-empty"><div class="fp-empty-ic">'+LK_ICON+'</div>아직 등록한 룩이 없어요.<br>‘＋ 새 룩’을 눌러 톤앤매너·조명·카메라·질감 등을 적고 참고 이미지를 올려 보세요.</div>';
+      v.innerHTML=intro+'<div class="fp-empty"><div class="fp-empty-ic">'+LK_ICON+'</div>아직 등록한 룩이 없어요.<br>‘＋ 새 룩’을 눌러 톤앤매너·조명·카메라·질감 등을 적고 참고 이미지를 올려 보세요.</div>'+lkOthersHTML();
       return; }
     let h=intro+'<div class="fp-grid lk-grid">';
     looks.forEach(l=>{ const on=l.id===projectMeta.lookId, d=String(l.desc||"").trim();
       h+='<div class="fp-card lk-card'+(on?' on':'')+'" data-lkopen="'+l.id+'"><div class="fp-th">'+lkThumb(l)+(on?'<span class="lk-on">적용 중</span>':'')+'</div>'+
         '<div class="fp-meta"><span class="fp-name" title="'+fpA(l.name)+'">'+esc(l.name||"룩")+'</span><span class="fp-sub lk-desc">'+(d?esc(d):'설명 없음')+'</span></div></div>'; });
-    v.innerHTML=h+'</div>';
+    v.innerHTML=h+'</div>'+lkOthersHTML();
   }
-  /* --- 다른 작품에서 가져오기 ---
-     이 브라우저에 있는 다른 작품들의 룩을 작품별로 보여 주고, 누르면 이 작품에 복사한다.
+  /* --- 다른 작품에서 만든 룩 ---
+     이 브라우저에 있는 다른 작품들의 룩을 이 작품 룩 아래에 바로 보여 주고, 누르면 이 작품에 복사한다.
      참고 이미지는 새 이름(mid)으로 내용을 복사한다(한쪽에서 지워도 다른 쪽 그림이 남게). 가져온 룩은 따로 고쳐도 원래 작품엔 영향 없음. */
+  const lkOthersCache={};   // 목록을 그릴 때마다 큰 작품 데이터를 다시 풀지 않게, 저장된 글이 그대로면 지난 결과를 쓴다
   function lkOtherLooks(){
     const idx=loadIdx(), out=[]; if(!idx)return out;
     idx.items.forEach(it=>{ if(!it||it.id===curProjectId)return;
-      const d=readProjectData(it.id), m=(d&&d.projectMeta)||{};
+      const raw=Store.getItem(PDATA_PREFIX+it.id), hit=lkOthersCache[it.id];
+      if(hit&&hit.raw===raw){ if(hit.g)out.push(hit.g); return; }
+      const d=readProjectData(it.id), m=(d&&d.projectMeta)||{}, n=out.length;
       const ls=(Array.isArray(m.looks)?m.looks:[]).filter(x=>x&&x.id);
       if(!ls.length&&String(m.seriesStyle||"").trim())ls.push({id:"lk_base",name:"기본 룩",parts:{etc:String(m.seriesStyle)},refs:[]});   // 룩 가이드 전 옛 작품
-      if(ls.length)out.push({pid:it.id,title:String((d&&d.projectTitle)||it.title||"제목 없는 작품").trim()||"제목 없는 작품",lookId:m.lookId||"",looks:ls}); });
+      if(ls.length)out.push({pid:it.id,title:String((d&&d.projectTitle)||it.title||"제목 없는 작품").trim()||"제목 없는 작품",looks:ls});
+      lkOthersCache[it.id]={raw,g:out[n]||null}; });
     return out;
   }
-  function lkPickHTML(){
-    const groups=lkOtherLooks();
-    let h='<div class="lk-intro">다른 작품에 만들어 둔 룩을 골라 이 작품에 복사해요. 가져온 뒤 고쳐도 원래 작품의 룩은 그대로예요.</div>';
-    if(!groups.length) h+='<div class="fp-empty"><div class="fp-empty-ic">'+LK_ICON+'</div>다른 작품에 등록된 룩이 없어요.</div>';
-    groups.forEach(g=>{
-      h+='<div class="lk-pick-t">'+esc(g.title)+'</div><div class="fp-grid lk-grid lk-pick">';
-      g.looks.forEach(x=>{ const l={...x}; if(!(l.parts&&typeof l.parts==="object"))l.parts=lkPartsFromDesc(l.desc); const d=lkCompose(lkParts(l))||String(l.desc||"").trim();
-        h+='<div class="fp-card lk-card" data-lkcopy="'+fpA(g.pid)+'" data-lkcopyid="'+fpA(l.id)+'" title="이 작품으로 가져오기"><div class="fp-th">'+lkThumb(l)+(l.id===g.lookId?'<span class="lk-on">그 작품에 적용 중</span>':'')+'</div>'+
-          '<div class="fp-meta"><span class="fp-name" title="'+fpA(l.name)+'">'+esc(l.name||"룩")+'</span><span class="fp-sub lk-desc">'+(d?esc(d):'설명 없음')+'</span></div></div>'; });
-      h+='</div>'; });
-    return h+'<div class="lk-pick-file">룩 파일(.json)로 받았다면 <button class="fp-btn" data-lkfile="1">파일에서 가져오기</button></div>';
+  function lkText(l){ return lkCompose(lkParts((l.parts&&typeof l.parts==="object")?l:{parts:lkPartsFromDesc(l.desc)})); }
+  // 내용이 빈 룩과, 이미 위(이 작품)나 앞에 똑같이 나온 룩(복사해 둔 것)은 다시 보여 주지 않는다.
+  function lkOthersHTML(){
+    const key=l=>JSON.stringify([l.name||"",lkText(l),String(l.avoid||"").trim(),(l.refs||[]).map(r=>r.name||"")]), seen=new Set((projectMeta.looks||[]).map(key));
+    let h="";
+    lkOtherLooks().forEach(g=>g.looks.forEach(l=>{
+      const d=lkText(l), k=key(l);
+      if((!d&&!String(l.avoid||"").trim()&&!String(l.en||"").trim()&&!(l.refs||[]).length)||seen.has(k))return; seen.add(k);
+      h+='<div class="fp-card lk-card" data-lkcopy="'+fpA(g.pid)+'" data-lkcopyid="'+fpA(l.id)+'" title="이 작품으로 가져오기"><div class="fp-th">'+lkThumb(l)+'<span class="lk-on lk-get">＋ 가져오기</span></div>'+
+        '<div class="fp-meta"><span class="fp-name" title="'+fpA(l.name)+'">'+esc(l.name||"룩")+'</span><span class="fp-sub lk-from" title="'+fpA(g.title)+'">'+esc(g.title)+'</span><span class="fp-sub lk-desc">'+(d?esc(d):'설명 없음')+'</span></div></div>'; }));
+    return h?'<div class="lk-others"><div class="lk-others-t">다른 작품에서 만든 룩 <span>누르면 이 작품에 복사돼요. 고쳐도 원래 작품의 룩은 그대로예요.</span></div><div class="fp-grid lk-grid">'+h+'</div></div>':'';
   }
   function lkCopyFrom(pid,id){
     const g=lkOtherLooks().find(x=>x.pid===pid), o=g&&g.looks.find(x=>x.id===id); if(!o)return;
@@ -7558,7 +7559,7 @@
       const mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data){ miss++; return; }
       l.refs.push({id:nid("lr"),mid,name:String(r.name||"image"),type:String(r.type||data.slice(5,data.indexOf(";"))),size:r.size||Math.round((data.length-data.indexOf(",")-1)*0.75)}); });
     projectMeta.looks.push(l); if(!projectMeta.lookId)projectMeta.lookId=l.id;
-    lookChanged(before); lkPick=false; lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
+    lookChanged(before); lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
     toast("‘"+g.title+"’의 ‘"+l.name+"’ 룩을 가져왔어요."+(l.id===projectMeta.lookId?" 이 작품에 적용했어요.":" ‘이 작품에 적용’을 누르면 써요.")+(miss?" (참고 이미지 "+miss+"장은 찾지 못했어요)":""));
   }
   // '참고 이미지로 설명 써 줘' 줄: 할 일에 담겨 있으면 안내 글로 바뀐다(할 일 목록이 바뀌면 이 줄만 다시 그림)
@@ -7582,7 +7583,7 @@
     const on=l.id===projectMeta.lookId, refs=l.refs||[];
     return '<div class="lk-edit"><div class="fp-vbar"><button class="fp-btn" data-lkback="1">‹ 목록으로</button>'+
       (on?'<span class="lk-state">✓ 이 작품에 적용 중</span><button class="fp-btn" data-lkoff="1">적용 끄기</button>':'<button class="fp-btn main" data-lkapply="1">이 작품에 적용</button>')+
-      '<span class="grow"></span><button class="fp-btn" data-lkexport="1" title="이 룩을 파일로 저장(다른 작품·다른 사람과 나누기)">파일로 내보내기</button><button class="fp-btn del" data-lkdel="1">지우기</button></div>'+
+      '<span class="grow"></span><button class="fp-btn" data-lkexport="1" title="이 룩을 파일로 저장(다른 사람과 나누기)">파일로 내보내기</button><button class="fp-btn del" data-lkdel="1">지우기</button></div>'+
       '<div class="lk-body">'+
         '<label class="lk-lbl" for="lk-name">이름</label><input class="lk-in" id="lk-name" value="'+fpA(l.name)+'" autocomplete="off" spellcheck="false" placeholder="예: 비 오는 밤 네온">'+
         '<div class="lk-lbl">참고 이미지 <span>'+refs.length+'/'+LK_MAX_REFS+' · 끌어다 놓아도 돼요</span></div>'+
@@ -7689,7 +7690,7 @@
     const d=new Date(), ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
     a.href=URL.createObjectURL(blob); a.download="epicrew-look-"+ymd+".json"; document.body.appendChild(a); a.click();
     setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
-    toast("룩을 파일로 저장했어요. 다른 작품의 룩 가이드에서 ‘가져오기’로 넣을 수 있어요.");
+    toast("룩을 파일로 저장했어요. 룩 가이드의 ‘파일에서 가져오기’로 넣을 수 있어요.");
   }
   async function lkImport(file){
     let o=null; try{ o=JSON.parse(await file.text()); }catch(_){}
@@ -7701,7 +7702,7 @@
       const mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data)return;
       l.refs.push({id:nid("lr"),mid,name:String(r.name||"image"),type:data.slice(5,data.indexOf(";")),size:Math.round((data.length-data.indexOf(",")-1)*0.75)}); });
     projectMeta.looks.push(l); if(!projectMeta.lookId)projectMeta.lookId=l.id;
-    lookChanged(before); lkPick=false; lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
+    lookChanged(before); lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
     toast("‘"+l.name+"’ 룩을 가져왔어요."+(l.id===projectMeta.lookId?" 작품에 적용했어요.":" ‘이 작품에 적용’을 누르면 써요."));
   }
   // 대시보드의 '룩 가이드' 칸: 적용 중인 룩 요약 + 누르면 룩 가이드로
@@ -7717,16 +7718,15 @@
     const page=$("#lookpage"), v=$("#lk-view"), fi=$("#lk-file"), imp=$("#lk-impfile"); if(!page||!v)return;
     $("#lk-close").addEventListener("click",closeLookPage);
     $("#lk-new").addEventListener("click",lkNew);
-    $("#lk-import").addEventListener("click",()=>{ lkFlush(); lkView=null; lkPick=true; renderLookPage(); v.scrollTop=0; });
+    $("#lk-import").addEventListener("click",()=>pickFiles(imp));
     imp.addEventListener("change",()=>{ const f=imp.files&&imp.files[0]; imp.value=""; if(f)lkImport(f); });
     fi.addEventListener("change",()=>{ const l=[...(fi.files||[])]; fi.value=""; lkAddRefs(l); });
-    $("#lk-crumb").addEventListener("click",e=>{ if(!e.target.closest("[data-lkgo]"))return; if(lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } else if(lkPick){ lkPick=false; renderLookPage(); } });
+    $("#lk-crumb").addEventListener("click",e=>{ if(!e.target.closest("[data-lkgo]"))return; if(lkView){ lkFinishEdit(); lkView=null; renderLookPage(); } });
     v.addEventListener("input",e=>{ if(!e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))return; if(lkTimer)clearTimeout(lkTimer); lkTimer=setTimeout(lkFlush,600);
       if(e.target.id==="lk-name"){ const c=page.querySelector("#lk-crumb .cur"); if(c)c.textContent=e.target.value||"룩"; } });
     v.addEventListener("focusout",e=>{ if(e.target.closest("#lk-name,[data-lkpart],#lk-avoid,#lk-en"))lkFinishEdit(); });
     v.addEventListener("click",e=>{
       const cp=e.target.closest("[data-lkcopy]"); if(cp){ lkCopyFrom(cp.dataset.lkcopy,cp.dataset.lkcopyid); return; }
-      if(e.target.closest("[data-lkfile]")){ pickFiles(imp); return; }
       const op=e.target.closest("[data-lkopen]"); if(op){ lkView=op.dataset.lkopen; renderLookPage(); return; }
       if(e.target.closest("[data-lkback]")){ lkFinishEdit(); lkView=null; renderLookPage(); return; }
       if(e.target.closest("[data-lkapply]")){ lkApply(lkView); return; }

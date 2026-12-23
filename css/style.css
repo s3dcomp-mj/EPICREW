@@ -809,9 +809,12 @@
   .lk-intro{padding:18px 22px 0;color:var(--muted);font-size:14px;line-height:1.7;}
   .lk-intro b{color:var(--text-2);font-weight:400;}
   .lk-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));}
-  .lk-pick-t{padding:20px 22px 0;font-size:14px;color:var(--text-2);}
-  .fp-grid.lk-pick{padding-top:10px;}
-  .lk-pick-file{display:flex;align-items:center;gap:10px;padding:22px;color:var(--muted);font-size:14px;}
+  .lk-others{margin-top:14px;border-top:1px solid var(--line-soft);}
+  .lk-others-t{padding:20px 22px 0;font-size:14px;color:var(--text);}
+  .lk-others-t span{color:var(--muted);margin-left:8px;}
+  .lk-from{color:var(--text-2);}
+  .lk-get{display:none;}
+  .lk-card:hover .lk-get{display:block;}
   .lk-card.on{border-color:#5a5a5a;}
   .lk-on{position:absolute;left:8px;top:8px;font-size:14px;line-height:1;padding:4px 8px;border-radius:5px;background:#f0f0f0;color:#131313;}
   .lk-noimg{color:var(--muted-2);display:flex;}
