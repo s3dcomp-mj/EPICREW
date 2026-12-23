@@ -1408,6 +1408,9 @@
   .db-bar .trk{grid-column:1/-1;height:6px;border-radius:3px;}
   .trk i{display:block;height:100%;border-radius:inherit;background:var(--text-2);}
   .db-task{color:var(--muted);font-size:14px;}
+  .db-credit{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:32px;align-items:center;padding:18px 20px;border-radius:12px;background:var(--panel-2);}
+  .db-credit .db-stat{padding:0;}
+  .db-note{margin-top:9px;color:var(--muted-2);font-size:14px;}
   .db-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;}
   .db-tabs button{height:32px;padding:0 13px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-family:inherit;font-size:14px;cursor:pointer;}
   .db-tabs button.on{background:var(--panel-2);color:var(--text);border-color:var(--accent);}
@@ -1423,7 +1426,7 @@
   .db-mini{display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:center;margin-top:5px;color:var(--muted-2);}
   .db-none{color:var(--muted-2);font-size:14px;}
   @container (max-width:900px){ .db-two{grid-template-columns:minmax(0,1fr);} }
-  @container (max-width:640px){ .db-stats{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 0;} .db-stat:nth-child(3n+1){border-left-color:transparent;} .db-head .db-pic{width:150px;} }
+  @container (max-width:640px){ .db-credit{grid-auto-flow:row;gap:18px;} .db-stats{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 0;} .db-stat:nth-child(3n+1){border-left-color:transparent;} .db-head .db-pic{width:150px;} }
   @container (max-width:480px){ .db-cont{grid-template-columns:minmax(0,1fr);} }
   .pp-cast{display:flex;flex-wrap:wrap;gap:7px;margin-top:0;}
   /* ===== 4-섹션 세로 레이아웃 ===== */

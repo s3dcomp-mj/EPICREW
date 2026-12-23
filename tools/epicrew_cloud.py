@@ -25,6 +25,13 @@
   python3 tools/epicrew_cloud.py task <id>              # 할 일 전체: guide(지침) · prompt(입력) · output(결과 형식)
   python3 tools/epicrew_cloud.py task-done <id> <file>  # 결과 JSON 파일을 넣고 완료 표시 → 앱이 자동으로 작품에 넣음
   python3 tools/epicrew_cloud.py task-fail <id> <이유>   # 처리할 수 없을 때 이유와 함께 실패 표시
+  python3 tools/epicrew_cloud.py task-done <id> <file> --credits <크레딧 file>   # 그림·영상을 만드느라 Higgsfield 크레딧을 썼으면 함께 적기
+  python3 tools/epicrew_cloud.py credit-add <작품 id> <크레딧 file>   # 할 일 없이(대화에서 바로) 만들며 쓴 크레딧 적기
+  python3 tools/epicrew_cloud.py credits <작품 id>       # 작품에 적힌 크레딧 합계
+  ★ 크레딧: 작품에 쓰려고 만든 것은 버린 것·다시 만든 것까지 모두 적는다(대시보드의 '크레딧' 칸에 보임).
+    file = [{"id": "생성 job id", "n": 쓴 크레딧, "kind": "image|video|audio", "docId": "", "sceneId": "", "ts": 밀리초}] — id·n·kind 필수.
+    docId·sceneId는 장면을 알 때만(할 일이면 그 할 일의 장면이 기본값, 장면과 상관없으면 "sceneId": ""). 같은 id는 두 번 적어도 한 번만 센다.
+    쓴 크레딧은 Higgsfield transactions에서 만든 시각이 같은 줄을 본다(돌려받은 실패분은 빼기). 짐작한 값은 "approx": true.
   처리 순서: tasks --full → 할 일마다 guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → 하나씩 task-done.
   memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), scenes(장면 분석, 결과=장면 배열),
   split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}] — 항목에 "(프롬프트 새로 쓰기)" 표시가 있는 컷은 바뀐 컷 내용으로 영어 그림 프롬프트를 먼저 새로 쓰고 그걸로 그린 뒤 "prompt"도 함께 넣음),
@@ -79,6 +86,8 @@ from datetime import datetime, timezone
 
 TABLE, PIDX_KEY, PDATA_PREFIX = "epicrew_kv", "epicrew_projects.v1", "epicrew_project."
 TASK_PREFIX = "epicrew_task."
+CREDIT_PREFIX = "__credits."   # __credits.<작품 id>.<묶음>. "__"로 시작하는 키는 앱의 자동 동기화가 건드리지 않아 작품 저장과 부딪히지 않는다
+CREDIT_KINDS = ("image", "video", "audio")
 BUCKET = "epicrew"
 CUT_KEYS = ("number", "shot", "camera", "description", "dialogue", "audio", "duration", "prompt")
 NOTE_CUT_FIELDS = ("imgPrompt", "prompt", "description", "shot", "camera", "dialogue", "audio", "duration")
@@ -427,10 +436,49 @@ def print_task(t):
               "허락받으면 그 컷 결과 항목에 \"confirmed\": true. 확인 안 된 잠긴 컷 결과는 앱이 넣지 않고 건너뜀.\n" + "\n".join(lines))
     print("\n## 입력(prompt)\n" + (t.get("prompt") or ""))
     print("\n## 결과 형식(output)\n" + (t.get("output") or ""))
+    print("\n## 크레딧\nHiggsfield로 그림·영상·소리를 만들었으면 task-done에 --credits <file> 로 쓴 크레딧을 함께 적을 것(형식은 도구 설명의 ★ 크레딧).")
     if t.get("kind") == "note" and "cuts" not in (t.get("guide") or ""):
         print("\n## 컷 반영(옛 앱에서 담긴 요청에도 적용)\n" + NOTE_CUTS_HINT)
     if t.get("kind") == "note" and "그림도 바꿀지" not in (t.get("guide") or ""):
         print("\n## 그림도 바꿀지 묻기(옛 앱에서 담긴 요청에도 적용)\n" + NOTE_IMG_HINT)
+
+
+def load_credits(path, t=None):
+    """크레딧 기록 파일을 읽어 확인한다. t(할 일)가 있으면 그 장면을 기본값으로 넣는다."""
+    arr = json.load(open(path, encoding="utf-8"))
+    if not isinstance(arr, list) or not arr:
+        sys.exit('크레딧 기록은 [{"id": "job id", "n": 1, "kind": "image"}, ...] 배열이어야 합니다.')
+    out = []
+    for i, x in enumerate(arr):
+        n = x.get("n") if isinstance(x, dict) else None
+        if isinstance(n, bool) or not isinstance(n, (int, float)) or n < 0 or not str(x.get("id") or "").strip() or x.get("kind") not in CREDIT_KINDS:
+            sys.exit(f"크레딧 {i + 1}번째 항목에는 id, n(0 이상 숫자), kind({'/'.join(CREDIT_KINDS)})가 있어야 합니다.")
+        r = {"id": str(x["id"]).strip(), "n": n, "kind": x["kind"], "ts": x.get("ts") or int(time.time() * 1000)}
+        for k in ("docId", "sceneId"):
+            v = x[k] if k in x else (t or {}).get(k)
+            if v:
+                r[k] = v
+        if x.get("approx"):
+            r["approx"] = True
+        out.append(r)
+    return out
+
+
+def save_credits(pid, rows, batch=None):
+    """한 번 적을 때마다 새 키에 넣는다. 여러 대화가 동시에 적어도 서로 덮어쓰지 않는다."""
+    if not any(it.get("id") == pid for it in (json.loads(get(PIDX_KEY) or "null") or {"items": []})["items"]):
+        sys.exit(f"작품 {pid} 를 찾을 수 없어 크레딧을 적지 않았습니다.")
+    put(f"{CREDIT_PREFIX}{pid}.{batch or new_id()}", json.dumps(rows, ensure_ascii=False))
+    print(f"크레딧 {sum(x['n'] for x in rows):g}을(를) 적었습니다({len(rows)}건).")
+
+
+def show_credits(pid):
+    rows = {}
+    for r in http("GET", f"/rest/v1/{TABLE}?select=value&key=like.{urllib.parse.quote(CREDIT_PREFIX + pid, safe='')}.*") or []:
+        rows.update({x["id"]: x for x in json.loads(r["value"])})
+    print(f"합계 {sum(x['n'] for x in rows.values()):g} ({len(rows)}건)")
+    for k in CREDIT_KINDS:
+        print(f"  {k}: {sum(x['n'] for x in rows.values() if x['kind'] == k):g}")
 
 
 def main(a):
@@ -473,10 +521,17 @@ def main(a):
             sys.exit(f"이 할 일은 '{t.get('status')}' 상태입니다(대기 중인 것만 처리). draft면 사용자가 아직 전달하지 않은 것입니다.")
         res = json.load(open(a[2], encoding="utf-8"))
         n = check_result(t, res)
+        credits = load_credits(a[a.index("--credits") + 1], t) if "--credits" in a else None
         upload_vids(res)
         t.update({"status": "done", "result": res, "doneAt": int(time.time() * 1000), "error": None})
         put(TASK_PREFIX + t["id"], json.dumps(t, ensure_ascii=False))
         print(f"완료 표시했습니다: {t.get('title')}" + (f" ({n}개)" if n else "") + " — 앱이 열려 있으면 곧 자동으로 들어갑니다.")
+        if credits:
+            save_credits(t["projectId"], credits, t["id"])
+    elif cmd == "credit-add":
+        save_credits(a[1], load_credits(a[2]))
+    elif cmd == "credits":
+        show_credits(a[1])
     elif cmd == "task-fail":
         t = load_task(a[1])
         t.update({"status": "failed", "error": " ".join(a[2:]) or "처리하지 못했습니다.", "doneAt": int(time.time() * 1000)})
