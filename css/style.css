@@ -2582,10 +2582,13 @@ html[data-theme=light] .scene .no{background:#dcdcd7;border-color:#c9c9c4;}
 .slist .sl-n{flex:none;color:var(--muted);white-space:nowrap;}
 @container (max-width:430px){ .slist .sl-who{visibility:hidden;} }
 
-/* 3D로 잡기 (js/previz.js, 영상 생성 캔버스의 3D 가이드 칸) */
+/* 3D Previz (js/previz.js, 영상 생성 캔버스의 3D 가이드 칸) */
 .vg-cut>video{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block;pointer-events:none;}
-.vg-3d{position:absolute;right:7px;bottom:7px;height:24px;padding:0 8px;border:0;border-radius:6px;background:#f0f0f0;color:#121212;font-size:14px;line-height:24px;}
+.vg-3d{position:absolute;right:7px;bottom:7px;height:24px;padding:0 7px;display:flex;align-items:center;gap:4px;white-space:nowrap;border:0;border-radius:6px;background:#f0f0f0;color:#121212;font-size:14px;line-height:24px;}
 .vg-3d:hover{background:#fff;}
+.vg-cut:not(.vg-g3) .vg-3d{left:7px;right:auto;top:7px;bottom:auto;}   /* 아래에 두면 컷 번호·길이와 겹친다 */
+#vg-board .vg-3d svg{position:static;width:15px;height:15px;flex:none;}
+#vg-board .vg-3d svg path{stroke:currentColor;stroke-width:2;}
 span.vg-port,span.vg-in{pointer-events:none;}
 .g3{height:100%;display:flex;flex-direction:column;}
 .g3-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-soft);}
