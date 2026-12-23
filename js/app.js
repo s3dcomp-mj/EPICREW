@@ -4398,6 +4398,27 @@
     return '<div class="db-bar"><span class="k">'+label+'</span><span class="v">'+n+' / '+all+unit+'</span><span class="trk"><i style="width:'+n/all*100+'%"></i></span></div>';
   }
   function dashPic(svg){ return svg?'<img loading="lazy" draggable="false" src="'+frameDataURI(svg)+'" alt="">':'<i>그림 없음</i>'; }
+  /* 크레딧: Claude가 그림·영상을 만들며 쓴 Higgsfield 크레딧. Claude가 tools/epicrew_cloud.py로 클라우드 __credits.<작품 id>.<묶음> 에 적고,
+     앱은 읽기만 한다("__" 키는 자동 동기화 대상이 아니라 작품 저장과 부딪히지 않는다). 줄 = {id,n,kind:"image"|"video"|"audio",ts,docId?,sceneId?,approx?} */
+  const dashCr={};   // 작품 id → {at, rows}. 다시 그릴 때 깜빡이지 않게 기억해 둔다
+  function dashCredits(){
+    const pid=curProjectId, c=dashCr[pid]||(dashCr[pid]={at:0,rows:[]});
+    if(ctOn()&&Date.now()-c.at>20000){ c.at=Date.now();
+      Cloud.kvList("__credits."+pid+".").then(list=>{ const by={}, was=JSON.stringify(c.rows);
+        list.forEach(r=>{ try{ JSON.parse(r.value).forEach(x=>{ if(x&&x.id&&x.n>0)by[x.id]=x; }); }catch(_){} });   // 같은 생성은 한 번만 센다
+        c.rows=Object.values(by); if(pid===curProjectId&&pgShown("planpage")&&JSON.stringify(c.rows)!==was)renderDash(); }).catch(()=>{}); }
+    return c.rows;
+  }
+  function dashNum(n){ return (Math.round(n*10)/10).toLocaleString("ko-KR"); }
+  function dashCreditHTML(rows){
+    const all=rows.reduce((n,x)=>n+x.n,0), day=ts=>{ const d=new Date(ts); return (d.getMonth()+1)+"월 "+d.getDate()+"일"; };
+    const bar=(k,l)=>{ const n=rows.reduce((n,x)=>n+(x.kind===k?x.n:0),0);
+      return n?'<div class="db-bar"><span class="k">'+l+'</span><span class="v">'+dashNum(n)+'</span><span class="trk"><i style="width:'+n/all*100+'%"></i></span></div>':''; };
+    const old=rows.filter(x=>x.approx).map(x=>x.ts);
+    return '<div class="db-h">크레딧</div><div class="db-credit"><div class="db-stat"><b>'+dashNum(all)+'</b><span>Higgsfield에서 쓴 크레딧</span></div>'+
+      bar("image","그림")+bar("video","영상")+bar("audio","소리")+'</div>'+
+      '<div class="db-note">'+day(Math.min(...rows.map(x=>x.ts)))+'부터 센 숫자예요.'+(old.length?' '+day(Math.max(...old))+'까지는 기록을 보고 나눈 대략의 숫자예요.':'')+'</div>';
+  }
   function renderDash(){
     dashSig=dashTaskSig();
     const docs=dashDocs(), cw=cutWord(), noVid=!!fmt().noVideo;
@@ -4426,12 +4447,14 @@
       dashBar("인물·장소 그림",as.filter(x=>x.img||x.svg).length,as.length,"")+
       (tk.draft||tk.wait?'<div class="db-task">'+[tk.wait?"Claude가 하는 중 "+tk.wait+"개":"",tk.draft?"보낼 일 "+tk.draft+"개":""].filter(Boolean).join(" · ")+'</div>':'');
     $("#db-prog").innerHTML=prog?'<div class="db-h">진행 상황</div><div class="db-bars">'+prog+'</div>':"";
+    const cr=dashCredits(), cb=$("#db-credit"); cb.hidden=!cr.length; cb.innerHTML=cr.length?dashCreditHTML(cr):"";
+    const crOf=r=>cr.reduce((n,x)=>n+(x.sceneId===r.sc.id&&(!x.docId||x.docId===r.d.id)?x.n:0),0);
     // 장면별 진행. 시나리오가 여럿이면 하나씩 골라 본다
     const show=docs.find(d=>d.id===dashDoc)||docs.find(d=>d.id===activeId)||docs[0], mine=rows.filter(r=>r.d===show);
     const box=$("#db-scenes"); box.hidden=!rows.length;
     box.innerHTML='<div class="db-h">장면 <span>'+mine.length+'</span></div>'+(docs.length>1?'<div class="db-tabs">'+docs.map(d=>'<button class="'+(d===show?"on":"")+'" data-dbdoc="'+fpA(d.id)+'">'+esc(epLabel(d))+'</button>').join("")+'</div>':'')+
       (mine.length?'<div class="db-grid big">'+mine.map(r=>'<div class="db-card"><span class="db-pic">'+dashPic(r.img)+'</span><span class="db-t"><em>'+scNo(r.sc.number)+'</em>'+esc(stripSlug(r.sc.title))+'</span>'+
-        '<span class="db-s">'+(r.cuts?cw+' '+r.cuts+(noVid?'':' · '+dashSecTxt(r.sec)):cw+' 없음')+'</span>'+
+        '<span class="db-s">'+(r.cuts?cw+' '+r.cuts+(noVid?'':' · '+dashSecTxt(r.sec)):cw+' 없음')+(crOf(r)?' · 크레딧 '+dashNum(crOf(r)):'')+'</span>'+
         '<span class="db-mini"><span>그림 '+r.pic+'/'+r.cuts+'</span><span class="trk"><i style="width:'+(r.cuts?r.pic/r.cuts*100:0)+'%"></i></span></span>'+
         (noVid?'':'<span class="db-mini"><span>영상 '+r.vid+'/'+r.cuts+'</span><span class="trk"><i style="width:'+(r.cuts?r.vid/r.cuts*100:0)+'%"></i></span></span>')+'</div>').join("")+'</div>'
       :'<div class="db-none">아직 장면이 없어요.</div>');
