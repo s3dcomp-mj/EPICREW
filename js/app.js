@@ -8661,7 +8661,7 @@
      - 선은 ComfyUI처럼 잡아끌어 뗀다: 다른 칸에 놓으면 옮겨 잇고 빈 곳에 놓으면 끊는다. 선 이름은 "c:컷cid:칸id"(컷→영상), "v:칸id"(영상→완성 장면).
        n.out===false면 완성 장면에서 뺀 칸이다. 고칠 때 다른 칸이 저절로 움직이지 않게 지금 자리를 저장해 둔다(vgPin).
      - 보는 자리(vgViews: 장면마다 x·y·배율)와 되돌리기(vgUndos)는 저장하지 않는다. 고른 것(vgSel)은 "c:컷cid" · "n:칸id" · "f"(완성 장면). */
-  const VG_CW=184, VG_NW=344, VG_FW=296, VG_CX=32, VG_NX=350, VG_FX=782, VG_TOP=28, VG_W=1110, VG_G3=VG_CW+64;
+  const VG_CW=184, VG_NW=344, VG_FW=296, VG_CX=32, VG_NX=350, VG_FX=782, VG_TOP=28, VG_W=1110, VG_G3=VG_CW+64, VG_GAP=46;   // VG_GAP = 컷 사이 간격(그림 아래 3D Previz 버튼 자리 포함)
   var vgOpen="", vgViews={}, vgUndos={}, vgSel=new Set(), vgDrag=null, vgPos=null, vgLate={}, vgSig="";
   // 할 일이 담기거나 끝나거나 지워지면 영상 칸의 표시(담김·맡김·완성)를 맞춘다
   function vgTasksChanged(){ if(mpView!=="video")return; const k=ctasks.map(t=>t.id+t.status).join(); if(k===vgSig)return;
@@ -8677,7 +8677,7 @@
       if(vids.length){ run=null; nodes.push({id:"n"+c.cid,cuts:[c.cid],vids,sel:c.vidSel}); return; }
       if(c.off)return;
       if(!run)nodes.push(run={id:"n"+c.cid,cuts:[],vids:[]}); run.cuts.push(c.cid); });
-    return {v:1,nodes,pos:{}};
+    return {v:1,cf:1,nodes,pos:{}};
   }
   // 보기용. arr에서 지워진 컷은 빼고 컷 순서대로 맞춘다. edit=true면 장면에 저장할 그래프로 만든다.
   function vgGet(sc,arr,edit){
@@ -8729,8 +8729,11 @@
 
   function vgLayout(sc,g,arr){
     const shown=vgShown(g,arr), r=frameAspect(sc).r, ch=Math.round(Math.max(104,Math.min(170,VG_CW/r))), cp={}, np={}, gp={};
-    const put=shown.filter(c=>g.pos[c.cid]), base=put.length?Math.max(...put.map(c=>g.pos[c.cid][1]))+ch+16:VG_TOP; let k=0;   // 나중에 생긴 컷은 맨 아래에
-    shown.forEach(c=>{ const p=g.pos[c.cid]; cp[c.cid]=p?{x:p[0],y:p[1]}:{x:VG_CX,y:base+(k++)*(ch+16)}; });
+    // 3D Previz 버튼이 그림 아래로 오기 전(2026-12-23)에 저장한 자리는 간격이 좁다 → 한 번만 아래로 벌린다(cf = 벌렸음)
+    if(!g.cf){ g.cf=1; const done=[]; shown.filter(c=>g.pos[c.cid]).sort((a,b)=>g.pos[a.cid][1]-g.pos[b.cid][1]).forEach(c=>{ const p=g.pos[c.cid], y0=p[1];
+      done.forEach(q=>{ if(Math.abs(q[0]-p[0])<VG_CW&&p[1]<q[1]+ch+VG_GAP)p[1]=q[1]+ch+VG_GAP; }); done.push(p); if(g.gp[c.cid])g.gp[c.cid][1]+=p[1]-y0; }); }
+    const put=shown.filter(c=>g.pos[c.cid]), base=put.length?Math.max(...put.map(c=>g.pos[c.cid][1]))+ch+VG_GAP:VG_TOP; let k=0;   // 나중에 생긴 컷은 맨 아래에
+    shown.forEach(c=>{ const p=g.pos[c.cid]; cp[c.cid]=p?{x:p[0],y:p[1]}:{x:VG_CX,y:base+(k++)*(ch+VG_GAP)}; });
     shown.filter(g3Has).forEach(c=>{ const p=g.gp[c.cid], q=cp[c.cid]; gp[c.cid]=p?{x:p[0],y:p[1]}:{x:q.x+VG_G3,y:q.y}; });
     const nx=VG_NX+(Object.keys(gp).length?VG_G3:0);
     let low=VG_TOP; const ord=vgOrder(g,arr);
@@ -8765,7 +8768,7 @@
     v.x=x-(x-v.x)*z/v.z; v.y=y-(y-v.y)*z/v.z; v.z=z; v.auto=false; vgApply(); }
   // 캔버스 위 모든 칸의 네모 [이름, x, y, 폭, 높이]
   function vgRects(){ const P=vgPos, b=$("#vg-board"), h=q=>{ const e=b.querySelector(q); return e?e.offsetHeight:110; };
-    return Object.keys(P.cp).map(k=>["c:"+k,P.cp[k].x,P.cp[k].y,VG_CW,P.ch]).concat(Object.keys(P.gp).map(k=>["g:"+k,P.gp[k].x,P.gp[k].y,VG_CW,P.ch]),Object.keys(P.np).map(k=>["n:"+k,P.np[k].x,P.np[k].y,VG_NW,h('[data-vn="'+k+'"]')]),[["f",P.fin.x,P.fin.y,VG_FW,h("#vg-fin")]]); }
+    return Object.keys(P.cp).map(k=>["c:"+k,P.cp[k].x,P.cp[k].y,VG_CW,P.ch+(P.gp[k]?0:29)]).concat(Object.keys(P.gp).map(k=>["g:"+k,P.gp[k].x,P.gp[k].y,VG_CW,P.ch]),Object.keys(P.np).map(k=>["n:"+k,P.np[k].x,P.np[k].y,VG_NW,h('[data-vn="'+k+'"]')]),[["f",P.fin.x,P.fin.y,VG_FW,h("#vg-fin")]]); }
   function vgFit(){ const s=$("#vg-scroll"); if(!s)return; const a=vgRects(), x=Math.min(...a.map(r=>r[1])), y=Math.min(...a.map(r=>r[2])), w=Math.max(...a.map(r=>r[1]+r[3]))-x, h=Math.max(...a.map(r=>r[2]+r[4]))-y, v=vgView();
     v.z=Math.max(.15,Math.min(1,(s.clientWidth-56)/w,(s.clientHeight-56)/h)); v.x=(s.clientWidth-w*v.z)/2-x*v.z; v.y=(s.clientHeight-h*v.z)/2-y*v.z; v.auto=false; vgApply(); }
   function vgPaintSel(){ const b=$("#vg-board"); if(!b)return; vgSel.forEach(k=>{ if(!b.querySelector('[data-k="'+k+'"]'))vgSel.delete(k); }); b.querySelectorAll("[data-k]").forEach(e=>e.classList.toggle("sel",vgSel.has(e.dataset.k))); }
