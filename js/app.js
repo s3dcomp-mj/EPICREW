@@ -8592,13 +8592,15 @@
     const sc=scenes.find(x=>x.id===stId)||scenes[0]; if(sc)stId=sc.id; markRow();
   }
 
-  /* ----- 3D로 잡기 (2026-12-22) -----
+  /* ----- 3D Previz (2026-12-22, 처음 이름은 '3D로 잡기') -----
      영상 생성 캔버스의 컷에서 여는 3D 화면(js/previz.js). 저장하면 컷과 영상 사이에 '3D 가이드' 칸이 생기고, 맡길 때 함께 간다.
      - 컷에 저장: c.pv={data(3D 장면), img(첫 화면 그림 mid), vid(가이드 영상 mid), type, size, dur, ts, old}. 고치는 대로 data만 저장되고,
        img·vid는 '이 컷에 저장'을 눌러야 생긴다. old = 저장한 뒤 3D를 더 고쳤음. 칸 자리는 sc.vg.gp={cid:[x,y]}.
      - three.js가 커서(약 560KB) 처음 열 때만 불러온다. */
   var g3=null;   // 열려 있는 3D 화면 {pid,sid,cid,pv,dur,busy}
   const G3_COL={"#e2a51c":"노란색(yellow)","#d5d9dc":"흰색(white)","#2f64c9":"파란색(blue)","#3f9f63":"초록색(green)","#c9473d":"빨간색(red)","#8a5cc7":"보라색(purple)","#d97a35":"주황색(orange)","#3aa6a6":"청록색(teal)"};
+  // 직육면체 아이콘
+  const G3_IC='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9.5 14 12.5v8L2.5 17.5zM2.5 9.5 10 4.5l11.5 3L14 12.5M21.5 7.5v8L14 20.5"/></svg>';
   const G3_RULE="\n\n[3D 가이드] 사용자가 앱에서 3D로 직접 잡은 구도와 움직임이다. 컷 그림의 구도와 다르면 3D 가이드를 따른다.\n"+
     "- 그대로 지킬 것: 인물의 위치·크기·방향·걷는 길, 카메라의 위치·렌즈·움직임, 길이. 쓰지 않을 것: 마네킹·회색 벽·상자의 생김새(생김새는 시트와 컷 그림에서 가져온다).\n"+
     "- 만드는 법: 먼저 '3D 첫 화면'의 구도에 시트와 컷 그림의 생김새를 입힌 완성 그림을 만든다. 그 그림과 시트는 참고 이미지로, 가이드 영상은 참고 영상(video reference)으로 넣어 영상을 만든다. "+
@@ -8621,7 +8623,7 @@
     if(pid!==curProjectId||mpView!=="video"||vdScene!==x.sc.id)return;
     if(!window.Previz||!window.THREE){ toast("3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",true); return; }
     g3Drop(); vdStop(); const all=assetNames(x.sc.characters), txt=(c.description||"")+(c.dialogue||""), some=all.filter(n=>txt.includes(n)), dur=Math.min(30,vdDur(c)), d=c.pv&&c.pv.data?Object.assign({},c.pv.data,{dur}):null;
-    $("#mpage").innerHTML='<div class="g3"><div class="g3-head"><button class="btn" data-g3close="1">‹ 돌아가기</button><span class="vg-t">'+scNo(x.sc.number)+' '+cutNo(c.number)+' · 3D로 잡기</span><span class="grow"></span><button class="btn g3-save" data-g3save="1">이 컷에 저장</button></div><div id="g3-box"></div></div>';
+    $("#mpage").innerHTML='<div class="g3"><div class="g3-head"><button class="btn" data-g3close="1">‹ 돌아가기</button><span class="vg-t">'+scNo(x.sc.number)+' '+cutNo(c.number)+' · 3D Previz</span><span class="grow"></span><button class="btn g3-save" data-g3save="1">이 컷에 저장</button></div><div id="g3-box"></div></div>';
     g3={pid,sid:x.sc.id,cid,dur};
     try{ g3.pv=Previz.mount($("#g3-box"),d,{ratio:frameAspect(x.sc).r,dur,names:some.length?some:all,onChange:n=>{ const k=g3Cut(); if(!k)return; k.pv=Object.assign(k.pv||{},{data:n}); if(k.pv.img)k.pv.old=true; persistLocal(); }}); }
     catch(e){ console.warn("[3D]",e); g3=null; renderVideo(); toast("이 브라우저에서는 3D 화면을 열 수 없어요. 크롬이나 엣지에서 열어 주세요.",true); }
@@ -8659,7 +8661,7 @@
      - 선은 ComfyUI처럼 잡아끌어 뗀다: 다른 칸에 놓으면 옮겨 잇고 빈 곳에 놓으면 끊는다. 선 이름은 "c:컷cid:칸id"(컷→영상), "v:칸id"(영상→완성 장면).
        n.out===false면 완성 장면에서 뺀 칸이다. 고칠 때 다른 칸이 저절로 움직이지 않게 지금 자리를 저장해 둔다(vgPin).
      - 보는 자리(vgViews: 장면마다 x·y·배율)와 되돌리기(vgUndos)는 저장하지 않는다. 고른 것(vgSel)은 "c:컷cid" · "n:칸id" · "f"(완성 장면). */
-  const VG_CW=184, VG_NW=344, VG_FW=296, VG_CX=32, VG_NX=350, VG_FX=782, VG_TOP=28, VG_W=1110, VG_G3=VG_CW+64;
+  const VG_CW=184, VG_NW=344, VG_FW=296, VG_CX=32, VG_NX=350, VG_FX=782, VG_TOP=28, VG_W=1110, VG_G3=VG_CW+64, VG_GAP=46;   // VG_GAP = 컷 사이 간격(그림 아래 3D Previz 버튼 자리 포함)
   var vgOpen="", vgViews={}, vgUndos={}, vgSel=new Set(), vgDrag=null, vgPos=null, vgLate={}, vgSig="";
   // 할 일이 담기거나 끝나거나 지워지면 영상 칸의 표시(담김·맡김·완성)를 맞춘다
   function vgTasksChanged(){ if(mpView!=="video")return; const k=ctasks.map(t=>t.id+t.status).join(); if(k===vgSig)return;
@@ -8675,7 +8677,7 @@
       if(vids.length){ run=null; nodes.push({id:"n"+c.cid,cuts:[c.cid],vids,sel:c.vidSel}); return; }
       if(c.off)return;
       if(!run)nodes.push(run={id:"n"+c.cid,cuts:[],vids:[]}); run.cuts.push(c.cid); });
-    return {v:1,nodes,pos:{}};
+    return {v:1,cf:1,nodes,pos:{}};
   }
   // 보기용. arr에서 지워진 컷은 빼고 컷 순서대로 맞춘다. edit=true면 장면에 저장할 그래프로 만든다.
   function vgGet(sc,arr,edit){
@@ -8727,8 +8729,11 @@
 
   function vgLayout(sc,g,arr){
     const shown=vgShown(g,arr), r=frameAspect(sc).r, ch=Math.round(Math.max(104,Math.min(170,VG_CW/r))), cp={}, np={}, gp={};
-    const put=shown.filter(c=>g.pos[c.cid]), base=put.length?Math.max(...put.map(c=>g.pos[c.cid][1]))+ch+16:VG_TOP; let k=0;   // 나중에 생긴 컷은 맨 아래에
-    shown.forEach(c=>{ const p=g.pos[c.cid]; cp[c.cid]=p?{x:p[0],y:p[1]}:{x:VG_CX,y:base+(k++)*(ch+16)}; });
+    // 3D Previz 버튼이 그림 아래로 오기 전(2026-12-23)에 저장한 자리는 간격이 좁다 → 한 번만 아래로 벌린다(cf = 벌렸음)
+    if(!g.cf){ g.cf=1; const done=[]; shown.filter(c=>g.pos[c.cid]).sort((a,b)=>g.pos[a.cid][1]-g.pos[b.cid][1]).forEach(c=>{ const p=g.pos[c.cid], y0=p[1];
+      done.forEach(q=>{ if(Math.abs(q[0]-p[0])<VG_CW&&p[1]<q[1]+ch+VG_GAP)p[1]=q[1]+ch+VG_GAP; }); done.push(p); if(g.gp[c.cid])g.gp[c.cid][1]+=p[1]-y0; }); }
+    const put=shown.filter(c=>g.pos[c.cid]), base=put.length?Math.max(...put.map(c=>g.pos[c.cid][1]))+ch+VG_GAP:VG_TOP; let k=0;   // 나중에 생긴 컷은 맨 아래에
+    shown.forEach(c=>{ const p=g.pos[c.cid]; cp[c.cid]=p?{x:p[0],y:p[1]}:{x:VG_CX,y:base+(k++)*(ch+VG_GAP)}; });
     shown.filter(g3Has).forEach(c=>{ const p=g.gp[c.cid], q=cp[c.cid]; gp[c.cid]=p?{x:p[0],y:p[1]}:{x:q.x+VG_G3,y:q.y}; });
     const nx=VG_NX+(Object.keys(gp).length?VG_G3:0);
     let low=VG_TOP; const ord=vgOrder(g,arr);
@@ -8763,7 +8768,7 @@
     v.x=x-(x-v.x)*z/v.z; v.y=y-(y-v.y)*z/v.z; v.z=z; v.auto=false; vgApply(); }
   // 캔버스 위 모든 칸의 네모 [이름, x, y, 폭, 높이]
   function vgRects(){ const P=vgPos, b=$("#vg-board"), h=q=>{ const e=b.querySelector(q); return e?e.offsetHeight:110; };
-    return Object.keys(P.cp).map(k=>["c:"+k,P.cp[k].x,P.cp[k].y,VG_CW,P.ch]).concat(Object.keys(P.gp).map(k=>["g:"+k,P.gp[k].x,P.gp[k].y,VG_CW,P.ch]),Object.keys(P.np).map(k=>["n:"+k,P.np[k].x,P.np[k].y,VG_NW,h('[data-vn="'+k+'"]')]),[["f",P.fin.x,P.fin.y,VG_FW,h("#vg-fin")]]); }
+    return Object.keys(P.cp).map(k=>["c:"+k,P.cp[k].x,P.cp[k].y,VG_CW,P.ch+(P.gp[k]?0:29)]).concat(Object.keys(P.gp).map(k=>["g:"+k,P.gp[k].x,P.gp[k].y,VG_CW,P.ch]),Object.keys(P.np).map(k=>["n:"+k,P.np[k].x,P.np[k].y,VG_NW,h('[data-vn="'+k+'"]')]),[["f",P.fin.x,P.fin.y,VG_FW,h("#vg-fin")]]); }
   function vgFit(){ const s=$("#vg-scroll"); if(!s)return; const a=vgRects(), x=Math.min(...a.map(r=>r[1])), y=Math.min(...a.map(r=>r[2])), w=Math.max(...a.map(r=>r[1]+r[3]))-x, h=Math.max(...a.map(r=>r[2]+r[4]))-y, v=vgView();
     v.z=Math.max(.15,Math.min(1,(s.clientWidth-56)/w,(s.clientHeight-56)/h)); v.x=(s.clientWidth-w*v.z)/2-x*v.z; v.y=(s.clientHeight-h*v.z)/2-y*v.z; v.auto=false; vgApply(); }
   function vgPaintSel(){ const b=$("#vg-board"); if(!b)return; vgSel.forEach(k=>{ if(!b.querySelector('[data-k="'+k+'"]'))vgSel.delete(k); }); b.querySelectorAll("[data-k]").forEach(e=>e.classList.toggle("sel",vgSel.has(e.dataset.k))); }
@@ -8787,7 +8792,7 @@
         (todo.length?'<button class="btn vg-ask" data-vgaskall="1">✦ '+todo.length+'개 AI에게 맡기기</button>':'')+'</div></div>'+
       '<div class="vg-body"><div id="vg-scroll" data-sc="'+sc.id+'"><div id="vg-board">'+
         '<svg aria-hidden="true"><g id="vg-ws"></g><path class="w2"/></svg><div id="vg-xs"></div><div id="vg-tip" hidden></div><div id="vg-lasso" hidden></div>'+
-        shown.map(c=>'<div class="vg-cut" data-vc="'+c.cid+'" data-k="c:'+c.cid+'" title="'+fpA(c.description||"")+'" style="'+at(P.cp[c.cid],VG_CW)+';height:'+P.ch+'px">'+vdPicHTML(c)+'<span class="vg-tag">'+cutNo(c.number)+' · '+vdDur(c)+'초</span>'+(P.gp[c.cid]?'<span class="vg-port on"><i></i></span>':vgPortHTML(c,linked)+'<button class="vg-3d" data-g3="'+c.cid+'" title="마네킹과 카메라를 놓아 구도와 움직임을 잡아요">'+(c.pv?'3D 이어서':'3D로 잡기')+'</button>')+'<button class="vg-rm" data-vgrm="c:'+c.cid+'" aria-label="'+cutNo(c.number)+' 캔버스에서 빼기" title="캔버스에서 빼기 (스토리보드에는 남아요)">×</button></div>').join("")+
+        shown.map(c=>'<div class="vg-cut" data-vc="'+c.cid+'" data-k="c:'+c.cid+'" title="'+fpA(c.description||"")+'" style="'+at(P.cp[c.cid],VG_CW)+';height:'+P.ch+'px">'+vdPicHTML(c)+'<span class="vg-tag">'+cutNo(c.number)+' · '+vdDur(c)+'초</span>'+(P.gp[c.cid]?'<span class="vg-port on"><i></i></span>':vgPortHTML(c,linked)+'<button class="vg-3d" data-g3="'+c.cid+'" title="'+(c.pv?"잡던 3D를 이어서 해요":"마네킹과 카메라를 놓아 구도와 움직임을 잡아요")+'">'+G3_IC+'3D Previz</button>')+'<button class="vg-rm" data-vgrm="c:'+c.cid+'" aria-label="'+cutNo(c.number)+' 캔버스에서 빼기" title="캔버스에서 빼기 (스토리보드에는 남아요)">×</button></div>').join("")+
         shown.filter(c=>P.gp[c.cid]).map(c=>g3CardHTML(c,at(P.gp[c.cid],VG_CW)+';height:'+P.ch+'px',vgPortHTML(c,linked))).join("")+
         ord.map((n,i)=>vgNodeHTML(x,n,i,at(P.np[n.id],VG_NW))).join("")+
         '<div class="vg-fin" id="vg-fin" data-k="f" style="'+at(P.fin,VG_FW)+'">'+(full.length?full.map((n,i)=>'<button class="vg-in on" data-w="v:'+n.id+'" style="top:'+vgFinY(i,full.length)+'px" tabindex="-1" aria-hidden="true" title="끌어서 떼기"><i></i></button>').join(""):'<span class="vg-in" style="top:100px"><i></i></span>')+'<div class="vg-nh"><span>완성 장면</span><span class="grow"></span><span class="s">'+full.length+'개 · '+vgSec([].concat(...full.map(n=>vgCuts(n,arr))))+'초</span></div>'+

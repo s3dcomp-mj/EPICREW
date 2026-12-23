@@ -1,4 +1,4 @@
-/* 3D로 잡기: 마네킹·상자·카메라를 놓아 컷의 구도와 움직임을 잡는 화면. app.js의 g3Open이 처음 열 때만 불러온다.
+/* 3D Previz: 마네킹·상자·카메라를 놓아 컷의 구도와 움직임을 잡는 화면. app.js의 g3Open이 처음 열 때만 불러온다.
    three.js 0.186(MIT)에서 쓰는 것만 묶은 js/vendor/three-pv.min.js(window.THREE)가 먼저 있어야 한다.
    const pv = Previz.mount(칸, 데이터, {ratio, dur, names, onChange});
    pv.data() 저장할 데이터 · pv.still() 첫 화면 그림 · pv.record(진행) 가이드 영상 · pv.destroy()
