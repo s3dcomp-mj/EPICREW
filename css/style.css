@@ -2366,6 +2366,8 @@ body:not(:has(#sw.show)) #tl{display:none;}
 .tsec{display:flex;align-items:center;min-height:30px;padding:4px 4px 2px 10px;color:var(--muted-2);}
 .tnode.leaf.active::before,.tnode.menu.active::before{background:#262626;}
 .tsub{padding-left:18px;}
+/* 스토리(화 전체 글)와 장면 목록을 줄과 제목으로 나눈다(2026-12-23 사용자: 구분이 안 돼 복잡해 보임) */
+#tree-body .tsec.scs{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line-soft);}
 .tsub.scgo{display:flex;gap:6px;padding:4px 4px 10px 10px;}
 .scgo button{flex:1 1 auto;min-width:0;height:32px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text-2);font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
 .scgo button:hover{background:#1a1a1a;color:var(--text);} .scgo button.active{background:#333;color:var(--text);}
@@ -2396,15 +2398,9 @@ body.vt-on .workspace>.panel:not(#p-tree),body.vt-on .workspace>.gutter:not([dat
 .mp-head .mp-t{color:var(--text);}
 .mp-note{color:var(--muted);}
 .mp-empty{padding:60px 20px;text-align:center;color:var(--muted);line-height:2;}
-.sc-chips{display:flex;flex-wrap:wrap;gap:6px;}
-#sw-chips{padding:10px 16px 0;flex:0 0 auto;}
-#sw-chips:empty{display:none;}
-.mp-wrap .sc-chips{margin-bottom:16px;}
 .sc-chip{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--muted);font-size:14px;}
 .sc-chip:hover{color:var(--text);}
 .sc-chip.on{background:var(--panel-2);border-color:var(--muted-2);color:var(--text);}
-/* 고른 장면은 흰 배경으로 뚜렷하게 */
-.sc-chips .sc-chip.on{background:var(--text);border-color:var(--text);color:var(--bg);}
 #st-prop{flex:1 1 110px;min-width:90px;height:28px;padding:0 6px;border:0;background:transparent;color:var(--text);font:inherit;outline:0;}
 .as2-tabs{display:flex;gap:4px;margin-bottom:12px;}
 /* 영상 생성 (노드 방식) */
