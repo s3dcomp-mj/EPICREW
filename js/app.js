@@ -1363,7 +1363,7 @@
       const showDocs=scenarios.length>1||!!fmt().unit, tip=unitGroupLabel()+" 추가";
       const inDoc=()=>{ const list=curId===activeId?scenes:(scenarios.find(d=>d.id===curId)||{scenes:[]}).scenes, at=atScene[curId];
         return menu("data-nav",[["story","스토리"]])+(list.map(x=>{ const open=x.id===at&&key!=="story";
-          return item('data-goscene="'+fpA(x.id)+'"',false,stripSlug(x.title),scNo(x.number)).replace("tnode leaf","tnode leaf sc"+(open?" open":x.id===at?" at":""))+(open?'<div class="tsub">'+menu("data-nav",[["board","스토리보드"],["video","영상 생성"]])+'</div>':""); }).join("")||none("시나리오에 장면을 쓰면<br>여기에 나와요")); };
+          return item('data-goscene="'+fpA(x.id)+'"',false,stripSlug(x.title),scNo(x.number)).replace("tnode leaf","tnode leaf sc"+(open?" open":x.id===at?" at":""))+(open?'<div class="tsub scgo">'+[["board","스토리보드"],["video","영상 생성"]].map(([k,l])=>'<button class="'+(k===key?"active":"")+'" data-nav="'+k+'">'+l+'</button>').join("")+'</div>':""); }).join("")||none("시나리오에 장면을 쓰면<br>여기에 나와요")); };
       h+=(showDocs?title("스토리"):title("스토리","scn",tip));
       if(!showDocs)h+=inDoc();
       else {
