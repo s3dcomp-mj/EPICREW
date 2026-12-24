@@ -27,7 +27,6 @@
   python3 tools/epicrew_cloud.py task-fail <id> <이유>   # 처리할 수 없을 때 이유와 함께 실패 표시
   python3 tools/epicrew_cloud.py task-done <id> <file> --credits <크레딧 file>   # 그림·영상을 만드느라 Higgsfield 크레딧을 썼으면 함께 적기
   python3 tools/epicrew_cloud.py credit-add <작품 id> <크레딧 file>   # 할 일 없이(대화에서 바로) 만들며 쓴 크레딧 적기
-  python3 tools/epicrew_cloud.py look <작품 id> [--send 1,3]   # 적용 룩의 영문 문장·참고 이미지(아래 ★ 룩 참고 이미지)
   python3 tools/epicrew_cloud.py credits <작품 id>       # 작품에 적힌 크레딧 합계
   ★ 크레딧: 작품에 쓰려고 만든 것은 버린 것·다시 만든 것까지 모두 적는다(대시보드의 '크레딧' 칸에 보임).
     file = [{"id": "생성 job id", "n": 쓴 크레딧, "kind": "image|video|audio", "docId": "", "sceneId": "", "ts": 밀리초}] — id·n·kind 필수.
@@ -67,13 +66,7 @@
       그림을 직접 만들 때(frames SVG, 대화에서 Higgsfield 등)는 컷 imgPrompt 끝에 그 문장을 한 글자도 바꾸지 않고 붙여서 보낸다.
       (작품 JSON: projectMeta.lookId = 적용 룩, projectMeta.looks[].en). 영문이 없으면 한국어를 뜻 그대로 옮긴다.
     [컷에 맞게] 톤앤매너·심도·초점거리 = 기본 방향만(빛의 방향·광원도 컷마다 정하되 위 조명 분위기·대비와 어긋나게 쓰지 않음). 컷마다 시간대·장소·사이즈에 맞춰 그 방향 안에서 영어로 다시 써 imgPrompt 본문에 넣는다.
-  ★ 룩 참고 이미지는 그림 모델에도 함께 넣는다(2026-12-23 사용자 결정, 모든 작품의 기본. 글만으로는 대비·조명이 약하게 나옴):
-    python3 tools/epicrew_cloud.py look <작품 id>             # 적용 룩의 영문 고정 문장 + 참고 이미지 원본을 받아 경로 출력 → Read로 본다
-    python3 tools/epicrew_cloud.py look <작품 id> --send 1,3   # 고른 참고 이미지를 크게 흐려(빛·대비·색만 남김) 올리고 1시간짜리 주소 출력
-        → 그림 모델에 참고 이미지로 넣고(Higgsfield면 media_import_url) 프롬프트 맨 끝에 함께 출력되는 "Use reference image N …" 문장을 붙인다.
-    흐려서 넣으므로 인물·장소·글자·워터마크가 컷에 옮겨 오지 않는다. 원본을 그대로 넣지 않는다.
-    고를 것: 컷의 시간대·밝기와 가장 비슷한 1~2장. 화면 캡처처럼 둘레에 다른 화면(재생 막대 등)이 있으면 --crop 왼쪽,위,오른쪽,아래(0~1)로 그림만 남긴다.
-    인물·장소 시트에는 넣지 않는다. [장면 설정]의 빛이 룩과 다르면(예: 회상 장면의 한낮) 넣지 않고 장면을 따른다.
+  ★ 룩 참고 이미지는 보고 글로만 옮긴다. 그림 모델에 참고 이미지로 넣지 않는다(2026-12-24 사용자 결정: 화면 전체 색온도가 밀림).
   룩의 피할 것: 영문 고정 문장 끝 "Avoid: …" 줄에 들어 있음. 그림 모델에 네거티브 칸이 있으면 그 줄을 거기에 넣어도 됨.
   lookdesc(룩 가이드 '참고 이미지로 설명 써 줘'): lookRefs(그 룩의 참고 이미지)를 Read로 다 본 뒤
   결과={"camera": 카메라·렌즈, "color": 색 처리(로그·필름 스톡 느낌·계조), "texture": 질감(필름 그레인·선명도·빛 번짐),
@@ -392,58 +385,6 @@ def fetch_img(v, name):
     return out
 
 
-LOOK_REF_LINE = ("Use reference image {n} only as a lighting and tone reference: match its overall exposure, contrast, black level, softness of light "
-                 "and color grade. Do not copy its people, place, objects, composition or blur; render this scene in normal detail.")
-
-
-def mood_plate(path, crop=None):
-    """룩 참고 이미지를 크게 흐려 빛·대비·색만 남긴 JPEG으로 만든다(인물·장소·글자·워터마크가 컷에 옮겨 오지 않게)."""
-    from PIL import Image, ImageFilter   # 이 기능에서만 필요
-    im = Image.open(path).convert("RGB")
-    if crop:
-        im = im.crop(tuple(round(v * s) for v, s in zip(crop, (im.width, im.height) * 2)))
-    im.thumbnail((1280, 1280))
-    out = os.path.splitext(path)[0] + "-mood.jpg"
-    im.filter(ImageFilter.GaussianBlur(max(im.size) * 0.02)).save(out, quality=90)
-    return out
-
-
-def upload_signed(path):
-    """그림을 Storage에 올리고(같은 그림은 한 번만 쌓임) 1시간 동안 열리는 주소를 돌려준다."""
-    with open(path, "rb") as f:
-        data = f.read()
-    obj = f"{UID}/{hashlib.sha256(data).hexdigest()[:32]}.jpg"
-    req = urllib.request.Request(f"{BASE}/storage/v1/object/{BUCKET}/{obj}", data=data, method="POST",
-                                 headers={"apikey": KEY, "Authorization": "Bearer " + TOKEN, "Content-Type": "image/jpeg", "x-upsert": "true"})
-    try:
-        urllib.request.urlopen(req, timeout=60).close()
-    except urllib.error.HTTPError as e:
-        sys.exit(f"그림 올리기 실패 {e.code}: {e.read().decode()[:300]}")
-    return BASE + "/storage/v1" + http("POST", f"/storage/v1/object/sign/{BUCKET}/{obj}", {"expiresIn": 3600})["signedURL"]
-
-
-def show_look(pid, send=None, crop=None):
-    meta = (json.loads(get(PDATA_PREFIX + pid) or "null") or {}).get("projectMeta") or {}
-    look = next((x for x in meta.get("looks") or [] if x.get("id") == meta.get("lookId")), None)
-    if not look:
-        print("이 작품에는 적용한 룩이 없습니다.")
-        return
-    refs = look.get("refs") or []
-    if send is None:
-        print(f"룩: {look.get('name')}\n\n## 영문 고정 문장(프롬프트 끝에 그대로)\n{look.get('en') or '(없음 — 한국어를 옮겨 쓸 것)'}")
-        print(f"\n## 한국어 설명\n{look.get('desc') or '(없음)'}\n피할 것: {look.get('avoid') or '(없음)'}\n\n## 참고 이미지 {len(refs)}장")
-    for i, r in enumerate(refs, 1):
-        if send is not None and i not in send:
-            continue
-        path = fetch_img(get("epicrew_media." + r["mid"]) or "", f"look-{look['id']}-{i}.jpg")
-        if send is None or not os.path.isfile(path):
-            print(f"{i}. {path}")
-        else:
-            print(f"{i}. {upload_signed(mood_plate(path, crop))}")
-    if send is not None:
-        print("\n프롬프트 맨 끝에(N = 모델에 넣은 순서):\n" + LOOK_REF_LINE.format(n="N"))
-
-
 def fetch_asset(t, i, f):
     """어셋 파일을 첨부한 할 일(note, target "files")의 파일 하나를 받아 /tmp/epicrew-shots/ 에 저장하고 경로를 돌려준다.
     파일 내용은 할 일에 들어 있지 않고, 클라우드 키 epicrew_media.<mid> 값(epicrew-img: 참조 또는 data:…)에 있다."""
@@ -479,8 +420,6 @@ def print_task(t):
     if refs:
         paths = [fetch_img(v, f"{t['id']}-look-{i + 1}.jpg") for i, v in enumerate(refs)]
         print(f"\n## 룩 가이드 참고 이미지 {len(refs)}장 — 먼저 Read 도구로 열어 볼 것(색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고, 화면비·해상도는 참고하지 않음)\n" + "\n".join(paths))
-    if t.get("kind") in ("frames", "note") and t.get("projectId"):
-        print(f"\n## 그림 모델로 컷 그림을 만들면\n룩 참고 이미지도 함께 넣을 것: tools/epicrew_cloud.py look {t['projectId']} (이어서 --send 로 고른 그림 올리기)")
     rimgs = t.get("refImgs") or []
     if rimgs:
         paths = [fetch_img(v, f"{t['id']}-ref-{i + 1}.jpg") for i, v in enumerate(rimgs)]
@@ -592,13 +531,6 @@ def main(a):
             save_credits(t["projectId"], credits, t["id"])
     elif cmd == "credit-add":
         save_credits(a[1], load_credits(a[2]))
-    elif cmd == "look":
-        def opt(name, kind):
-            return [kind(v) for v in a[a.index(name) + 1].split(",")] if name in a else None
-        crop = opt("--crop", float)
-        if crop and (len(crop) != 4 or not (0 <= crop[0] < crop[2] <= 1 and 0 <= crop[1] < crop[3] <= 1)):
-            sys.exit("--crop 은 왼쪽,위,오른쪽,아래 를 0~1 사이로 적습니다. 예) 0.1,0,0.9,0.75")
-        show_look(a[1], opt("--send", int), crop)
     elif cmd == "credits":
         show_credits(a[1])
     elif cmd == "task-fail":

@@ -29,9 +29,6 @@
     const tail="(?:\\s*(?:화면\\s*비율|화면비|비율|포맷|프레임|화면|format|frame|ratio))*(?:의|와|과|으로|로|인|에)?(?=[\\s,.)~]|$)";
     spec.forEach(r=>{ t=t.replace(new RegExp("(?:"+r.source+")"+tail,r.flags),""); });
     return t.replace(/\(\s*\)/g,"").replace(/\s*([,，、])\s*(?=[,，、.。]|$)/gm,"").replace(/^[\s,，、]+/gm,"").replace(/[ \t]{2,}/g," ").replace(/\s+([,.。])/g,"$1").trim(); }
-  // 룩 참고 이미지를 그림 모델에도 함께 넣는 규칙(2026-12-23 사용자 결정, 모든 작품의 기본). 글만으로는 대비·조명이 약하게 나온다.
-  const LK_REF_RULE="그림 모델(밖의 생성 사이트 등)로 만들 때는 룩 참고 이미지도 모델의 참고 이미지로 함께 넣는다(기본). 인물·장소·글자·워터마크가 옮겨 오지 않게 크게 흐려서 빛·대비·색만 남긴 그림으로 넣고(tools/epicrew_cloud.py look 이 만들어 줌), "+
-    "프롬프트 맨 끝에 'Use reference image N only as a lighting and tone reference: match its overall exposure, contrast, black level, softness of light and color grade. Do not copy its people, place, objects, composition or blur; render this scene in normal detail.'를 붙인다. [장면 설정]의 빛이 룩과 다르면 넣지 않는다.";
   // 룩 항목(사용자 정리, 2026-12-17). 칸마다 비워 둬도 된다. 'etc'(그 밖에)는 예전 한 칸 설명을 옮겨 둔 곳이라 글이 있을 때만 보인다.
   // 두 묶음(사용자 결정, 2026-12-17): fix=항상 같게(영문 고정 문장 l.en으로 모든 컷 프롬프트 끝에 글자 그대로 붙음) / 아니면 컷에 맞게(기본 방향만, 컷마다 다시 씀).
   // 조명 분위기·대비는 2026-12-23부터 '항상 같게'(사용자 결정: 컷마다 다시 쓰면 무드가 약해짐). 빛의 방향·광원만 컷마다 정한다. was = 예전 칸 이름(옛 글에서 되살릴 때).
@@ -2079,7 +2076,7 @@
     // 룩 가이드: 이 작품에 적용한 룩의 지문(나중에 룩이 바뀌었는지 알아챔)과, 그림 관련 일이면 참고 이미지(작은 JPEG)를 함께 담는다.
     if(t.projectId===curProjectId){ t.lookSig=lookSig(); { const sc=t.sceneId&&scenes.find(x=>x.id===t.sceneId); if(sc)t.sceneSig=sceneSig(sc); }
       if(["cuts","frames","imgprompts"].includes(t.kind)){ let refs=[]; try{ refs=await lookRefsForAI(); }catch(_){}
-        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다. 내용·구도·인물의 생김새, 그림의 가로세로 비율·해상도는 따라 하지 않는다."+(t.kind==="frames"?" "+LK_REF_RULE:""); } } }
+        if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다. 내용·구도·인물의 생김새, 그림의 가로세로 비율·해상도는 따라 하지 않는다."; } } }
     try{ await ctSave(t); }catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return null; }
     hideBusy(); ctasks.push(t); if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
     toast(msg||"할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
