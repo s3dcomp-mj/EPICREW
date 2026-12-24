@@ -8955,11 +8955,24 @@
     if(!window.Previz){ showBusy("3D 화면을 여는 중…"); try{ await loadScript("js/vendor/three-pv.min.js"); await loadScript("js/previz.js"); }finally{ hideBusy(); } }
     if(pid!==curProjectId||mpView!=="video"||vdScene!==x.sc.id)return;
     if(!window.Previz||!window.THREE){ toast("3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",true); return; }
-    g3Drop(); vdStop(); const all=assetNames(x.sc.characters), txt=(c.description||"")+(c.dialogue||""), some=all.filter(n=>txt.includes(n)), dur=Math.min(30,vdDur(c)), d=c.pv&&c.pv.data?Object.assign({},c.pv.data,{dur}):null;
+    g3Drop(); vdStop(); const all=assetNames(x.sc.characters), txt=(c.description||"")+(c.dialogue||""), some=all.filter(n=>txt.includes(n)), dur=Math.min(30,vdDur(c)), d=c.pv&&c.pv.data?Object.assign({},c.pv.data,{dur}):null, pic=tlPic(c);
     $("#mpage").innerHTML='<div class="g3"><div class="g3-head"><button class="btn" data-g3close="1">‹ 돌아가기</button><span class="vg-t">'+scNo(x.sc.number)+' '+cutNo(c.number)+' · 3D Previz</span><span class="grow"></span><button class="btn g3-save" data-g3save="1">이 컷에 저장</button></div><div id="g3-box"></div></div>';
     g3={pid,sid:x.sc.id,cid,dur,sets:new Set(g3Sets(d).map(i=>i.mid))};
-    try{ g3.pv=Previz.mount($("#g3-box"),d,{ratio:frameAspect(x.sc).r,dur,names:some.length?some:all,pick:g3Pick,load:g3Load,say:toast,onChange:n=>{ const k=g3Cut(); if(!k)return; k.pv=Object.assign(k.pv||{},{data:n}); if(k.pv.img)k.pv.old=true; persistLocal(); }}); }
+    try{ g3.pv=Previz.mount($("#g3-box"),d,{ratio:frameAspect(x.sc).r,dur,names:some.length?some:all,pic:pic?frameDataURI(pic):"",text:[[c.shot,c.camera].filter(Boolean).join(" · "),c.description,c.dialogue].map(t=>String(t||"").trim()).filter(Boolean),match:(men,say)=>g3Match(frameDataURI(pic),men,all,x.sc,say),pick:g3Pick,load:g3Load,say:toast,onChange:n=>{ const k=g3Cut(); if(!k)return; k.pv=Object.assign(k.pv||{},{data:n}); if(k.pv.img)k.pv.old=true; persistLocal(); }}); }
     catch(e){ console.warn("[3D]",e); g3=null; renderVideo(); toast("이 브라우저에서는 3D 화면을 열 수 없어요. 크롬이나 엣지에서 열어 주세요.",true); }
+  }
+  /* 그림에 맞추기: 컷 그림에서 사람을 찾아(js/match.js, 이 컴퓨터 안에서만) 카메라·인물 자리를 계산한다.
+     누가 누구인지는 인물 시트의 옷 색으로 짝짓는다. 틀리면 3D 화면 옆 칸의 '자리 바꾸기'로 고친다. */
+  const g3Looks=new Map();   // 시트 그림 → 옷 색
+  async function g3Match(src,men,all,sc,say){
+    if(!window.PvMatch){ await loadScript("js/match.js"); if(!window.PvMatch)throw new Error("인터넷 연결을 확인하고 다시 눌러 주세요."); }
+    if(!g3Match.on)say("준비하는 중… (처음 한 번)"); const M=await PvMatch.load(); g3Match.on=true; say("맞추는 중…");
+    const pic=async u=>{ const i=new Image(); i.src=u; await i.decode(); return i; }, ratio=frameAspect(sc).r, named=men.map(m=>m.name).filter(Boolean), pool=[...new Set(named.concat(all))];
+    const P=await M.people(await pic(src),{ratio,max:Math.max(1,pool.length||6)}); if(!P.length)throw new Error("그림에서 사람을 찾지 못했어요. 사람이 보이는 그림에서만 맞출 수 있어요.");
+    let cand=P.length<=new Set(named).size?[...new Set(named)]:pool, who=null;
+    if(cand.length>1){ const looks=[]; for(const n of cand){ const a=assetMatch(assetList("char"),n), u=a&&a.img; let l=null; if(u){ l=g3Looks.get(u); if(l===undefined){ try{ const q=(await M.people(await pic(u),{max:3})).map(p=>p.look).filter(Boolean); l=q.length?[0,1,2].map(k=>q.map(v=>v[k]).sort((a,b)=>a-b)[q.length>>1]):null; }catch(e){ l=null; } g3Looks.set(u,l); } } looks.push(l); } who=PvMatch.names(P,looks); }
+    const names=P.map((_,i)=>who?cand[who[i]]:cand[i]).map((n,i)=>n||"인물 "+(i+1)), h=n=>(men.find(m=>m.name===n)||{}).h||1.7;
+    return {men:names,fit:PvMatch.solve(P,{ratio,heights:names.map(h)})};
   }
   // 닫기. 고친 내용은 그때그때 저장돼 있어 보던 자리만 남긴다.
   function g3Drop(){ const m=g3; if(!m)return; const c=g3Cut(); if(m.pv){ if(c&&c.pv)c.pv.data=m.pv.data(); m.pv.destroy(); } g3=null; if(m.pid===curProjectId)vgFree([...m.sets].map(mid=>({mid}))); }
