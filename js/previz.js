@@ -1,7 +1,8 @@
 /* 3D Previz: 마네킹·상자·블렌더 세트·카메라를 놓아 컷의 구도와 움직임을 잡는 화면. app.js의 g3Open이 처음 열 때만 불러온다.
    three.js 0.186(MIT)에서 쓰는 것만 묶은 js/vendor/three-pv.min.js(window.THREE)가 먼저 있어야 한다.
-   const pv = Previz.mount(칸, 데이터, {ratio, dur, names, onChange, pick, load, say});
+   const pv = Previz.mount(칸, 데이터, {ratio, dur, names, onChange, pick, load, say, pic, text, match});
      pick() → Promise<{mid,name}|null> 블렌더 파일 고르기 · load(mid) → Promise<ArrayBuffer> · say(글, 오류인지) 알림
+     pic 스토리보드 그림 주소 · text 컷 설명 줄 목록 · match(진행 글) → Promise<{fit,men:[이름],who}|null> 그림에 맞추기(app.js g3Match)
    pv.data() 저장할 데이터 · pv.ready() 파일이 다 열릴 때까지 · pv.still() 첫 화면 그림 · pv.record(진행) 가이드 영상 · pv.destroy()
    데이터: {v:2, dur, items:[{id,t,name,c,h,w,d,y,pose,rs, k:[[시점,x,z,방향],…]}], cam:{mm, move, arc, src, k:[{u:시점,p,t},…]}}
      시점 u는 0(처음)~1(끝). k가 하나면 안 움직인다. 첫 키 앞과 마지막 키 뒤는 멈춰 있는다. 길이는 m, 방향은 라디안(0 = +z 쪽을 봄).
@@ -49,11 +50,14 @@
     root.innerHTML='<div class="pv-main"><div class="pv-stage"><canvas></canvas><div class="pv-labels"></div>'+
         '<div class="pv-add">'+Object.keys(KIND).map(k=>'<button data-add="'+k+'">＋ '+KIND[k]+'</button>').join("")+(opt.pick?'<button data-add="glb">＋ 블렌더 파일</button>':'')+'</div>'+
         '<div class="pv-undo"><button data-u="undo" title="Ctrl+Z">되돌리기</button></div>'+
-        '<div class="pv-mask" hidden></div><button class="pv-in"><span></span><i>눌러서 크게</i></button><div class="pv-tip"></div></div>'+
+        '<div class="pv-mask" hidden></div>'+(opt.pic||opt.text?'<div class="pv-bd"><span>스토리보드</span>'+(opt.pic?'<img alt="스토리보드 그림" draggable="false">':'<em>아직 그림이 없어요</em>')+'<div class="pv-tx">'+(opt.text||[]).map(t=>'<p>'+esc(t)+'</p>').join("")+'</div></div><i class="pv-rs" data-rs="bd" title="끌어서 크기 조절"></i>':'')+
+        '<button class="pv-in"><span></span><i>눌러서 크게</i></button><i class="pv-rs" data-rs="in" title="끌어서 크기 조절"></i>'+(opt.pic&&opt.match?'<button class="pv-mt" data-match="1" title="스토리보드 그림대로 카메라와 인물 자리를 맞춰요">그림에 맞추기</button>':'')+'<div class="pv-tip"></div></div>'+
       '<div class="pv-time"><div class="pv-bar"><button class="pv-play" data-play="1" aria-label="재생"></button><b class="pv-now"></b><span class="pv-hint"></span><button data-kdel="1" hidden>◆ 지우기</button><label class="pv-dur"><input type="number" min="1" max="30" step="1" aria-label="길이">초</label></div>'+
         '<div class="pv-tl"><div class="pv-rul" tabindex="0" role="slider" aria-label="시점" aria-valuemin="0"><span></span><div class="pv-tr"></div></div><div class="pv-rows"></div><div class="pv-phb"><i class="pv-ph"></i></div></div></div></div>'+
       '<div class="pv-side"></div>';
-    const $=q=>root.querySelector(q), stage=$(".pv-stage"), cv=$("canvas"), side=$(".pv-side"), inset=$(".pv-in"), mask=$(".pv-mask"), labels=$(".pv-labels");
+    const $=q=>root.querySelector(q), stage=$(".pv-stage"), cv=$("canvas"), side=$(".pv-side"), inset=$(".pv-in"), mask=$(".pv-mask"), labels=$(".pv-labels"), bd=$(".pv-bd"), mt=$(".pv-mt"); if(opt.pic)bd.querySelector("img").src=opt.pic;
+    // 스토리보드와 카메라 화면의 폭. 이 컴퓨터에만 기억한다.
+    const VIEW="epicrew.previz.v1", view={bd:300,in:300}; try{ Object.assign(view,JSON.parse(localStorage.getItem(VIEW)||"{}")); }catch(e){}
 
     /* ----- 3D 무대 ----- */
     const R=new T.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});   // preserve…: Alt+C 화면 캡처에 3D가 검게 비지 않게
@@ -190,8 +194,14 @@
     /* ----- 그리기 ----- */
     let W=0,Ht=0, box={x:0,y:0,w:0,h:0}, bigBox={x:0,y:0,w:0,h:0};
     function size(){ const w=stage.clientWidth, h=stage.clientHeight; if(!w||!h)return; W=w; Ht=h; R.setSize(w,h,false); free.aspect=w/h; free.updateProjectionMatrix();
-      const iw=Math.min(big==="free"?300:190,w*.34,h*.36*ratio), ih=iw/ratio; box={x:w-iw-14,y:h-ih-14,w:iw,h:ih}; Object.assign(inset.style,{left:box.x+"px",top:box.y+"px",width:iw+"px",height:ih+"px"});
-      const bw=Math.min(w,h*ratio), bh=bw/ratio; bigBox={x:(w-bw)/2,y:(h-bh)/2,w:bw,h:bh}; Object.assign(mask.style,{left:bigBox.x+"px",top:bigBox.y+"px",width:bw+"px",height:bh+"px"}); dirty=true; }
+      // 왼쪽 위에 스토리보드, 그 아래 카메라 화면. 무대가 낮으면 둘 다 보이게 줄인다. 카메라 화면을 크게 볼 때는 둘을 맨 위에 나란히 둔다.
+      const X=14, on=big==="shot", top=on?58:$(".pv-add").offsetHeight+48, end=h-$(".pv-tip").offsetHeight-20, room=end-top-(bd?36:0), wide=on?(w-X*3)/2:w-X*2, lo=Math.min(110,wide*.4), put=(e,x,y,a,b)=>Object.assign(e.style,{left:x+"px",top:y+"px",width:a+"px",height:b+"px"}), grip=(k,b)=>{ const e=$('[data-rs="'+k+'"]'); if(e)Object.assign(e.style,{left:b.x+b.w-9+"px",top:b.y+b.h-9+"px"}); };
+      const tall=v=>Math.max(lo,Math.min(v,wide))/ratio, a0=bd?tall(view.bd):0, b0=tall(view.in), fit=on?Math.min(1,h*.22/Math.max(a0,b0)):Math.min(1,room/(a0+b0)), bh0=a0*fit, ih=b0*fit, iw=ih*ratio, side0=on&&bd;
+      box={x:X+(side0?bh0*ratio+X:0),y:top+(bd&&!on?bh0+36:0),w:iw,h:ih}; put(inset,box.x,box.y,iw,ih); grip("in",box);
+      if(bd){ const b={x:X,y:top,w:bh0*ratio,h:bh0}, tw=Math.min(300,w-b.w-X*2-14); put(bd,b.x,b.y,b.w,b.h); grip("bd",b); const t=bd.querySelector(".pv-tx"); t.hidden=on||tw<110||!t.firstChild; t.style.width=tw+"px"; }
+      if(mt){ const x=box.x+iw+10; mt.style.left=x+"px"; mt.style.top=box.y+"px"; mt.hidden=on&&x+mt.offsetWidth>w-X; }
+      const y0=on?top+Math.max(bh0,ih)+12:0, hh=Math.max(40,(on?end:h)-y0);
+      const bw=Math.min(w,hh*ratio), bh=bw/ratio; bigBox={x:(w-bw)/2,y:y0+(hh-bh)/2,w:bw,h:bh}; Object.assign(mask.style,{left:bigBox.x+"px",top:bigBox.y+"px",width:bw+"px",height:bh+"px"}); dirty=true; }
     function pass(cam,b){ R.setViewport(b.x,Ht-b.y-b.h,b.w,b.h); R.setScissor(b.x,Ht-b.y-b.h,b.w,b.h); R.setScissorTest(true); roof.constant=cam===free&&D.items.some(it=>{ const g=glbOf(it); return g&&g.roof&&!it.top; })?2.4:1e4; R.clear(); R.render(S,cam); }
     function draw(){
       if(!W)size(); if(!W)return; syncObjs(); const c=place(u); helpers(c); const all={x:0,y:0,w:W,h:Ht};
@@ -200,9 +210,9 @@
       drawLabels(c); head0();
     }
     function drawLabels(c){
-      const L=[]; if(big==="free"){ const add=(v,t,on)=>{ const q=v.project(free); if(q.z<1&&Math.abs(q.x)<1&&Math.abs(q.y)<1)L.push('<span class="'+(on?"on":"")+'" style="left:'+(q.x+1)/2*W+'px;top:'+(1-q.y)/2*Ht+'px">'+esc(t)+'</span>'); };
+      const under=q=>{ const x=(q.x+1)/2*W, y=(1-q.y)/2*Ht; return x>box.x&&x<box.x+box.w&&y>box.y-26&&y<box.y+box.h+22; }, L=[]; if(big==="free"){ const add=(v,t,on)=>{ const q=v.project(free); if(q.z<1&&Math.abs(q.x)<1&&Math.abs(q.y)<1&&!under(q))L.push('<span class="'+(on?"on":"")+'" style="left:'+(q.x+1)/2*W+'px;top:'+(1-q.y)/2*Ht+'px">'+esc(t)+'</span>'); };
         D.items.forEach(it=>{ if(it.t!=="man")return; const p=at(it,u); add(new T.Vector3(p[0],it.pose==="stand"?it.h+.16:it.pose==="sit"?it.h*.8:.5,p[1]),it.name||"인물",sel===it.id); }); add(new T.Vector3(c.p[0],c.p[1]+.34,c.p[2]),"카메라",sel==="cam"); if(sel==="cam")add(new T.Vector3(c.t[0],c.t[1]+.16,c.t[2]),"보는 곳",false); }
-      if(big==="free"&&sel==="cam"&&!playing&&camKeys().length>1){ const seen=[]; camKeys().forEach(q=>{ const v=new T.Vector3(...q.p).project(free); if(v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1)L.push('<b class="'+(near(q.u,u,D.dur)?"on":"")+'" style="left:'+(v.x+1)/2*W+'px;top:'+(1-v.y)/2*Ht+'px">'+(seen.some(m=>Math.hypot(m[0]-v.x*W/2,(m[1]-v.y*Ht/2)*1.6)<48)?'':(seen.push([v.x*W/2,v.y*Ht/2]),'<em>'+sec(q.u)+'</em>'))+'</b>'); }); }
+      if(big==="free"&&sel==="cam"&&!playing&&camKeys().length>1){ const seen=[]; camKeys().forEach(q=>{ const v=new T.Vector3(...q.p).project(free); if(v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1&&!under(v))L.push('<b class="'+(near(q.u,u,D.dur)?"on":"")+'" style="left:'+(v.x+1)/2*W+'px;top:'+(1-v.y)/2*Ht+'px">'+(seen.some(m=>Math.hypot(m[0]-v.x*W/2,(m[1]-v.y*Ht/2)*1.6)<48)?'':(seen.push([v.x*W/2,v.y*Ht/2]),'<em>'+sec(q.u)+'</em>'))+'</b>'); }); }
       labels.innerHTML=L.join("");
     }
     let last=0; function loop(t){ if(dead)return; raf=requestAnimationFrame(loop); if(busy)return; const dt=Math.min(.1,(t-last)/1000); last=t; if(playing){ u+=dt/D.dur; if(u>=1){ u=1; playing=false; bar(); } dirty=true; } if(dirty){ dirty=false; draw(); } }
@@ -222,7 +232,7 @@
       const it=cur(); if(!it&&sel!=="cam")sel="cam"; let h='<div class="pv-list"><button data-sel="cam" class="'+(sel==="cam"?"on":"")+'">카메라</button>'+D.items.map(i=>'<button data-sel="'+i.id+'" class="'+(sel===i.id?"on":"")+'">'+(i.t==="man"?'<i style="background:'+i.c+'"></i>':'')+esc(i.name||KIND[i.t]||"세트")+'</button>').join("")+'</div>';
       if(!it){ const c=D.cam, y=camAt(u).p[1], own=[].concat(...D.items.map(i=>(glbOf(i)||{cams:[]}).cams.map((k,j)=>[i.id+":"+j,k.name]))), at0=c.move==="file"&&c.src?c.src.id+":"+c.src.i:""; h+='<div class="k">움직임</div>'+chips("move",MOVE,c.move)+(own.length?'<div class="k">블렌더 카메라</div>'+chips("src",own.map(([k,n])=>[k,esc(n)]),at0):'')+'<div class="s">'+(c.move==="file"?"블렌더에서 만든 움직임 그대로예요. 직접 옮기면 ◆로 바뀌어요.":"원하는 시점에서 카메라를 옮기면 거기에 ◆가 생겨요.")+'</div>'+'<div class="k">렌즈</div>'+chips("mm",(LENS.some(q=>q[0]===c.mm)?[]:[[c.mm,"블렌더 "+Math.round(c.mm)+"mm"]]).concat(LENS.map(([m,l])=>[m,l+" "+m+"mm"])),c.mm)+range("cy","높이",y,.1,8,.1,"m"); }
       else { const p=at(it,u); if(it.t==="man")h+='<label class="pv-n"><span>이름</span><input data-name="1" value="'+esc(it.name||"")+'"></label><div class="k">자세</div>'+chips("pose",POSE,it.pose)+range("h","키",it.h,.8,2.2,.1,"m"); else if(it.t==="glb")h+=glbPanel(it); else h+=range("w",it.t==="col"?"굵기":"너비",it.w,.1,12,.1,"m")+(it.t==="col"?"":range("d","깊이",it.d,.1,12,.1,"m"))+range("h","높이",it.h,.1,6,.1,"m")+(it.t==="box"?range("y","띄우기",it.y||0,0,4,.1,"m"):"");
-        if(it.t!=="glb"||it.free)h+=range("rot","방향",deg(p[2]),-180,180,1,"°")+(it.k.length>1?'<button class="pv-b" data-stop="1">움직임 없애기</button>':'<div class="s">움직이게 하려면 아래에서 '+(it.t==="man"?'시점을 고르고':'시점을 맨 끝에 두고')+' 옮겨 주세요.</div>'); h+='<button class="pv-b" data-del="1">지우기</button>'; }
+        if(it.t!=="glb"||it.free)h+=range("rot","방향",deg(p[2]),-180,180,1,"°")+(it.k.length>1?'<button class="pv-b" data-stop="1">움직임 없애기</button>':'<div class="s">움직이게 하려면 아래에서 '+(it.t==="man"?'시점을 고르고':'시점을 맨 끝에 두고')+' 옮겨 주세요.</div>'); const O=it.t==="man"?D.items.filter(i=>i.t==="man"&&i!==it):[]; if(O.length)h+='<div class="k">자리 바꾸기</div><div class="pv-chips">'+O.map(i=>'<button data-swap="'+i.id+'"><i style="background:'+i.c+'"></i>'+esc(i.name||"인물")+'</button>').join("")+'</div>'; h+='<button class="pv-b" data-del="1">지우기</button>'; }
       side.innerHTML=h; bar();
     }
     function bar(){ tl(); $(".pv-play").textContent=playing?"❚❚":"▶"; $(".pv-dur input").value=D.dur; $('[data-u="undo"]').disabled=!undo.length; inset.querySelector("span").textContent=big==="free"?"카메라 화면":"무대"; mask.hidden=big==="free"; orb.enabled=big==="free";
@@ -283,7 +293,7 @@
     function play(){ if(playing)playing=false; else { if(u>=1)u=0; playing=true; } dirty=true; bar(); }
 
     root.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b||busy)return; const d=b.dataset;
-      if(d.add)add(d.add); else if(d.u)back(undo,redo); else if(d.play)play(); else if(d.kdel)delKey(); else if(d.fit){ const n=+d.fit; D.dur=n; save(); panel(); dirty=true; } else if(d.sel){ onKeyMark=false; sel=d.sel; panel(); dirty=true; } else if(d.del)del();
+      if(d.add)add(d.add); else if(d.u)back(undo,redo); else if(d.play)play(); else if(d.match)match(); else if(d.swap){ const a=cur(), b=D.items.find(i=>i.id===d.swap); if(a&&b){ [a.k,b.k]=[b.k,a.k]; [a.pose,b.pose]=[b.pose,a.pose]; [a.rs,b.rs]=[b.rs,a.rs]; save(); panel(); dirty=true; } } else if(d.kdel)delKey(); else if(d.fit){ const n=+d.fit; D.dur=n; save(); panel(); dirty=true; } else if(d.sel){ onKeyMark=false; sel=d.sel; panel(); dirty=true; } else if(d.del)del();
       else if(d.stop){ const it=cur(); it.k.length=1; it.k[0][0]=0; save(); panel(); dirty=true; } else if(b===inset){ big=big==="free"?"shot":"free"; if(big==="shot")sel="cam"; size(); panel(); }
       else if(d.set){ const it=cur(), c=D.cam; if(d.set==="pose")it.pose=d.v; else if(d.set==="mm")c.mm=+d.v; else if(d.set==="src")useCam(d.v); else if(d.set!=="move"){ if(+d.v)it[d.set]=+d.v; else delete it[d.set]; }
         else if(d.v==="custom"){ if(c.move!=="custom"){ own(); if(c.k.length<2)c.k.push(Object.assign(copy(c.k[0]),{u:1})); } u=1; playing=false; }
@@ -292,6 +302,33 @@
       if(t.dataset.name){ it.name=t.value; const b=side.querySelector('[data-sel="'+it.id+'"]'); if(b)b.lastChild.nodeType===3?b.lastChild.data=t.value:b.append(t.value); dirty=true; return; }
       const r=t.dataset.r; if(!r)return; if(r==="cy"||r==="rot")hold(); const v=+t.value; t.nextElementSibling.textContent=v.toFixed(+t.step<1?1:0)+(r==="rot"?"°":r==="s"?"배":"m"); if(r==="cy")camKey().p[1]=v; else if(r==="rot")face(it,v*Math.PI/180); else it[r]=v; tl(); dirty=true; });
     root.addEventListener("change",e=>{ if(e.target.closest(".pv-dur"))D.dur=Math.max(1,Math.min(30,Math.round(+e.target.value)||5)); save(); panel(); dirty=true; });
+
+    stage.querySelectorAll(".pv-rs").forEach(g=>{ let d=null; g.addEventListener("pointerdown",e=>{ if(e.button)return; e.preventDefault(); const k=g.dataset.rs; d={k,x:e.clientX,y:e.clientY,w:k==="bd"?bd.offsetWidth:box.w}; g.setPointerCapture(e.pointerId); });
+      g.addEventListener("pointermove",e=>{ if(!d)return; const dx=e.clientX-d.x, dy=(e.clientY-d.y)*ratio; view[d.k]=Math.max(110,Math.round(d.w+(Math.abs(dx)>Math.abs(dy)?dx:dy))); size(); });
+      const end=()=>{ if(!d)return; view[d.k]=Math.round(d.k==="bd"?bd.offsetWidth:box.w); d=null; try{ localStorage.setItem(VIEW,JSON.stringify(view)); }catch(e){} }; g.addEventListener("pointerup",end); g.addEventListener("pointercancel",end); });
+
+    /* ----- 그림에 맞추기 ----- */
+    async function match(){
+      if(mt.disabled)return; playing=false; mt.disabled=true; const say=t=>{ if(!dead)mt.textContent=t; }; say("맞추는 중…");
+      try{ const mans=D.items.filter(i=>i.t==="man"), m=await opt.match(mans.map(i=>({name:i.name||"",h:i.h})),say); if(dead||!m)return; const out=fitTo(m); save(); sel="cam"; panel(); dirty=true;
+        opt.say&&opt.say("그림에서 찾은 "+m.men.length+"명에 맞췄어요."+(out.length?" 그림에 없는 "+out.join(", ")+" 인물은 카메라 뒤에 있어요.":"")); }
+      catch(e){ console.warn("[3D] 맞추기",e); if(!dead&&opt.say)opt.say(/[가-힣]/.test(e&&e.message||"")?e.message:"그림에 맞추지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",true); }
+      finally{ if(!dead){ mt.disabled=false; say("그림에 맞추기"); } } }
+    // 계산한 자리를 무대에 놓는다. 첫 시점을 맞추고, 이미 만든 움직임은 그만큼 함께 옮긴다.
+    function fitTo({fit,men}){
+      const mans=D.items.filter(i=>i.t==="man"), left=mans.slice(), who=men.map(n=>{ const j=left.findIndex(i=>i.name===n); return j<0?null:left.splice(j,1)[0]; }); who.forEach((it,i)=>{ if(it)return; it=left.find(q=>!men.includes(q.name)&&/^인물 \d+$/.test(q.name||"")); if(it){ left.splice(left.indexOf(it),1); it.name=men[i]; } else D.items.push(it={id:nid(),t:"man",name:men[i],c:COL.find(c=>!D.items.some(q=>q.c===c))||COL[D.items.length%COL.length],h:1.7,pose:"stand",k:[[0,0,0,0]]}); who[i]=it; });
+      // 계산은 카메라가 원점에서 -z를 보는 자리다. 블렌더 세트나 상자가 있으면 지금 카메라 방향과 인물들 가운데를 지킨다.
+      const set=D.items.some(i=>i.t!=="man"), c0=camAt(0), yaw=set?Math.atan2(c0.p[0]-c0.t[0],c0.p[2]-c0.t[2]):0, avg=a=>a.reduce((s,v)=>[s[0]+v[0]/a.length,s[1]+v[1]/a.length],[0,0]), go=(x,z)=>[x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw)];
+      const P=fit.men.map(m=>go(m.x,m.z)), mid=avg(P), to=set&&mans.length?avg(mans.map(i=>i.k[0].slice(1,3))):[0,0], ox=to[0]-mid[0], oz=to[1]-mid[1], r2=n=>Math.round(n*1000)/1000;
+      const seat=(it,x,z,r)=>{ const k=it.k, dx=x-k[0][1], dz=z-k[0][2]; k.forEach(q=>{ q[1]=r2(q[1]+dx); q[2]=r2(q[2]+dz); }); if(r!=null){ k[0][3]=r2(r); if(k.length===1)it.rs=1; } };
+      who.forEach((it,i)=>{ const m=fit.men[i]; seat(it,P[i][0]+ox,P[i][1]+oz,m.r+yaw); it.pose=m.pose; });
+      left.forEach((it,i)=>{ const q=go((i-(left.length-1)/2)*.9,1.8); seat(it,q[0]+ox,q[1]+oz); });
+      const far=Math.max(.6,fit.men.reduce((s,m)=>s-m.z/fit.men.length,0)), f=go(0,-far*Math.cos(fit.cam.pitch)), p=[ox,fit.cam.y,oz], t=[f[0]+ox,fit.cam.y+far*Math.sin(fit.cam.pitch),f[1]+oz], c=D.cam; if(c.move==="file"){ c.move="still"; delete c.src; c.k.length=1; } const dp=p.map((v,i)=>v-c.k[0].p[i]), dt=t.map((v,i)=>v-c.k[0].t[i]); c.k.forEach(k=>{ k.p=k.p.map((v,i)=>r2(v+dp[i])); k.t=k.t.map((v,i)=>r2(v+dt[i])); }); c.k.forEach(k=>{ k.p[1]=Math.max(.1,k.p[1]); }); c.mm=fit.mm; u=0;
+      // 카메라와 인물이 다 보이게 무대를 돌려 놓는다. 왼쪽 위 두 화면에 가리지 않는 빈 곳(오른쪽이나 아래)에 오게 한다.
+      const B3=new T.Box3().setFromPoints([new T.Vector3(...p)].concat(...who.map(it=>[0,1.7].map(y=>new T.Vector3(it.k[0][1],y,it.k[0][2]))))), cen=B3.getCenter(new T.Vector3()), rad=Math.max(1.3,B3.getSize(new T.Vector3()).length()/2);
+      if(big==="shot"){ big="free"; size(); } const rx=box.x+Math.max(box.w,bd?bd.offsetWidth:0), by=box.y+box.h, A={x:rx,y:60,w:W-rx,h:Ht-100}, B={x:0,y:by,w:W,h:Ht-by-30}, Q=Math.min(A.w,A.h)>=Math.min(B.w,B.h)?A:B, k=Math.tan(free.fov*Math.PI/360), z=Math.min(40,rad/(k*Math.max(.2,Math.min(Q.w,Q.h)/Ht)*.8)), b=go(.8,.6), dir=new T.Vector3(b[0],.55,b[1]).normalize();
+      free.position.copy(cen).addScaledVector(dir,z); free.lookAt(cen); const right=new T.Vector3(1,0,0).applyQuaternion(free.quaternion), up0=new T.Vector3(0,1,0).applyQuaternion(free.quaternion), mv=right.multiplyScalar(-((Q.x+Q.w/2)-W/2)/(Ht/2)*k*z).add(up0.multiplyScalar(((Q.y+Q.h/2)-Ht/2)/(Ht/2)*k*z)); free.position.add(mv); orb.target.copy(cen).add(mv); orb.update();
+      return left.map(i=>i.name||"이름 없는"); }
 
     /* ----- 무대에서 끌기 ----- */
     const ray=new T.Raycaster(); ray.layers.enable(1); const pl=new T.Plane(), v=new T.Vector3(); let drag=null;
