@@ -2293,6 +2293,13 @@
     "한국어의 뜻을 더하거나 빼지 않고 옮긴다. 조명 분위기·대비를 맨 앞에 구체적으로 쓰고(예: very low overall contrast, lifted soft blacks, dim diffuse light, people as dim as their surroundings), 빛이 오는 방향이나 특정 광원은 컷마다 다르니 쓰지 않는다. "+
     "짧은 구를 쉼표로 이은 한 문단(30~100단어) + 피할 것이 있으면 줄을 바꿔 'Avoid: …' 한 문장. "+
     "화면비·해상도·'aspect ratio'는 쓰지 않는다. 비어 있는 항목은 넣지 않는다";
+  // 색상표를 설명으로 옮기는 법(lookdesc). 그림 모델은 색 코드를 못 따르므로 말로만 옮긴다.
+  const LK_PAL_RULE="  · 입력의 [색상표]는 앱이 참고 이미지에서 잰 대표 색과 밝기 분포다. 눈으로 본 인상과 함께, 이 값에 맞게 색과 밝기를 쓴다.\n"+
+    "    - light(조명 분위기·대비)와 en의 맨 앞: 밝기 분포를 문장으로 옮긴다. 화면의 어느 정도가 어두운지, 가장 어두운 곳이 완전한 검정인지 떠 있는지, 가장 밝은 곳이 순백인지 거기까지 가지 않는지, 명암 폭이 좁은지 넓은지. "+
+    "(예: '화면 대부분이 아주 어둡고, 가장 밝은 곳도 중간 밝기에 머물며 순백은 없음' / 'most of the frame sits in deep shadow, the brightest areas only reach mid-tone, no pure white')\n"+
+    "    - color(색 처리)와 tone(톤앤매너): 어두운 곳·중간·밝은 곳이 각각 어떤 색 기운인지와, 면적이 작은 포인트 색을 구체적인 색 이름으로 쓴다. "+
+    "(예: '거의 검정에 가까운 따뜻한 갈색 그림자, 와인색 포인트, 밝은 곳은 탁한 살구색') en에는 모든 컷에 맞는 그림자·중간·밝은 곳의 색 기운만 넣는다.\n"+
+    "    - 색 코드(#…)와 숫자·퍼센트는 어느 칸에도 쓰지 않는다(그림 모델이 따르지 못한다). 여러 장이면 공통된 경향을 쓰고, 한 장에만 있는 사물의 색은 룩으로 보지 않는다.";
   // 룩 설명 담기: 룩의 참고 이미지를 보고 룩 설명·피할 것을 써 달라고 한다. 결과 {"desc": "룩 설명", "avoid": "피할 것"}
   function lkDescBusy(id){ return ctasks.some(t=>(t.status==="pending"||t.status==="draft"||t.status==="done")&&t.kind==="lookdesc"&&t.lookId===id&&t.projectId===curProjectId); }
   async function delegateLookDesc(id){
@@ -2304,7 +2311,9 @@
     const had=String(l.desc||"").trim()||String(l.avoid||"").trim();
     if(had&&!(await confirmDialog("Claude가 써 오면 지금 적힌 룩 항목·피할 것·영문 프롬프트는 새 글로 바뀌어요. 할 일 목록에 담을까요?","담기")))return;
     showBusy("참고 이미지 준비 중…");
-    const refs=[]; try{ for(const r of l.refs.slice(0,LK_AI_REFS)){ const d=await lkSmall(r.mid); if(d)refs.push(d); } }catch(_){}
+    const refs=[], pals=[];   // pals: 그 그림에서 잰 색상표·밝기 분포 글(refs와 같은 순서)
+    try{ for(const r of l.refs.slice(0,LK_AI_REFS)){ const d=await lkSmall(r.mid); if(!d)continue; refs.push(d);
+      const p=await lkPalOf(r.mid); if(p)pals.push("("+refs.length+"번째 이미지)\n"+EpiPalette.text(p)); } }catch(_){}
     hideBusy();
     if(!refs.length){ toast("참고 이미지를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.",true); return; }
     const title=((projectTitle||"").trim()||"작품")+" · 룩 ‘"+(l.name||"룩")+"’ 설명";
@@ -2316,6 +2325,7 @@
         "그래서 [컷에 맞게]에는 특정 시간대·장소가 아니라 이 룩의 경향(예: '대체로 얕은 심도')을 쓴다.\n"+
         "[항상 같게]\n"+LK_FIX.map(x=>"- "+x.k+"("+x.label+"): "+x.hint).join("\n")+"\n[컷에 맞게]\n"+LK_FLEX.map(x=>"- "+x.k+"("+x.label+"): "+x.hint).join("\n")+"\n"+
         "  · light(조명 분위기·대비)는 가장 중요하다. 전체 노출(얼마나 어둡거나 밝은지), 명암 대비, 검정이 뜨는 정도, 빛의 부드러움, 인물이 주변보다 밝은지를 눈에 보이는 대로 구체적으로 쓴다. 빛이 오는 방향·특정 광원은 쓰지 않는다.\n"+
+        (pals.length?LK_PAL_RULE+"\n":"")+
         "  · color(색 처리)의 로그·필름 스톡·계조는 실제 파일 규격이 아니라 '로그로 찍어 보정한 듯한 넓은 계조'처럼 보이는 느낌으로 쓴다.\n"+
         "  · people(인물 표현)은 특정 인물의 생김새·의상이 아니라 사람이 어떻게 그려지는지(피부 질감·톤, 실사 정도, 분장, 표정·연기 톤)만 쓴다. 사람이 없으면 빈 문자열.\n"+
         "avoid(피할 것): 이 룩을 깨뜨리는 것을 쉼표로 이어 짧게(예: 만화풍, 과한 채도, 글자, 워터마크). 5~10개.\n"+
@@ -2323,7 +2333,8 @@
         "★ "+LK_SCOPE+". 참고 이미지의 가로세로 비율·레터박스(검은 띠)·크기를 보고 화면비나 해상도를 어느 칸에도 쓰지 않는다.\n"+
         "사용자의 memo가 있으면 그것을 우선한다.",
       prompt:"[작품] "+((projectTitle||"").trim()||"(제목 없음)")+(projectMeta.logline?"\n로그라인: "+projectMeta.logline:"")+(projectMeta.genre?"\n장르: "+projectMeta.genre:"")+
-        "\n\n[룩] "+(l.name||"룩")+(String(l.desc||"").trim()?"\n지금 룩 설명:\n"+String(l.desc).trim():"")+(String(l.avoid||"").trim()?"\n지금 피할 것: "+String(l.avoid).trim():""),
+        "\n\n[룩] "+(l.name||"룩")+(String(l.desc||"").trim()?"\n지금 룩 설명:\n"+String(l.desc).trim():"")+(String(l.avoid||"").trim()?"\n지금 피할 것: "+String(l.avoid).trim():"")+
+        (pals.length?"\n\n[색상표 — 앱이 참고 이미지에서 잰 값]\n"+pals.join("\n\n"):""),
       output:"JSON 객체 {"+LK_PARTS.map(x=>"\""+x.k+"\": \""+x.label+"\"").join(", ")+", \"avoid\": \"피할 것(쉼표로 이음)\", \"en\": \"영문 프롬프트(항상 같게 + Avoid)\"}"},
       "할 일 목록에 담았어요. ‘전달하기’를 누르면 Claude가 참고 이미지를 보고 항목과 영문 프롬프트를 써 줘요.");
     if($("#lookpage").classList.contains("show"))renderLookPage();
@@ -7534,7 +7545,7 @@
     const v=$("#lk-view"); if(!v)return;
     const looks=projectMeta.looks||[];
     const view=lkView&&looks.find(x=>x.id===lkView); if(lkView&&!view)lkView=null;
-    if(view){ v.innerHTML=lkEditorHTML(view); lkBefore=lookSig(); return; }
+    if(view){ v.innerHTML=lkEditorHTML(view); lkBefore=lookSig(); lkPalPaint(); return; }
     const intro='<div class="lk-intro">그림·영상을 만들 때 작품 전체에 공통으로 붙는 룩이에요. <b>적용</b>한 룩 하나가 모든 장면의 프롬프트·그림 생성에 들어가요.<br>장면마다 다른 점은 스토리보드의 ‘장면 룩’에 적으면 그 위에 덧붙어요.</div>';
     // 맨 앞 칸에서 새 룩 만들기·파일에서 가져오기 (사용자 요청: 윗줄 없이 이 칸 하나로)
     let h=intro+'<div class="fp-grid lk-grid"><div class="lk-newcard"><button data-lknew="1"><b>＋</b>새 룩</button><button data-lkfile="1" title="룩 파일(.json) 가져오기">파일에서 가져오기</button></div>';
@@ -7584,6 +7595,21 @@
     lookChanged(before); lkView=l.id; renderLookPage(); renderTree(); renderPlanLook();
     toast("‘"+g.title+"’의 ‘"+l.name+"’ 룩을 가져왔어요."+(l.id===projectMeta.lookId?" 이 작품에 적용했어요.":" ‘이 작품에 적용’을 누르면 써요.")+(miss?" (참고 이미지 "+miss+"장은 찾지 못했어요)":""));
   }
+  /* --- 색상표: 참고 이미지마다 대표 색 띠 ---
+     그림에서 그때그때 뽑는다(js/palette.js). 작품 데이터에는 저장하지 않고, 화면이 열려 있는 동안만 기억한다. */
+  const lkPals={};
+  async function lkPalOf(mid){ if(lkPals[mid])return lkPals[mid]; const u=fpURL(mid); if(!u||!window.EpiPalette)return null;
+    const p=await EpiPalette.read(u); if(p)lkPals[mid]=p; return p; }
+  function lkPalHTML(p){ return p?p.colors.map(c=>'<i style="background:'+c.hex+'" title="'+c.hex+'"></i>').join(""):""; }
+  async function lkPalPaint(){
+    for(const b of document.querySelectorAll("#lk-view [data-lkpal]")){ if(b.firstChild||!b.isConnected)continue;
+      const p=await lkPalOf(b.dataset.lkpal); if(p&&b.isConnected)b.innerHTML=lkPalHTML(p); }
+  }
+  // 참고 이미지를 누르면 크게: 그림 아래에 색상표와 색 코드
+  function lkRefZoom(rid,src){
+    const l=lkView&&projectMeta.looks.find(x=>x.id===lkView), r=l&&(l.refs||[]).find(x=>x.id===rid), p=r&&lkPals[r.mid];
+    openLightbox('<div class="lk-lb"><img src="'+src+'" alt="">'+(p?'<div class="lk-pal">'+p.colors.map(c=>'<span><i style="background:'+c.hex+'"></i>'+c.hex+'</span>').join("")+'</div>':'')+'</div>');
+  }
   // '참고 이미지로 설명 써 줘' 줄: 할 일에 담겨 있으면 안내 글로 바뀐다(할 일 목록이 바뀌면 이 줄만 다시 그림)
   function lkAiHTML(id){ return lkDescBusy(id)?'<span class="lk-ai-on">✦ 할 일 목록에 담겨 있어요. Claude가 처리하면 아래 칸이 채워져요.</span>'
     :'<button class="fp-btn" data-lkaidesc="1">✦ 참고 이미지로 설명 써 줘</button><span>Claude가 그림을 보고 아래 항목·피할 것·영문 프롬프트를 채워 줘요</span>'; }
@@ -7610,8 +7636,8 @@
         '<label class="lk-lbl" for="lk-name">이름</label><input class="lk-in" id="lk-name" value="'+fpA(l.name)+'" autocomplete="off" spellcheck="false" placeholder="예: 비 오는 밤 네온">'+
         '<div class="lk-lbl">참고 이미지 <span>'+refs.length+'/'+LK_MAX_REFS+' · 끌어다 놓아도 돼요</span></div>'+
         '<div class="lk-refs">'+refs.map(r=>{ const u=fpURL(r.mid);
-          return '<div class="lk-ref" data-lkref="'+r.id+'">'+(u?'<img src="'+u+'" alt="">':'<span class="lk-miss">받는 중…</span>')+
-            '<button class="fp-ab del" data-lkrefdel="'+r.id+'" title="이 이미지 빼기">×</button></div>'; }).join("")+
+          return '<div class="lk-rcell"><div class="lk-ref" data-lkref="'+r.id+'">'+(u?'<img src="'+u+'" alt="">':'<span class="lk-miss">받는 중…</span>')+
+            '<button class="fp-ab del" data-lkrefdel="'+r.id+'" title="이 이미지 빼기">×</button></div><div class="lk-pal" data-lkpal="'+fpA(r.mid)+'">'+lkPalHTML(lkPals[r.mid])+'</div></div>'; }).join("")+
           (refs.length<LK_MAX_REFS?'<button class="lk-add" data-lkadd="1"><b>＋</b>이미지 올리기</button>':'')+'</div>'+
         (refs.length?'<div class="lk-ai">'+lkAiHTML(l.id)+'</div>':'')+
         '<div class="lk-group"><div class="lk-gh">항상 같게 <span>모든 컷에 똑같은 영어 문장으로 붙어요</span></div>'+
@@ -7756,7 +7782,7 @@
       if(e.target.closest("[data-lkaidesc]")){ delegateLookDesc(lkView); return; }
       if(e.target.closest("[data-lken]")){ delegateLookEn(lkView); return; }
       const rd=e.target.closest("[data-lkrefdel]"); if(rd){ e.stopPropagation(); lkRefDel(rd.dataset.lkrefdel); return; }
-      const rf=e.target.closest("[data-lkref]"); if(rf){ const im=rf.querySelector("img"); if(im)openLightbox('<img src="'+im.src+'" alt="" style="max-width:100%;max-height:100%;object-fit:contain">'); return; }
+      const rf=e.target.closest("[data-lkref]"); if(rf){ const im=rf.querySelector("img"); if(im)lkRefZoom(rf.dataset.lkref,im.src); return; }
     });
     const isFiles=e=>{ const t=e.dataTransfer&&e.dataTransfer.types; return !!(t&&[...t].includes("Files")); };
     page.addEventListener("dragover",e=>{ if(!isFiles(e)||!lkView)return; e.preventDefault(); e.dataTransfer.dropEffect="copy"; page.classList.add("fp-drop"); });
