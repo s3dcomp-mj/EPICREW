@@ -194,11 +194,11 @@
     /* ----- 그리기 ----- */
     let W=0,Ht=0, box={x:0,y:0,w:0,h:0}, bigBox={x:0,y:0,w:0,h:0};
     function size(){ const w=stage.clientWidth, h=stage.clientHeight; if(!w||!h)return; W=w; Ht=h; R.setSize(w,h,false); free.aspect=w/h; free.updateProjectionMatrix();
-      // 왼쪽 위에 스토리보드, 그 아래 카메라 화면. 무대가 낮으면 둘 다 보이게 줄인다. 카메라 화면을 크게 볼 때는 둘을 맨 위에 나란히 둔다.
+      // 왼쪽 위에 스토리보드, 그 아래 컷 설명, 그 아래 카메라 화면. 무대가 낮으면 둘 다 보이게 줄인다. 카메라 화면을 크게 볼 때는 둘을 맨 위에 나란히 둔다.
       const X=14, on=big==="shot", top=on?58:$(".pv-add").offsetHeight+48, end=h-$(".pv-tip").offsetHeight-20, room=end-top-(bd?36:0), wide=on?(w-X*3)/2:w-X*2, lo=Math.min(110,wide*.4), put=(e,x,y,a,b)=>Object.assign(e.style,{left:x+"px",top:y+"px",width:a+"px",height:b+"px"}), grip=(k,b)=>{ const e=$('[data-rs="'+k+'"]'); if(e)Object.assign(e.style,{left:b.x+b.w-9+"px",top:b.y+b.h-9+"px"}); };
-      const tall=v=>Math.max(lo,Math.min(v,wide))/ratio, a0=bd?tall(view.bd):0, b0=tall(view.in), fit=on?Math.min(1,h*.22/Math.max(a0,b0)):Math.min(1,room/(a0+b0)), bh0=a0*fit, ih=b0*fit, iw=ih*ratio, side0=on&&bd;
-      box={x:X+(side0?bh0*ratio+X:0),y:top+(bd&&!on?bh0+36:0),w:iw,h:ih}; put(inset,box.x,box.y,iw,ih); grip("in",box);
-      if(bd){ const b={x:X,y:top,w:bh0*ratio,h:bh0}, tw=Math.min(300,w-b.w-X*2-14); put(bd,b.x,b.y,b.w,b.h); grip("bd",b); const t=bd.querySelector(".pv-tx"); t.hidden=on||tw<110||!t.firstChild; t.style.width=tw+"px"; }
+      const tall=v=>Math.max(lo,Math.min(v,wide))/ratio, a0=bd?tall(view.bd):0, b0=tall(view.in), tx=bd&&bd.querySelector(".pv-tx"), th=(()=>{ if(!tx)return 0; tx.hidden=on||!tx.firstChild; if(tx.hidden)return 0; tx.style.width=a0*ratio+"px"; const h=tx.offsetHeight+6; if(room-h<150){ tx.hidden=true; return 0; } return h; })(), fit=on?Math.min(1,h*.22/Math.max(a0,b0)):Math.min(1,(room-th)/(a0+b0)), bh0=a0*fit, ih=b0*fit, iw=ih*ratio, side0=on&&bd;
+      box={x:X+(side0?bh0*ratio+X:0),y:top+(bd&&!on?bh0+th+36:0),w:iw,h:ih}; put(inset,box.x,box.y,iw,ih); grip("in",box);
+      if(bd){ const b={x:X,y:top,w:bh0*ratio,h:bh0}; put(bd,b.x,b.y,b.w,b.h); grip("bd",b); tx.style.width=b.w+"px"; }
       if(mt){ const x=box.x+iw+10; mt.style.left=x+"px"; mt.style.top=box.y+"px"; mt.hidden=on&&x+mt.offsetWidth>w-X; }
       const y0=on?top+Math.max(bh0,ih)+12:0, hh=Math.max(40,(on?end:h)-y0);
       const bw=Math.min(w,hh*ratio), bh=bw/ratio; bigBox={x:(w-bw)/2,y:y0+(hh-bh)/2,w:bw,h:bh}; Object.assign(mask.style,{left:bigBox.x+"px",top:bigBox.y+"px",width:bw+"px",height:bh+"px"}); dirty=true; }

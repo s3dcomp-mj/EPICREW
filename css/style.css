@@ -2694,10 +2694,10 @@ span.vg-port,span.vg-in{pointer-events:none;}
 .pv-stage .pv-in{position:absolute;padding:0;background:none;border:1px solid #f0f0f0;border-radius:0;color:#f0f0f0}
 .pv-in span{position:absolute;left:0;top:-26px;background:#121212;padding:0 8px;line-height:24px;border-radius:6px}
 .pv-in i{position:absolute;right:6px;bottom:6px;font-style:normal;background:#121212;padding:0 8px;line-height:24px;border-radius:6px;opacity:0}.pv-in:hover i,.pv-in:focus-visible i{opacity:1}
-/* 왼쪽 위: 스토리보드 그림 + 컷 설명, 그 아래 카메라 화면. 자리와 크기는 previz.js의 size() */
+/* 왼쪽 위: 스토리보드 그림, 컷 설명, 카메라 화면 차례. 자리와 크기는 previz.js의 size() */
 .pv-bd{position:absolute;color:#f0f0f0;pointer-events:none}.pv-bd>img,.pv-bd>em{display:block;width:100%;height:100%;object-fit:cover;border:1px solid #f0f0f0;background:#121212}.pv-bd>em{display:grid;place-items:center;font-style:normal}
 .pv-bd>span{position:absolute;left:0;top:-26px;background:#121212;padding:0 8px;line-height:24px;border-radius:6px;white-space:nowrap}
-.pv-tx{position:absolute;left:calc(100% + 10px);top:0;max-height:100%;overflow:auto;box-sizing:border-box;padding:7px 10px;border-radius:6px;background:#121212;line-height:1.55;pointer-events:auto;width:max-content}.pv-tx p{margin:0}.pv-tx p+p{margin-top:5px}
+.pv-tx{position:absolute;left:0;top:calc(100% + 6px);max-height:104px;overflow:auto;box-sizing:border-box;padding:7px 10px;border-radius:6px;background:#121212;line-height:1.55;pointer-events:auto}.pv-tx p{margin:0}.pv-tx p+p{margin-top:5px}
 .pv-rs{position:absolute;width:18px;height:18px;cursor:nwse-resize;touch-action:none;z-index:2}.pv-rs::after{content:"";position:absolute;right:9px;bottom:9px;width:9px;height:9px;border-right:3px solid #f0f0f0;border-bottom:3px solid #f0f0f0}
 .pv .pv-mt{position:absolute;background:#f0f0f0;border-color:#f0f0f0;color:#121212}.pv .pv-mt:disabled{opacity:1;background:#121212;color:#f0f0f0}
 .pv-mask{position:absolute;pointer-events:none;border:1px solid #f0f0f0}
