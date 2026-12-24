@@ -76,6 +76,9 @@
   — 항목마다 한국어 1~2문장, 무엇이 나오는지·화면비·해상도는 쓰지 않음. 앱이 그 룩의 칸에 넣음(옛 형식 {"desc"}도 받음).
   looken(룩 '영문으로 써 줘'): prompt의 '항상 같게' 한국어를 영어 한 문단(30~100단어, 쉼표로 이은 구, 조명 분위기·대비를 맨 앞에) + 줄 바꿔 "Avoid: …"로.
   특정 장면·시간대·인물·구도·화면비는 쓰지 않음, 뜻을 더하거나 빼지 않음. 결과={"en": "..."}.
+  looktest(룩 가이드 '이 룩으로 테스트'): 컷 하나를 그 룩(적용 룩이 아닐 수도 있음)으로 그린 테스트 그림 1장.
+  결과={"img": "data:image/jpeg;base64,…"(긴 변 1600px 이하), "prompt": 실제로 쓴 영어 프롬프트, "site": 모델(, "en": 할 일에 newEn이 있으면 새 영문 고정 문장)}.
+  룩 참고 이미지와 지금 컷 그림은 그림 모델에 넣지 않음, 만든 뒤 색 보정도 하지 않음. 앱이 looks[].tests에 넣고 컷 그림은 바뀌지 않는다. 크레딧은 --credits로 적는다.
   (작품 데이터는 직접 고치지 않는다. 결과는 열려 있는 앱이 받아서 넣는다 — 사용자가 앱에서 고치던 내용과 부딪히지 않게.)
 
 작품 JSON 형식(앱의 projectPayload와 같음):
@@ -295,6 +298,12 @@ def check_result(t, res):
     if t.get("kind") == "looken":
         if not isinstance(res, dict) or not str(res.get("en") or "").strip():
             sys.exit('룩 영문 결과는 {"en": "영문 고정 문장"} 객체여야 합니다.')
+        return None
+    if t.get("kind") == "looktest":
+        if not isinstance(res, dict) or not str(res.get("img") or "").startswith("data:image/"):
+            sys.exit('룩 테스트 결과는 {"img": "data:image/jpeg;base64,...", "prompt": "실제로 쓴 영어 프롬프트", "site": "모델"} 객체여야 합니다.')
+        if t.get("newEn") and not str(res.get("en") or "").strip():
+            sys.exit('이 룩은 영문 고정 문장도 새로 써야 합니다. 결과에 "en"을 넣으세요.')
         return None
     if t.get("kind") == "note":
         if not isinstance(res, dict) or not str(res.get("reply") or "").strip():
