@@ -5708,8 +5708,8 @@
   }
   function verLabel(n){ return "V"+String(n).padStart(2,"0"); }
 
-  /* ===== 컷 옆 창 (2026-12-25 사용자 결정) =====
-     따로 "편집"하는 화면은 없다. 스토리보드와 할 일 목록 사이에 창이 열린다.
+  /* ===== 컷 팝업 (2026-12-25 사용자 결정) =====
+     따로 "편집"하는 화면은 없다. 스토리보드 위(할 일 목록 옆)에 팝업이 뜬다. 할 일 목록은 가리지 않는다.
      - 보기: 그림과 버전, 그 버전을 만들 때의 값(ver.data)을 읽기만 한다.
      - 재생성: 이때만 값을 고친다. 고친 값은 할 일에 담기고, 새 그림이 올 때 컷과 새 버전에 함께 들어간다(글과 그림이 어긋나지 않게).
      - 그림이 아직 없는 컷: 어긋날 그림이 없으니 바로 고치고 바로 저장한다. */
@@ -5719,7 +5719,8 @@
     lens:["14mm","24mm","35mm","50mm","85mm","135mm","매크로"],
     camera:["고정","팬","틸트","달리 인","달리 아웃","트래킹","줌 인","줌 아웃","크레인","핸드헬드"]};
   const CP_LABEL={description:"내용",shot:"사이즈",angle:"앵글",lens:"렌즈",camera:"카메라",expression:"표정",emotion:"감정",dialogue:"대사"};
-  const cpEl=document.createElement("div"); cpEl.id="cutpanel"; document.body.appendChild(cpEl);
+  const cpEl=document.createElement("div"); cpEl.id="cutpanel";
+  const cpDim=document.createElement("div"); cpDim.id="cutdim"; document.body.append(cpDim,cpEl);   // 뒤 화면을 약간 어둡게. 누르면 닫힌다
   const cpDraft=new WeakMap();   // 컷 → {memo,vals,base}. 닫았다 열어도 적던 내용이 남는다(취소하면 버림)
   var cp=null;                   // {cut,sceneId,edit}. var: 초기화 전에 renderSBBoard가 불려도 안전하게
   function cpStage(){ return ensureCutPipe(cp.cut)[swStage]; }
@@ -5733,19 +5734,16 @@
     cp={cut:c,sceneId:swSceneId,edit:!!edit||empty};
     if(cp.edit&&!empty)cpStart();
     const v=cpStage().versions[cpVerIdx()]; if(v&&v.isNew){ delete v.isNew; persistLocal(); renderSBBoard(); } else cpMark();
-    cpRender(); cpPlace(); cpEl.classList.add("show");
+    cpRender(); cpPlace(); cpEl.classList.add("show"); cpDim.classList.add("show");
     if(cp.edit){ const f=cpEl.querySelector("textarea"); if(f)f.focus({preventScroll:true}); }
   }
   // 고치기 시작: 보고 있는 버전의 값에서 출발한다. 적다 만 내용이 있으면 그대로 이어서.
   function cpStart(){ const old=cpDraft.get(cp.cut); if(old&&(old.memo.trim()||CUT_F.some(x=>(old.vals[x]||"")!==(old.base[x]||""))))return;
     const k=cpVerIdx(), base=cpVals(k)||cutData(cp.cut); cpDraft.set(cp.cut,{memo:"",base,vals:Object.assign({},base),ver:cpStage().versions[k]}); }
-  function cpClose(){ if(!cp)return; cp=null; cpEl.classList.remove("show"); cpEl.innerHTML=""; cpMark(); cpPlace(); }
-  // 스토리보드·타임라인을 창 폭만큼 줄인다. 창이 좁아 카드가 너무 작아지면 줄이지 않고 위에 겹친다.
-  function cpPlace(){
-    const w=window.innerWidth, aiw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--aiw"))||0, left=$("#sw").getBoundingClientRect().left;
-    const on=cp&&w-aiw-left-436>=360, v=on?"436px":"0px", root=document.documentElement.style;
-    if((root.getPropertyValue("--cpw")||"0px")!==v){ root.setProperty("--cpw",v); requestAnimationFrame(()=>window.dispatchEvent(new Event("resize"))); }
-  }
+  function cpClose(){ if(!cp)return; cp=null; cpEl.classList.remove("show"); cpDim.classList.remove("show"); cpEl.innerHTML=""; cpMark(); }
+  // 스토리보드 위에 크게 뜨는 팝업이라 컷 자리는 바뀌지 않는다(2026-12-25 사용자: 컷 자리가 바뀌면 시각적으로 불편). 할 일 목록은 어둡게 하지 않는다.
+  cpDim.addEventListener("click",cpClose);
+  function cpPlace(){ const L=$("#sw").getBoundingClientRect(); cpEl.style.setProperty("--cpl",(L.width>=760?L.left:0)+"px"); }   // 스토리보드 한가운데. 좁으면 왼쪽 메뉴까지 쓴다
   window.addEventListener("resize",()=>{ if(cp)cpPlace(); });
   function cpMark(){ const i=cp?swCutArr().indexOf(cp.cut):-1; document.querySelectorAll("#sb-grid .sb-card,#sb-grid .sb-ctrow").forEach(x=>x.classList.toggle("cpon",i>=0&&+x.dataset.i===i)); }
   // 스토리보드를 다시 그릴 때마다: 컷이 없어졌거나 장면이 바뀌었으면 닫고, 보기 중이면 새로 그린다(고치는 중에는 건드리지 않음)
@@ -5778,19 +5776,20 @@
       foot='<button class="cp-main" data-cp="first">생성</button>';
     } else if(d){
       const dv=L.includes(d.ver)?d.ver:ver;
-      body='<button class="cp-pic" data-cp="zoom" title="크게 보기">'+(dv.svg||"")+'</button><div class="cp-f"><label>바꾸고 싶은 점</label><textarea rows="2" data-cpmemo placeholder="비워도 돼요">'+esc(d.memo)+'</textarea></div>'+
+      body='<div class="cp-l"><button class="cp-pic" data-cp="zoom" title="크게 보기">'+(dv.svg||"")+'</button><div class="cp-f"><label>바꾸고 싶은 점</label><textarea rows="4" data-cpmemo placeholder="비워도 돼요">'+esc(d.memo)+'</textarea></div></div>'+
         '<div class="cp-g">'+CUT_F.map(x=>cpField(x,d.vals[x],d.base[x]||"")).join("")+'</div>';
       foot='<button class="cp-no" data-cp="cancel">취소</button><button class="cp-main" data-cp="ok">재생성 담기</button>';
     } else {
       const v=cpVals(k);
-      body=pic+'<div class="cp-vs">'+L.map((x,z)=>'<button class="'+(z===k?"on":"")+'" data-cpv="'+z+'">'+'<span class="im">'+(x.svg||"")+'</span>'+verLabel(z+1)+(z===L.length-1?" · 대표":"")+'</button>').join("")+'</div>'+
+      body='<div class="cp-l">'+pic+'<div class="cp-vs">'+L.map((x,z)=>'<button class="'+(z===k?"on":"")+'" data-cpv="'+z+'">'+'<span class="im">'+(x.svg||"")+'</span>'+verLabel(z+1)+(z===L.length-1?" · 대표":"")+'</button>').join("")+'</div></div><div class="cp-i">'+
         (v?'<div class="cp-d">'+esc(v.description||"")+'</div>'+(v.memo?'<div class="cp-r"><span>요청한 말</span><span>'+esc(v.memo)+'</span></div>':'')+
             CUT_F.filter(x=>x!=="description"&&v[x]).map(x=>'<div class="cp-r"><span>'+CP_LABEL[x]+'</span><span>'+esc(v[x])+'</span></div>').join("")
-          :'<div class="cp-none">이 버전은 값을 남기기 전에 만든 그림이에요.</div>');
+          :'<div class="cp-none">이 버전은 값을 남기기 전에 만든 그림이에요.</div>')+'</div>';
       foot='<button class="cp-main" data-cp="edit">'+(k<L.length-1&&v?verLabel(k+1)+"에서 ":"")+'재생성</button>';
     }
     cpEl.innerHTML='<div class="cp-h"><span class="cp-t">'+esc(cpTitle())+'</span><button data-cp="prev" title="이전 컷"'+(i<=0?" disabled":"")+'>←</button><button data-cp="next" title="다음 컷"'+(i>=n-1?" disabled":"")+'>→</button><button data-cp="close" title="닫기" aria-label="닫기">✕</button></div>'+
       '<div class="cp-b">'+body+'</div><div class="cp-foot">'+foot+'</div>';
+    cpEl.classList.toggle("one",!L.length);
     cpEl._cut=c; cpEl._edit=cp.edit; if(same)cpEl.querySelector(".cp-b").scrollTop=keep;
     const on=cpEl.querySelector(".cp-vs .on"); if(on)on.parentNode.scrollLeft=on.offsetLeft-60;
   }
@@ -5822,7 +5821,7 @@
   cpEl.addEventListener("keydown",e=>{ if(e.isComposing||e.keyCode===229||e.key!=="Enter"||e.shiftKey||!cp||!e.target.closest("[data-cpmemo]"))return; e.preventDefault(); const b=cpEl.querySelector('[data-cp="ok"]'); if(b)cpSubmit(b); });
   function cpSubmit(btn){
     const c=cp.cut, d=cpStage().versions.length?cpDraft.get(c):null, o=d?{memo:d.memo.trim(),vals:Object.assign({},d.vals),ver:d.ver}:{};
-    const idx=()=>swCutArr().indexOf(c), done=()=>{ cpDraft.delete(c); if(cp&&cp.cut===c&&cpStage().versions.length){ cp.edit=false; cpRender(); } };
+    const idx=()=>swCutArr().indexOf(c), done=()=>{ cpDraft.delete(c); if(cp&&cp.cut===c)cpClose(); };   // 담았으면 닫아서 할 일 목록에 들어간 것이 바로 보이게
     openRoute(btn,cutNo(c.number)+" "+stageLabel(swStage),{
       todo:async()=>{ if(await delegateFrames([idx()],o))done(); },
       api:async()=>{ if(await sbGen(idx(),false,o))done(); } });
