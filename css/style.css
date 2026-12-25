@@ -953,8 +953,6 @@
   .fp-nav:hover{background:#262626;}
   .fp-nav:disabled{opacity:.3;cursor:default;}
   .fp-nav.prev{left:14px;} .fp-nav.next{right:14px;}
-  .td-thumb.files{display:flex;align-items:center;justify-content:center;position:relative;background:#151515;min-height:48px;cursor:pointer;}
-  .td-thumb.files span{font-size:12px;color:var(--text-2);}
   .td-thumb-n{position:absolute;right:3px;bottom:3px;font-size:11px;font-weight:400;padding:1px 5px;border-radius:4px;background:#0d0d0d;color:var(--text);}
   .fp-empty{padding:80px 20px;text-align:center;color:var(--muted);font-size:14px;line-height:1.8;}
   .fp-empty-ic{color:var(--muted-2);margin-bottom:10px;}
@@ -1763,7 +1761,7 @@
   #ctask-pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:250;display:flex;align-items:center;gap:8px;
     height:34px;padding:0 15px;border-radius:17px;border:1px solid var(--accent-line);background:#1f1f1f;color:var(--text);
     font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);}
-  #ctask-pill[hidden]{display:none;}
+  #ctask-pill[hidden],body:has(#aipanel:not(.collapsed):not(.tab-chat)) #ctask-pill{display:none;}   /* 할 일 목록이 열려 있으면 같은 말이라 숨긴다 */
   #ctask-pill:hover{background:#262626;}
   #ctask-pill .ct-dot{width:8px;height:8px;border-radius:50%;background:#d9a441;animation:ctpulse 1.4s ease-in-out infinite;}
   #ctask-pill.done .ct-dot{background:#5cb87a;animation:none;}
@@ -1784,13 +1782,10 @@
   .ai-tab{flex:none;padding:0 10px;height:28px;border-radius:7px;border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}
   .ai-tab:hover{color:var(--text);background:#222;}
   .ai-tab.on{background:#2a2a2a;color:var(--text);}
-  .ai-tab-n{min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:#d9a441;color:#1a1a1a;font-size:14px;font-weight:400;display:inline-flex;align-items:center;justify-content:center;}
+  .ai-tab-n{min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:#383838;color:var(--text);font-size:14px;font-weight:400;display:inline-flex;align-items:center;justify-content:center;}
   .ai-tab-n[hidden]{display:none;}
   .ai-pane{flex:1;min-height:0;display:flex;flex-direction:column;}
   .ai-pane[hidden]{display:none;}
-  .td-sent .ctk-phrase{margin:7px 0 2px;}
-  .ctk-phrase{display:flex;gap:8px;align-items:center;padding:8px 9px;background:#121212;border:1px solid var(--line);border-radius:8px;}
-  .ctk-phrase code{flex:1;font-family:inherit;font-size:14px;color:var(--text);word-break:break-all;}
   .ctk-copy{flex:none;height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--accent-line);background:var(--accent-dim);color:var(--accent-2);font-family:inherit;font-size:14px;font-weight:400;cursor:pointer;}
 
   /* 클라우드: 고급(내 창고 따로 쓰기) · 새 브라우저 로그인 창 */
@@ -2155,61 +2150,72 @@
    - 종류·상태·시각은 제목 아래 작은 회색 한 줄, 자주 안 쓰는 버튼(↑↓✕·복사·지우기)은 마우스를 올렸을 때만
    - 아래 입력칸은 둥근 상자 하나 안에 글칸 + 캡처 + 담기 */
 #ai-pane-todo{padding:6px 12px 14px;gap:10px;}
-.td-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:0 -4px;padding:0 4px;}
+.td-list{container-type:inline-size;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:0 -4px;padding:0 4px;}
+.td-list>*{flex-shrink:0;}
+.td-list>.td-clear{align-self:center;height:28px;padding:0 10px;}
 .td-empty{margin:auto 0;padding:0 14px;text-align:center;line-height:1.8;color:var(--muted);}
 .td-empty-t{color:var(--text);margin-bottom:8px;}
 .td-empty b{color:var(--text-2);font-weight:400;}
-.td-sec{color:var(--muted-2);margin:14px 6px 4px;}
-.td-sec:first-child{margin-top:4px;}
-.td-sec span{margin-left:3px;}
-.td-sec.row{display:flex;align-items:center;}
-.td-sec .grow{flex:1;}
-.td-clear{height:22px;padding:0 7px;margin:-3px -4px -3px 0;border-radius:6px;border:0;background:transparent;color:var(--muted);font-family:inherit;cursor:pointer;}
-.td-clear:hover{background:#2c2c2c;color:var(--text);}
-.td-item{position:relative;display:flex;flex-direction:column;gap:3px;padding:9px 10px 9px 12px;border-radius:10px;background:transparent;border:0;cursor:pointer;}
-.td-item:hover{background:#1f1f1f;}
-.td-item::before{content:"";position:absolute;left:0;top:10px;bottom:10px;border-left:2px solid transparent;}
-.td-item.draft::before{border-left:2px dashed rgba(201,98,54,.75);}
-.td-item.pending::before,.td-item.done::before{border-left-color:var(--claude-mark);}
-.td-row{display:flex;align-items:flex-start;gap:8px;}
-.td-t{flex:1;min-width:0;color:var(--text);line-height:1.5;}
-.td-dim{color:var(--muted);}
-.td-btns{flex:none;display:flex;gap:1px;margin:-2px -4px 0 0;}
-.td-btns button{width:22px;height:22px;border-radius:6px;border:0;background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;}
-.td-btns button:hover{background:#2c2c2c;color:var(--text);}
+/* 탭: 보낼 일 · 하는 중 · 확인할 일 · 끝난 일. 한 번에 한 묶음만 보인다 */
+.td-tabs{flex:none;display:flex;gap:2px;padding:3px;background:#121212;border-radius:11px;}
+.td-tabs button{flex:1 1 auto;height:30px;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-family:inherit;white-space:nowrap;cursor:pointer;}
+.td-tabs button span{margin-left:5px;}
+.td-tabs button:hover{color:var(--text);}
+.td-tabs button.on{background:#333;color:var(--text);}
+.td-tabs button.me:not(.on) span{color:#e07a76;}
+#ai-pane-todo:not([data-tab=plan]) :is(.td-add,.td-send),#ai-pane-todo:not([data-tab=work]) .td-sent{display:none;}   /* 적기·전달은 보낼 일에서, 전달한 뒤 안내는 하는 중에서 */
+#aipanel:not(.tab-chat) .ai-tab-n{display:none;}   /* 개수는 아래 탭에 있다 */
+.td-row .grow{flex:1;}
+.td-clear,.td-link{height:22px;padding:0 6px;border-radius:6px;border:0;background:transparent;color:var(--muted);font-family:inherit;cursor:pointer;}
+.td-clear:hover,.td-link:hover{background:#2c2c2c;color:var(--text);}
+.td-item{position:relative;display:flex;align-items:flex-start;gap:12px;padding:10px;border-radius:10px;background:#242424;border:1px solid #2e2e2e;cursor:pointer;}
+.td-item:hover{border-color:#444;}
+.td-main{flex:1;min-width:0;min-height:45px;display:flex;flex-direction:column;justify-content:center;gap:3px;}
+.td-row{display:flex;align-items:center;gap:8px;min-width:0;line-height:1.5;white-space:nowrap;}
+.td-main .td-row{flex-wrap:wrap;gap:0 8px;}
+.td-where{flex:0 1 auto;color:var(--text);overflow:hidden;text-overflow:ellipsis;}
+.td-act,.td-proj,.td-when{flex:none;color:var(--muted);}
+.td-act,.td-proj{flex:0 1000 auto;overflow:hidden;text-overflow:ellipsis;}
+.td-say{color:var(--text-2);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.td-err{color:#e07a76;line-height:1.5;}
+/* 순서·빼기 버튼: 마우스를 올리면 카드 오른쪽 위에 겹쳐 뜬다 */
+.td-btns{position:absolute;top:6px;right:6px;display:flex;gap:1px;padding:2px;border-radius:8px;background:#303030;}
+.td-btns:empty{display:none;}
+.td-btns button,.td-x{width:22px;height:22px;border-radius:6px;border:0;background:transparent;color:var(--text-2);font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;padding:0;}
+.td-btns button.wide{width:auto;padding:0 8px;}
+.td-btns button:hover,.td-x:hover{background:#444;color:var(--text);}
 .td-btns button:disabled{opacity:.3;cursor:default;background:transparent;}
-.td-meta{display:flex;align-items:center;gap:8px;color:var(--muted-2);min-height:22px;}
-.td-meta .grow{flex:1;}
-.td-st.pending{color:#e2b45c;}
-.td-st.applied,.td-st.done{color:#73c98f;}
-.td-st.failed{color:#e07a76;}
-.td-meta button{height:22px;padding:0 7px;border-radius:6px;border:0;background:transparent;color:var(--muted);font-family:inherit;cursor:pointer;}
-.td-meta button:hover{background:#2c2c2c;color:var(--text);}
-/* 마우스를 올렸을 때만 보이는 버튼 (터치 화면·키보드로 옮겨 왔을 때는 항상 보임) */
 .td-hov{visibility:hidden;}
 .td-item:hover .td-hov,.td-item:focus-within .td-hov{visibility:visible;}
 @media (hover:none){.td-hov{visibility:visible;}}
-.td-memo{width:100%;box-sizing:border-box;resize:vertical;min-height:30px;margin-top:4px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;color:var(--text-2);font-family:inherit;line-height:1.5;padding:6px 9px;outline:none;}
-.td-memo:hover{border-color:#363636;}
-.td-memo:focus{border-color:var(--accent-line);background:#181818;}
+/* 요청 글칸: 평소엔 그냥 글처럼, 누르면 칸이 보인다 */
+.td-memo{width:calc(100% + 14px);box-sizing:border-box;resize:none;field-sizing:content;max-height:160px;margin:0 -7px -2px;padding:2px 6px;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--text-2);font-family:inherit;line-height:1.5;outline:none;}
+.td-memo:hover{border-color:#3a3a3a;}
+.td-memo:focus{border-color:#555;background:#1a1a1a;}
 .td-memo::placeholder{color:var(--muted-2);}
-.td-note{color:var(--muted);line-height:1.5;}
-.td-reply{margin-top:4px;padding:2px 0 2px 10px;border-left:2px solid #333;color:var(--text-2);line-height:1.65;white-space:pre-wrap;max-height:220px;overflow:auto;}
-.td-err{color:#e07a76;}
-.td-thumb{flex:none;width:76px;border-radius:6px;overflow:hidden;background:#111;margin-top:2px;}
-.td-thumb img{display:block;width:100%;height:auto;max-height:100px;object-fit:cover;}
-.td-thumb.shot{cursor:zoom-in;width:96px;}
-.td-thumb.shot.empty{height:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);}
-.td-thumb.shot img{object-fit:contain;max-height:120px;}
+.td-thumb{flex:none;position:relative;width:80px;height:45px;border-radius:6px;overflow:hidden;background:#1a1a1a;color:var(--muted);display:flex;align-items:center;justify-content:center;}
+.td-thumb img{display:block;width:100%;height:100%;object-fit:cover;}
+@container (max-width:300px){.td-thumb{width:56px;height:32px;} .td-main{min-height:32px;}}
+/* 하는 중: 제목 앞에 천천히 깜빡이는 점 */
+#ai-pane-todo[data-tab=work] .td-row::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--claude-mark);animation:ctpulse 1.8s ease-in-out infinite;}
+/* 끝난 일: 카드 하나에 한 줄씩, 흐리게 */
+.td-ends{border:1px solid #2a2a2a;border-radius:10px;overflow:hidden;}
+.td-ends .td-item{display:block;padding:6px 6px 6px 12px;border:0;border-radius:0;background:transparent;}
+.td-ends .td-item+.td-item{border-top:1px solid #2a2a2a;}
+.td-ends .td-item:hover{background:#212121;}
+.td-ends .td-row{min-height:24px;}
+.td-ends .td-where{color:var(--text-2);}
+.td-reply{margin:4px 6px 4px 0;color:var(--text-2);line-height:1.65;white-space:pre-wrap;max-height:260px;overflow:auto;}
+.td-sent:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
+.td-sent span{flex:1;min-width:150px;}
+.td-sent code{flex-basis:100%;font-family:inherit;color:var(--muted);}
 .td-sent{line-height:1.6;color:var(--text-2);background:#1a1a1a;border-radius:12px;padding:10px 12px;}
 /* 아래 입력: 둥근 상자 하나 */
-.td-add{display:flex;flex-direction:column;background:#1e1e1e;border:1px solid #333;border-radius:14px;padding:8px 8px 6px 12px;}
+.td-add{display:flex;align-items:flex-end;gap:4px;background:#1e1e1e;border:1px solid #333;border-radius:12px;padding:5px;}
 .td-add:focus-within{border-color:#4a4a4a;}
-.td-add textarea{resize:none;background:transparent;border:0;color:var(--text);font-family:inherit;line-height:1.5;padding:2px 0;outline:none;}
+.td-add textarea{flex:1;min-width:0;resize:none;field-sizing:content;max-height:160px;background:transparent;border:0;color:var(--text);font-family:inherit;line-height:1.5;padding:5px 2px;outline:none;}
 .td-add textarea::placeholder{color:var(--muted-2);}
-.td-addbar{display:flex;align-items:center;gap:6px;margin-top:4px;}
-.td-addbar .grow{flex:1;}
-.td-shotbtn{flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0;margin-left:-6px;}
+.td-shotbtn{flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0;}
 .td-shotbtn:hover{background:#2a2a2a;color:var(--text);}
 .td-addbtn{flex:none;height:30px;padding:0 12px;border-radius:8px;border:0;background:#2c2c2c;color:var(--text);font-family:inherit;cursor:pointer;}
 .td-addbtn:hover{background:#363636;}
@@ -2307,11 +2313,11 @@
   .sb-card.off .sb-img,.sb-card.off .sb-meta,.sb-ctrow.off .sb-ctimg,.sb-ctrow.off .c-con{opacity:.35;}
   .sb-card.off .sb-label::after{content:"꺼 둠";margin-left:8px;color:var(--muted);}
   /* 할 일 목록: 그림도 새로 만들까요? */
-  .td-ask{margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:var(--text-2);}
+  .td-ask{margin-top:2px;white-space:normal;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:var(--text-2);}
   .td-ask-btns{display:flex;gap:6px;}
   .td-ask button{padding:3px 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text);cursor:pointer;font-size:13px;}
-  .td-ask button.on{border-color:var(--claude-mark,#c96236);color:var(--claude-mark,#c96236);}
-  .td-ask button:hover{background:#262626;}
+  .td-ask button.on{background:#e6e6e6;border-color:#e6e6e6;color:#131311;}
+  .td-ask button:not(.on):hover{background:#333;}
 /* 파일 고르기: 내 PC / 어셋 (2026-12-17) */
 #pickpop{position:fixed;z-index:420;display:flex;flex-direction:column;min-width:180px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.5);}
 #pickpop button{display:flex;align-items:center;gap:9px;height:34px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--text);font-family:inherit;font-size:14px;font-weight:400;text-align:left;cursor:pointer;white-space:nowrap;}

@@ -2044,6 +2044,8 @@
     return "영상 "+n+"개"+lockHeldMsg(held);
   }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
+  const CT_TABS=[["plan","보낼 일"],["work","하는 중"],["me","확인할 일"],["end","끝난 일"]];   // "확인할 일" 탭은 있을 때만 보인다
+  let ctTab="plan", ctTabN=0; const ctOpen=new Set();   // 지금 보는 탭 / 그 탭의 개수 / 답을 펼쳐 둔 할 일
   let ctFilter="";   // 할 일 거르기: ""=전체, "p:작품id", "k:종류"
   function ctOn(){ return !!(window.Cloud&&Cloud.isOn()); }
   function ctSave(t){ return Cloud.kvPut(TASK_PREFIX+t.id, JSON.stringify(t)); }
@@ -2084,7 +2086,7 @@
       if(["cuts","frames","imgprompts"].includes(t.kind)){ let refs=[]; try{ refs=await lookRefsForAI(); }catch(_){}
         if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다. 내용·구도·인물의 생김새, 그림의 가로세로 비율·해상도는 따라 하지 않는다."; } } }
     try{ await ctSave(t); }catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return null; }
-    hideBusy(); ctasks.push(t); if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
+    hideBusy(); ctasks.push(t); ctTab="plan"; if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
     toast(msg||"할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
     return t;
   }
@@ -2164,7 +2166,7 @@
     const names=list.map(t=>t.title); let sum=names.slice(0,3).join(", "); if(names.length>3)sum+=" 외 "+(names.length-3)+"개";
     ctLastSent={phrase:TASK_PHRASE+" ("+list.length+"개: "+sum+")",n:list.length};
     ctLastSent.copied=await copyText(ctLastSent.phrase);
-    ctPaint(); ctSchedule(8000); if(mpView==="video"&&!vdPlay)renderVideo();
+    ctTab="work"; ctPaint(); ctSchedule(8000); if(mpView==="video"&&!vdPlay)renderVideo();
   }
   $("#td-send").addEventListener("click",sendTodos);
   // 전달할 때 그 이야기(문서)의 잠긴 컷 목록을 할 일에 함께 담는다 → Claude가 바꾸기 전에 사용자에게 한 번 더 확인
@@ -2719,56 +2721,99 @@
     ctPollT=setTimeout(()=>{ if(document.visibilityState==="visible")pollTasks(); else ctSchedule(); },ms);
   }
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&ctasks.some(t=>t.status==="pending"))ctSchedule(800); });
-  const CT_MEMO_PH={note:"요청 내용",endimg:"추가 요청 (선택) 예: 미소는 더 옅게",cuts:"추가 요청 (선택) 예: 손 클로즈업을 많이, 8컷 안으로",
-    scenes:"추가 요청 (선택) 예: 장면 10개 안으로, 회상은 따로",split:"추가 요청 (선택) 예: 대사마다 한 컷씩",
-    frames:"추가 요청 (선택) 예: 인물을 더 크게, 역광으로",sceneinfo:"추가 요청 (선택)",sceneset:"추가 요청 (선택) 예: 전체적으로 어둡게, 카메라는 차분하게",draft:"추가 요청 (선택) 예: 더 어둡게, 첫 장면은 회상으로"};
   const CT_SHOT_PH="캡처한 부분에 무엇을 할까요? 예: 이 컷 인물을 더 크게, 여기 대사 다듬어줘";
   const CT_FILE_PH="이 파일로 무엇을 할까요? 예: 이 사진 느낌으로 S01 컷 프롬프트 써줘";
   const CT_DROP_PH="무엇을 할까요? 예: 대사 다듬어줘, 프롬프트 만들어줘";
-  const CT_ST={draft:"담김",pending:"Claude 대기",done:"받는 중",applied:"완료",failed:"실패"};
+  function ctAgo(ms){ const m=Math.floor((Date.now()-ms)/60000); return !ms?"":m<1?"방금":m<60?m+"분 전":m<1440?Math.floor(m/60)+"시간 전":Math.floor(m/1440)+"일 전"; }
   function ctTime(ms){ if(!ms)return ""; const d=new Date(ms); return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
-  // 카드를 끌어 놓은 할 일: 그 컷(장면이면 그림 있는 첫 컷)의 그림을 작게 보여 준다. 그림이 없으면 보여 주지 않는다.
-  function ctThumb(t){
-    if(t.target==="files"){ const f=(t.files||[])[0]||{}, u=fpKind(f)==="img"?fpURL(f.mid):"";
-      return '<div class="td-thumb files" title="스토리지에서 보기">'+(u?'<img alt="" src="'+u+'">':'<span>'+esc((fpExt(f.name)||"파일").toUpperCase())+'</span>')+((t.files||[]).length>1?'<b class="td-thumb-n">'+t.files.length+'</b>':'')+'</div>'; }
-    if(t.target==="shot")return /^data:image\//.test(t.shot||"")?'<div class="td-thumb shot" title="크게 보기"><img alt="" src="'+t.shot+'"></div>':'<div class="td-thumb shot empty"><span>캡처</span></div>';
-    if(!t.target||t.projectId!==curProjectId)return "";
-    const d=scenarios.find(x=>x.id===t.docId); if(!d)return "";
+  /* ===== 할 일 한 칸 =====
+     왼쪽 = 고칠 곳의 그림(없으면 종류 아이콘), 오른쪽 = "어디(S03 · C01)  무엇(그림 생성)" 한 줄 + 요청 글.
+     작품 이름·시각은 헷갈리게만 해서 평소엔 감추고, 마우스를 올리면 전체 제목이 보인다. */
+  const CT_WHAT={frames:"그림 생성",imgprompts:"프롬프트 쓰기",assetimg:"새 그림",asset:"묘사 쓰기",lookdesc:"룩 설명 쓰기",looken:"그림용 영어로",note:""};
+  // 컷 번호 묶기: [1,2,3,5] → "C01–C03, C05"
+  function ctNums(ns){
+    const a=[...new Set(ns.map(Number).filter(n=>n>0))].sort((x,y)=>x-y), out=[];
+    a.forEach(n=>{ const l=out[out.length-1]; if(l&&l[1]===n-1)l[1]=n; else out.push([n,n]); });
+    return out.map(r=>cutNo(r[0])+(r[1]>r[0]?"–"+cutNo(r[1]):"")).join(", ");
+  }
+  function ctWhat(t){
+    const title=scLabelText(t.title), sc=t.sceneNumber!=null&&t.sceneNumber!==""?scNo(t.sceneNumber):(title.match(/S\d{2,}/)||[""])[0];
+    const its=(t.items||[]).map(x=>x&&x.number), inT=(title.match(/(?:C|칸 )\d{2,}/)||[""])[0];
+    let where="", act=t.kind in CT_WHAT?CT_WHAT[t.kind]:(TASK_KINDS[t.kind]||{}).label||t.kind;
+    const at=c=>[sc,c].filter(Boolean).join(" · ");
+    if(t.vidCuts){ where=at(ctNums(t.vidCuts)); act="영상 생성"; }
+    else if(t.kind==="frames"||t.kind==="imgprompts")where=at(ctNums(its));
+    else if(t.kind==="split"||t.kind==="endimg")where=at(inT);
+    else if(t.assetName)where=t.assetName;
+    else if(t.lookName)where=t.lookName;
+    else if(t.kind==="sceneset")where=(t.items||[]).length>1?sc+" 외 "+(t.items.length-1)+"개 장면":sc;
+    else if(t.kind==="cuts"||t.kind==="sceneinfo")where=sc;
+    else if(t.kind==="note"){
+      if(t.target==="cut")where=at(cutNo(t.cutNumber)); else if(t.target==="scene")where=at(t.sceneTitle);
+      else if(t.target==="shot")where="화면 캡처"; else if(t.target==="files")where=((t.files||[])[0]||{}).name+((t.files||[]).length>1?" 외 "+(t.files.length-1)+"개":"");
+      else where="직접 쓴 요청";
+    }
+    if(!where)where=t.docLabel||"스토리";
+    else if(sc&&t.docLabel&&t.projectId===curProjectId&&scenarios.length>1&&where.startsWith(sc))where=t.docLabel+" "+where;
+    return {where,act};
+  }
+  const CT_IC={pic:'<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M4 16l4.5-4.5 4 4 3-3 4.5 4.5"/>',
+    text:'<path d="M5 7h14M5 12h14M5 17h8"/>',look:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'};
+  function ctIcon(t){ return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+
+    CT_IC[/^look/.test(t.kind)?"look":["frames","assetimg","endimg"].includes(t.kind)||t.target==="shot"||t.vidCuts?"pic":"text"]+'</svg>'; }
+  // 고칠 곳의 그림: 컷 → 그 컷, 장면 → 그림 있는 첫 컷, 어셋 → 대표 그림. 다른 작품이거나 그림이 없으면 ""
+  function ctPicSrc(t){
+    if(t.target==="files"){ const f=(t.files||[])[0]||{}; return fpKind(f)==="img"?fpURL(f.mid):""; }
+    if(t.target==="shot")return /^data:image\//.test(t.shot||"")?t.shot:"";
+    if(t.projectId!==curProjectId)return "";
+    if(t.assetId){ const x=assetFind(t.assetKind,t.assetId); return (x&&/^(data:image|blob:|https:)/.test(x.img||""))?x.img:""; }
+    const d=t.sceneId&&scenarios.find(x=>x.id===t.docId); if(!d)return "";
     const arr=(t.docId===activeId?cutsByScene:d.cutsByScene||{})[t.sceneId]; if(!arr||!arr.length)return "";
-    const pic=c=>{ const p=c&&c.pipe; return p?(repVer(p.storyboard)||repVer(p.image)):null; };
-    let v=null;
-    if(t.target==="cut"){ const i=ctCutIdx(t,arr); v=i>=0?pic(arr[i]):null; }
-    else { for(const c of arr){ v=pic(c); if(v)break; } }
-    if(!v||!v.svg)return "";
-    return '<div class="td-thumb"><img alt="" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(v.svg)+'"></div>';
+    const pic=c=>{ const p=c&&c.pipe, v=p?(repVer(p.storyboard)||repVer(p.image)):null; return v&&v.svg?v.svg:""; };
+    let svg="", want=[];
+    if(t.vidCuts)want=t.vidCuts.map(n=>arr.findIndex(c=>c.number===n));
+    else if((t.items||[]).length)want=t.items.map(it=>ctCutIdx(t,arr,it));
+    else if(t.cutKey)want=[ctCutIdx(t,arr)];
+    if(want.length)for(const i of want){ svg=i>=0?pic(arr[i]):""; if(svg)break; }
+    else if(t.kind!=="note"||t.target==="scene")for(const c of arr){ svg=pic(c); if(svg)break; }
+    return svg?frameDataURI(svg):"";
   }
+  function ctThumb(t){
+    const u=ctPicSrc(t), n=t.target==="files"?(t.files||[]).length:0;
+    return '<div class="td-thumb">'+(u?'<img alt="" src="'+esc(u)+'">':ctIcon(t))+(n>1?'<b class="td-thumb-n">'+n+'</b>':'')+'</div>';
+  }
+  function ctHead(t){
+    const w=ctWhat(t);
+    return '<span class="td-where">'+esc(w.where)+'</span>'+(w.act?'<span class="td-act">'+esc(w.act)+'</span>':'')+
+      (t.projectId&&t.projectId!==curProjectId?'<span class="td-proj">'+esc(t.projectTitle||"다른 작품")+'</span>':'');
+  }
+  // 요청 글. 앱이 자동으로 적은 영상 요청 글(제목과 같은 말)은 보여 주지 않는다. 글이 없으면 제목 끝 괄호 속 설명(예: "허리 위 크기")
+  function ctSay(t){
+    const m=(t.memo||"").trim(); if(m&&!(t.vidMemo&&m===t.vidMemo))return m;
+    const x=t.kind==="frames"&&String(t.title||"").match(/그림 \((.+)\)$/); return x?x[1]:"";
+  }
+  function ctReply(t){ return t.kind==="note"&&t.result&&typeof t.result.reply==="string"?t.result.reply:""; }
+  function ctNeedsMe(t){ return t.status==="failed"||(t.status==="applied"&&!!t.askImg&&!t.askImgDone); }   // 사용자가 보고 골라야 하는 일
   function ctItemHTML(t,i,n){
-    const thumb=ctThumb(t), body=ctItemBody(t,i,n);
-    if(!thumb)return body;
-    return body.replace(/^(<div class="td-item )([^"]*)(" data-id="[^"]*">)/,'$1has-thumb $2$3'+thumb+'<div class="td-main">').replace(/<\/div>$/,'</div></div>');
-  }
-  function ctItemBody(t,i,n){
-    const kind=(TASK_KINDS[t.kind]||{}).label||t.kind, draft=t.status==="draft";
-    const reply=t.kind==="note"&&t.result&&typeof t.result.reply==="string"?t.result.reply:"";
-    // 겉모습은 Claude 대화창처럼: 상자·딱지 없이 제목 한 줄 + 작은 회색 정보 줄. 자주 안 쓰는 버튼은 마우스를 올렸을 때만 보인다.
-    return '<div class="td-item '+esc(t.status)+'" data-id="'+esc(t.id)+'">'+
-      '<div class="td-row">'+
-        '<div class="td-t">'+(draft&&t.kind==="note"&&!t.vidNode?(t.targetLabel?esc(scLabelText(t.targetLabel)):'<span class="td-dim">직접 쓴 요청</span>'):esc(scLabelText(t.title)))+'</div>'+
-        (draft?'<div class="td-btns td-hov"><button data-a="up" title="위로"'+(i===0?" disabled":"")+'>↑</button><button data-a="down" title="아래로"'+(i===n-1?" disabled":"")+'>↓</button><button data-a="del" title="빼기">✕</button></div>':'')+
-      '</div>'+
-      '<div class="td-meta"><span>'+esc(kind)+'</span>'+
-        (draft?'':'<span class="td-st '+esc(t.status)+'">'+esc(CT_ST[t.status]||t.status)+'</span>')+
-        '<span>'+esc(ctTime(t.sentAt||t.createdAt))+'</span><span class="grow"></span>'+
-        (t.status==="pending"?'<button data-a="back" class="td-hov">목록으로 되돌리기</button>':'')+
-        (reply?'<button data-a="copyreply" class="td-hov">복사</button>':'')+
-        (!draft&&t.status!=="pending"?'<button data-a="del" class="td-hov">지우기</button>':'')+'</div>'+
-      (draft?'<textarea class="td-memo" data-a="memo" rows="'+(t.kind==="note"?2:1)+'" placeholder="'+esc(t.target==="shot"?CT_SHOT_PH:t.target==="files"?CT_FILE_PH:t.target?CT_DROP_PH:(CT_MEMO_PH[t.kind]||CT_MEMO_PH.cuts))+'">'+esc(t.memo||"")+'</textarea>'
-        :(t.memo&&t.kind!=="note"?'<div class="td-note">추가 요청: '+esc(t.memo)+'</div>':''))+
-      (reply?'<div class="td-reply">'+esc(reply)+'</div>':'')+
-      (t.status==="applied"&&t.askImg&&!t.askImgDone?'<div class="td-ask"><span>'+esc(t.askImg.cuts.map(n=>cutNo(n)).join(", "))+' 내용이 바뀌었어요. 그림도 새로 만들까요?</span>'+
+    const draft=t.status==="draft", say=ctSay(t), reply=ctReply(t), me=ctNeedsMe(t);
+    const tip=esc(scLabelText(t.title)+" · "+ctTime(t.sentAt||t.createdAt));
+    const attr=' class="td-item '+esc(t.status)+(me?" me":"")+(ctOpen.has(t.id)?" open":"")+'" data-id="'+esc(t.id)+'"';
+    if(!draft&&t.status!=="pending"&&t.status!=="done"&&!me)   // 끝난 일: 한 줄. 답이 있으면 누를 때 펼친다
+      return '<div'+attr+'><div class="td-row" title="'+tip+'">'+ctHead(t)+'<span class="grow"></span>'+
+        (reply?'<button data-a="open" class="td-link">'+(ctOpen.has(t.id)?"답 접기":"답 보기")+'</button>':'')+
+        '<span class="td-when">'+esc(ctAgo(t.doneAt||t.sentAt||t.createdAt))+'</span><button data-a="del" class="td-x td-hov" title="지우기" aria-label="지우기">✕</button></div>'+
+        (reply&&ctOpen.has(t.id)?'<div class="td-reply">'+esc(reply)+'</div><button data-a="copyreply" class="td-link">복사</button>':'')+'</div>';
+    const need=t.kind==="note"&&!t.vidNode;
+    return '<div'+attr+'>'+ctThumb(t)+'<div class="td-main">'+
+      '<div class="td-row" title="'+tip+'">'+ctHead(t)+'</div>'+
+      (draft?'<textarea class="td-memo" data-a="memo" rows="1" placeholder="'+esc(!need?"＋ 추가 요청":t.target==="shot"?CT_SHOT_PH:t.target==="files"?CT_FILE_PH:CT_DROP_PH)+'">'+esc(t.memo||"")+'</textarea>'
+        :say?'<div class="td-say">'+esc(say)+'</div>':'')+
+      (t.status==="failed"?'<div class="td-err">'+esc(t.error||"처리하지 못했어요.")+'</div>':'')+
+      (me&&t.status==="applied"?'<div class="td-ask"><span>'+esc(ctNums(t.askImg.cuts))+' 내용이 바뀌었어요. 그림도 새로 만들까요?</span>'+
         '<span class="td-ask-btns"><button data-a="imgnew" class="on">새로 만들기</button><button data-a="imgkeep">그대로 두기</button></span></div>':'')+
-      (t.error&&t.status==="failed"?'<div class="td-err">'+esc(t.error)+'</div>':'')+
-    '</div>';
+      '</div><div class="td-btns td-hov">'+
+      (draft?'<button data-a="up" title="위로"'+(i===0?" disabled":"")+'>↑</button><button data-a="down" title="아래로"'+(i===n-1?" disabled":"")+'>↓</button><button data-a="del" title="빼기">✕</button>'
+        :t.status==="pending"?'<button data-a="back" class="wide">되돌리기</button>':t.status==="failed"?'<button data-a="del" title="지우기">✕</button>':'')+'</div></div>';
   }
   /* ===== 할 일 거르기 =====
      윗줄의 작은 선택 칸 하나로 "작품"이나 "종류"(그림 생성·요청 등) 하나만 골라 본다.
@@ -2778,7 +2823,7 @@
     const k=ctFilter.slice(2);
     return ctFilter[0]==="p"?(t.projectId||"")===k:t.kind===k;
   }
-  function ctClearable(t){ return t.status==="applied"||t.status==="failed"; }   // "받는 중"(done)은 곧 들어오므로 남긴다
+  function ctClearable(t){ return t.status==="applied"&&!ctNeedsMe(t); }   // "모두 지우기"는 끝난 일만. 받는 중(done)·확인할 일은 남긴다
   function ctFilterOpts(){
     const sel=$("#td-filter"); if(!sel)return;
     const projs=new Map(), kinds=new Map();
@@ -2803,18 +2848,26 @@
     const sb=$("#td-send"); if(sb){ sb.disabled=!drafts.length; sb.textContent=drafts.length?"전달하기 ("+drafts.length+"개)":"전달하기"; }
     const sent=$("#td-sent");
     if(sent){ sent.hidden=!ctLastSent;
-      if(ctLastSent)sent.innerHTML='할 일 '+ctLastSent.n+'개를 전달했어요. Claude 프로젝트 대화창에 아래 문구를 붙여넣으세요'+(ctLastSent.copied?' (이미 복사했어요)':'')+'. 끝나면 자동으로 들어와요.'+
-        '<div class="ctk-phrase"><code>'+esc(ctLastSent.phrase)+'</code><button class="ctk-copy" id="td-copy">'+(ctLastSent.copied?"복사됨 ✓":"복사")+'</button></div>'; }
+      if(ctLastSent)sent.innerHTML='<span>'+ctLastSent.n+'개를 전달했어요. '+(ctLastSent.copied?'Claude 대화창에 붙여넣기(Ctrl+V) 하세요.':'아래 문구를 Claude 대화창에 보내세요.')+'</span>'+
+        '<button class="ctk-copy" id="td-copy" title="'+esc(ctLastSent.phrase)+'">'+(ctLastSent.copied?"다시 복사":"문구 복사")+'</button>'+(ctLastSent.copied?'':'<code>'+esc(ctLastSent.phrase)+'</code>'); }
     const box=$("#td-list"); if(!box)return;
     if(box.contains(document.activeElement)&&document.activeElement.classList.contains("td-memo"))return;   // 입력 중엔 다시 그리지 않음
     ctFilterOpts();
-    const fd=drafts.filter(ctPass), fp=pend.filter(ctPass), fr=rest.filter(ctPass), fdone=fr.filter(ctClearable);
-    let h="";
-    if(fd.length)h+='<div class="td-sec">보낼 일 <span>'+fd.length+'</span></div>'+fd.map(t=>ctItemHTML(t,drafts.indexOf(t),drafts.length)).join("");
-    if(fp.length)h+='<div class="td-sec">Claude가 하는 중 <span>'+fp.length+'</span></div>'+fp.map(t=>ctItemHTML(t)).join("");
-    if(fr.length)h+='<div class="td-sec row">끝난 일<span class="grow"></span>'+(fdone.length?'<button class="td-clear" id="td-clear" title="끝난 일을 목록에서 모두 지워요">모두 지우기</button>':'')+'</div>'+fr.slice(0,ctFilter?50:15).map(t=>ctItemHTML(t)).join("");
+    const fd=drafts.filter(ctPass), fp=pend.filter(ctPass), fr=rest.filter(ctPass), fw=fr.filter(t=>t.status==="done"), fme=fr.filter(ctNeedsMe), fe=fr.filter(t=>t.status!=="done"&&!ctNeedsMe(t));
+    const work=fp.concat(fw), by={plan:fd,work,me:fme,end:fe};
+    // 보던 탭의 일이 막 다 끝났으면 다음에 볼 탭으로 옮겨 준다(하는 중 → 확인할 일/끝난 일, 확인할 일 → 보낼 일)
+    if(ctTab==="work"&&ctTabN>0&&!work.length)ctTab=fme.length?"me":fe.length?"end":"plan";
+    if(ctTab==="me"&&!fme.length)ctTab="plan";
+    ctTabN=by[ctTab].length;
+    $("#td-tabs").innerHTML=CT_TABS.filter(([k])=>k!=="me"||fme.length).map(([k,n])=>'<button role="tab" data-tdtab="'+k+'" aria-selected="'+(k===ctTab)+'" class="'+k+(k===ctTab?" on":"")+'">'+n+(by[k].length?'<span>'+by[k].length+'</span>':'')+'</button>').join("");
+    $("#ai-pane-todo").dataset.tab=ctTab;
+    const list=by[ctTab];
+    let h=ctTab==="plan"?list.map(t=>ctItemHTML(t,drafts.indexOf(t),drafts.length)).join("")
+      :ctTab==="end"?(fe.length?'<div class="td-ends">'+fe.slice(0,50).map(t=>ctItemHTML(t)).join("")+'</div><button class="td-clear" id="td-clear">모두 지우기</button>':"")
+      :list.map(t=>ctItemHTML(t)).join("");
     if(!h&&ctFilter&&ctasks.length)h='<div class="td-empty">이 조건에 맞는 할 일이 없어요.</div>';
-    box.innerHTML=h||'<div class="td-empty"><div class="td-empty-t">Claude에게 맡길 일을 모아 두세요</div>장면·컷 카드를 여기로 끌어 놓거나, <b>Alt+C</b>로 화면 일부를 캡처하거나, 아래에 적어서 담아요.<br>다 모으면 <b>전달하기</b>로 한 번에 보내요. API 비용 없이 Claude 구독으로 처리돼요.</div>';
+    box.innerHTML=h||'<div class="td-empty">'+(ctTab==="work"?'Claude가 하고 있는 일이 없어요.':ctTab==="end"?'아직 끝난 일이 없어요.':
+      '<div class="td-empty-t">Claude에게 맡길 일을 모아 두세요</div>장면·컷 카드를 여기로 끌어 놓거나 아래에 적어서 담아요.<br>다 모으면 <b>전달하기</b>로 한 번에 보내요.')+'</div>';
   }
   /* ===== 맡긴 부분 표시 =====
      할 일 목록에 담긴(점선) 일과 Claude에게 전달한(실선) 일이 고칠 곳(장면·컷·어셋·이야기)에 색 테두리를 두른다.
@@ -2999,7 +3052,7 @@
     e.dataTransfer.dropEffect=e.dataTransfer.effectAllowed==="copy"?"copy":"move"; dragTipMove(e); },true));
   window.addEventListener("drop",e=>{ if(!ctDrag)return; e.preventDefault(); setTimeout(ctDragReset,0); },true);
   function ctFocusMemo(id){
-    openTodo(); ctPaint();
+    ctTab="plan"; openTodo(); ctPaint();
     requestAnimationFrame(()=>{ const m=document.querySelector('#td-list .td-item[data-id="'+id+'"] .td-memo');
       if(m){ m.scrollIntoView({block:"nearest"}); m.focus(); } });
   }
@@ -3166,6 +3219,7 @@
     const it=e.target.closest(".td-item"); if(!it)return;
     const t=ctasks.find(x=>x.id===it.dataset.id); if(t)ctGoto(t);
   });
+  $("#td-tabs").addEventListener("click",e=>{ const b=e.target.closest("[data-tdtab]"); if(!b)return; ctTab=b.dataset.tdtab; ctTabN=0; ctPaint(); $("#td-list").scrollTop=0; });
   $("#td-filter").addEventListener("change",e=>{ ctFilter=e.target.value; ctPaint(); $("#td-list").scrollTop=0; });
   $("#td-list").addEventListener("click",async e=>{
     if(!e.target.closest("#td-clear"))return;
@@ -3201,10 +3255,12 @@
         await Cloud.kvDelete(TASK_PREFIX+t.id); ctasks=ctasks.filter(x=>x!==t); ctPaint();
       } else if(a==="back"){
         t.status="draft"; t.order=ctNextOrder(); delete t.sentAt; await ctSave(t); ctPaint();
+      } else if(a==="open"){
+        if(!ctOpen.delete(t.id))ctOpen.add(t.id); ctPaint();
       } else if(a==="copyreply"){
         b.textContent=(await copyText(t.result.reply))?"복사됨 ✓":"복사 실패";
       } else if(a==="imgkeep"){
-        t.askImgDone="keep"; const ak=b.closest(".td-ask"); if(ak)ak.remove(); await ctSave(t);
+        t.askImgDone="keep"; ctPaint(); await ctSave(t);
       } else if(a==="imgnew"&&t.askImg){
         // 바뀐 컷 그림을 새로 만드는 할 일을 담는다(바뀐 프롬프트로 그림)
         if(t.projectId!==curProjectId||t.docId!==activeId){ toast("그 작품("+(t.projectTitle||"")+(t.docLabel?" "+t.docLabel:"")+")을 연 뒤 눌러 주세요.",true); return; }
