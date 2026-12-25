@@ -318,6 +318,12 @@
         });
       });
     },
+    // 값이 정규식에 맞는 줄이 있는지만 가볍게 확인한다(내용·그림은 받지 않음).
+    kvHas: function (prefix, re) {
+      return session().then(function (c) {
+        return call("/rest/v1/" + TABLE + "?select=key&limit=1&key=like." + encodeURIComponent(prefix) + "*&value=match." + encodeURIComponent(re), { headers: hdr(c) }).then(function (rows) { return !!(rows && rows.length); });
+      });
+    },
     kvPut: function (key, value) {
       return session().then(function (c) {
         return externalize(c, value, kvImgSt).then(function (v) { return upsert(c, [{ user_id: c.user_id, key: key, value: v, updated_at: new Date().toISOString() }]); });

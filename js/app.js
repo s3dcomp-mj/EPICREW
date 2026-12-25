@@ -2797,14 +2797,21 @@
     finally{ ctBusy=false; ctPaint(); }
     ctSchedule();
   }
+  // 맡긴 일이 있으면 15초마다 확인한다. 없어도 Claude가 대화에서 바로 만든 결과(컷 그림 등)가 새로고침 없이 들어오도록
+  // 30초마다 끝난 일이 있는지만 가볍게 물어보고, 있을 때만 받아서 넣는다.
+  const CT_DONE_RE='"status": ?"done"';
   function ctSchedule(ms){
     clearTimeout(ctPollT);
     if(!ctOn())return;
     const pending=ctasks.some(t=>t.status==="pending");
-    if(ms==null){ if(!pending)return; ms=15000; }
-    ctPollT=setTimeout(()=>{ if(document.visibilityState==="visible")pollTasks(); else ctSchedule(); },ms);
+    if(ms==null)ms=pending?15000:30000;
+    ctPollT=setTimeout(async()=>{
+      if(document.visibilityState!=="visible"){ ctSchedule(); return; }
+      if(!pending){ const has=await Cloud.kvHas(TASK_PREFIX,CT_DONE_RE).catch(()=>false); if(!has){ ctSchedule(); return; } }
+      if(ctBusy)ctSchedule(); else pollTasks();
+    },ms);
   }
-  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&ctasks.some(t=>t.status==="pending"))ctSchedule(800); });
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible")ctSchedule(800); });
   const CT_SHOT_PH="캡처한 부분에 무엇을 할까요? 예: 이 컷 인물을 더 크게, 여기 대사 다듬어줘";
   const CT_FILE_PH="이 파일로 무엇을 할까요? 예: 이 사진 느낌으로 S01 컷 프롬프트 써줘";
   const CT_DROP_PH="무엇을 할까요? 예: 대사 다듬어줘, 프롬프트 만들어줘";
