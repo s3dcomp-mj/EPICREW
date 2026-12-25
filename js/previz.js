@@ -4,7 +4,8 @@
      pick() → Promise<{mid,name}|null> 블렌더 파일 고르기 · load(mid) → Promise<ArrayBuffer> · say(글, 오류인지) 알림
      pic 스토리보드 그림 주소 · text 컷 설명 줄 목록 · match(진행 글) → Promise<{fit,men:[이름],who}|null> 그림에 맞추기(app.js g3Match)
    pv.data() 저장할 데이터 · pv.ready() 파일이 다 열릴 때까지 · pv.still() 첫 화면 그림 · pv.record(진행) 가이드 영상 · pv.destroy()
-   데이터: {v:2, dur, items:[{id,t,name,c,h,w,d,y,pose,rs, k:[[시점,x,z,방향],…]}], cam:{mm, move, arc, src, k:[{u:시점,p,t},…]}}
+   opt.simple = 카메라 화면만(스토리보드 재생성 팝업). await pv.begin({name, fit, from, now}) 뒤에 pv.turn({z,t,p,r}) 크기%·틸트°·패닝°·회전°, pv.cam() 고친 카메라(안 고쳤으면 null)
+   데이터: {v:2, dur, items:[{id,t,name,c,h,w,d,y,pose,rs, k:[[시점,x,z,방향],…]}], cam:{mm, move, arc, src, r 기울기, k:[{u:시점,p,t},…]}}
      시점 u는 0(처음)~1(끝). k가 하나면 안 움직인다. 첫 키 앞과 마지막 키 뒤는 멈춰 있는다. 길이는 m, 방향은 라디안(0 = +z 쪽을 봄).
      a·b = 첫 키와 마지막 키(v:1 때의 모양. 저장할 때 함께 적어 두고, k가 없는 옛 데이터는 a·b로 k를 만든다).
    블렌더 세트(t:"glb"): {mid 파일, s 크기, free 옮길 수 있음, lit 파일의 조명 쓰기, top 천장 보이기, clip 고른 동작}.
@@ -45,8 +46,8 @@
 
   function mount(root,data,opt){
     const T=THREE; opt=opt||{}; const ratio=opt.ratio||16/9;
-    let D=norm(data?copy(data):blank(opt.names||[],opt.dur)), sel="cam", onKeyMark=false, u=0, big="free", playing=false, undo=[], redo=[], busy=false, dead=false, raf=0, dirty=true;
-    root.classList.add("pv");
+    let D=norm(data?copy(data):blank(opt.names||[],opt.dur)), sel="cam", onKeyMark=false, u=0, big=opt.simple?"shot":"free", playing=false, undo=[], redo=[], busy=false, dead=false, raf=0, dirty=true;
+    root.classList.add("pv"); if(opt.simple)root.classList.add("simple");
     root.innerHTML='<div class="pv-main"><div class="pv-stage"><canvas></canvas><div class="pv-labels"></div>'+
         '<div class="pv-add">'+Object.keys(KIND).map(k=>'<button data-add="'+k+'">＋ '+KIND[k]+'</button>').join("")+(opt.pick?'<button data-add="glb">＋ 블렌더 파일</button>':'')+'</div>'+
         '<div class="pv-undo"><button data-u="undo" title="Ctrl+Z">되돌리기</button></div>'+
@@ -179,7 +180,7 @@
       return {p,t}; }
     function place(k){
       D.items.forEach(it=>{ const o=objs.get(it.id), p=at(it,k); o.position.set(p[0],it.y||0,p[1]); o.rotation.y=p[2]; if(it.t==="man")poseMan(o,it,it.pose==="stand"?walked(it,k):null); else if(glbOf(it))run(glbOf(it),k*D.dur); });
-      const c=camAt(k); shot.position.set(...c.p); shot.fov=2*Math.atan(36/ratio/2/D.cam.mm)*180/Math.PI; shot.aspect=ratio; shot.updateProjectionMatrix(); if(c.q)shot.quaternion.copy(c.q); else shot.lookAt(...c.t); shot.updateMatrixWorld(); return c;
+      const c=camAt(k); shot.position.set(...c.p); shot.fov=2*Math.atan(36/ratio/2/D.cam.mm)*180/Math.PI; shot.aspect=ratio; shot.updateProjectionMatrix(); if(c.q)shot.quaternion.copy(c.q); else { shot.lookAt(...c.t); if(D.cam.r)shot.rotateZ(D.cam.r); } shot.updateMatrixWorld(); return c;
     }
     function helpers(c){
       camG.position.set(...c.p); camG.lookAt(...c.t); tgt.position.set(...c.t); tgt.visible=sel==="cam"; dark.color.set(sel==="cam"?"#c96236":"#f0f0f0");
@@ -194,6 +195,7 @@
     /* ----- 그리기 ----- */
     let W=0,Ht=0, box={x:0,y:0,w:0,h:0}, bigBox={x:0,y:0,w:0,h:0};
     function size(){ const w=stage.clientWidth, h=stage.clientHeight; if(!w||!h)return; W=w; Ht=h; R.setSize(w,h,false); free.aspect=w/h; free.updateProjectionMatrix();
+      if(opt.simple){ const bw=Math.min(w,h*ratio), bh=bw/ratio; bigBox={x:(w-bw)/2,y:(h-bh)/2,w:bw,h:bh}; dirty=true; return; }
       // 왼쪽 위에 스토리보드, 그 아래 컷 설명, 그 아래 카메라 화면. 무대가 낮으면 둘 다 보이게 줄인다. 카메라 화면을 크게 볼 때는 둘을 맨 위에 나란히 둔다.
       const X=14, on=big==="shot", top=on?58:$(".pv-add").offsetHeight+48, end=h-$(".pv-tip").offsetHeight-20, room=end-top-(bd?36:0), wide=on?(w-X*3)/2:w-X*2, lo=Math.min(110,wide*.4), put=(e,x,y,a,b)=>Object.assign(e.style,{left:x+"px",top:y+"px",width:a+"px",height:b+"px"}), grip=(k,b)=>{ const e=$('[data-rs="'+k+'"]'); if(e)Object.assign(e.style,{left:b.x+b.w-9+"px",top:b.y+b.h-9+"px"}); };
       const tall=v=>Math.max(lo,Math.min(v,wide))/ratio, a0=bd?tall(view.bd):0, b0=tall(view.in), tx=bd&&bd.querySelector(".pv-tx"), th=(()=>{ if(!tx)return 0; tx.hidden=on||!tx.firstChild; if(tx.hidden)return 0; tx.style.width=a0*ratio+"px"; const h=tx.offsetHeight+6; if(room-h<150){ tx.hidden=true; return 0; } return h; })(), fit=on?Math.min(1,h*.22/Math.max(a0,b0)):Math.min(1,(room-th)/(a0+b0)), bh0=a0*fit, ih=b0*fit, iw=ih*ratio, side0=on&&bd;
@@ -206,7 +208,7 @@
     function draw(){
       if(!W)size(); if(!W)return; syncObjs(); const c=place(u); helpers(c); const all={x:0,y:0,w:W,h:Ht};
       R.setClearColor("#0a0a0a",1); R.setScissorTest(false); R.setViewport(0,0,W,Ht); R.clear();
-      if(big==="free"){ pass(free,all); pass(shot,box); } else { pass(shot,bigBox); const a=free.aspect; free.aspect=box.w/box.h; free.updateProjectionMatrix(); pass(free,box); free.aspect=a; free.updateProjectionMatrix(); }
+      if(big==="free"){ pass(free,all); pass(shot,box); } else if(opt.simple)pass(shot,bigBox); else { pass(shot,bigBox); const a=free.aspect; free.aspect=box.w/box.h; free.updateProjectionMatrix(); pass(free,box); free.aspect=a; free.updateProjectionMatrix(); }
       drawLabels(c); head0();
     }
     function drawLabels(c){
@@ -324,6 +326,7 @@
       who.forEach((it,i)=>{ const m=fit.men[i]; seat(it,P[i][0]+ox,P[i][1]+oz,m.r+yaw); it.pose=m.pose; });
       left.forEach((it,i)=>{ const q=go((i-(left.length-1)/2)*.9,1.8); seat(it,q[0]+ox,q[1]+oz); });
       const far=Math.max(.6,fit.men.reduce((s,m)=>s-m.z/fit.men.length,0)), f=go(0,-far*Math.cos(fit.cam.pitch)), p=[ox,fit.cam.y,oz], t=[f[0]+ox,fit.cam.y+far*Math.sin(fit.cam.pitch),f[1]+oz], c=D.cam; if(c.move==="file"){ c.move="still"; delete c.src; c.k.length=1; } const dp=p.map((v,i)=>v-c.k[0].p[i]), dt=t.map((v,i)=>v-c.k[0].t[i]); c.k.forEach(k=>{ k.p=k.p.map((v,i)=>r2(v+dp[i])); k.t=k.t.map((v,i)=>r2(v+dt[i])); }); c.k.forEach(k=>{ k.p[1]=Math.max(.1,k.p[1]); }); c.mm=fit.mm; u=0;
+      if(opt.simple)return left.map(i=>i.name||"이름 없는");
       // 카메라와 인물이 다 보이게 무대를 돌려 놓는다. 왼쪽 위 두 화면에 가리지 않는 빈 곳(오른쪽이나 아래)에 오게 한다.
       const B3=new T.Box3().setFromPoints([new T.Vector3(...p)].concat(...who.map(it=>[0,1.7].map(y=>new T.Vector3(it.k[0][1],y,it.k[0][2]))))), cen=B3.getCenter(new T.Vector3()), rad=Math.max(1.3,B3.getSize(new T.Vector3()).length()/2);
       if(big==="shot"){ big="free"; size(); } const rx=box.x+Math.max(box.w,bd?bd.offsetWidth:0), by=box.y+box.h, A={x:rx,y:60,w:W-rx,h:Ht-100}, B={x:0,y:by,w:W,h:Ht-by-30}, Q=Math.min(A.w,A.h)>=Math.min(B.w,B.h)?A:B, k=Math.tan(free.fov*Math.PI/360), z=Math.min(40,rad/(k*Math.max(.2,Math.min(Q.w,Q.h)/Ht)*.8)), b=go(.8,.6), dir=new T.Vector3(b[0],.55,b[1]).normalize();
@@ -335,7 +338,7 @@
     const aimRay=e=>{ const r=cv.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX-r.left)/W*2-1,1-(e.clientY-r.top)/Ht*2),free); };
     function pick(){ const own=o=>{ while(o){ if(o===camG)return "cam"; if(o===knob)return "knob"; if(o===tgt)return "tgt"; if(o.userData.id)return o.userData.id; o=o.parent; } return null; };
       const list=[camG]; if(tgt.visible)list.push(tgt); if(ring.visible)list.push(knob); const hs=ray.intersectObjects(list.concat(D.items.filter(i=>objs.has(i.id)&&(i.t!=="glb"||i.free&&sel===i.id)).map(i=>objs.get(i.id))),true).map(h=>({k:own(h.object),y:h.point.y,p:h.point})); return hs.find(h=>h.k==="knob"||h.k==="tgt")||hs.find(h=>h.k)||null; }
-    cv.addEventListener("pointerdown",e=>{ if(busy)return; onKeyMark=false; if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
+    cv.addEventListener("pointerdown",e=>{ if(busy||opt.simple)return; onKeyMark=false; if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
       if(big==="shot"){ if(e.button)return; hold(); drag={k:"look",x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId); return; }
       if(e.button)return; aimRay(e); const h=pick(); if(!h)return; e.stopImmediatePropagation(); hold(); if(h.k!=="knob"&&h.k!=="tgt"){ sel=h.k; panel(); } const c=camAt(u), it=cur(), y=h.k==="knob"?.06:h.p.y; pl.set(new T.Vector3(0,1,0),-y);
       const o=h.k==="cam"?c.p:h.k==="tgt"?c.t:it?[at(it,u)[0],0,at(it,u)[1]]:[0,0,0]; drag={k:h.k,ox:o[0]-h.p.x,oz:o[2]-h.p.z,sx:e.clientX,sy:e.clientY}; cv.setPointerCapture(e.pointerId); dirty=true; },true);
@@ -347,11 +350,36 @@
       if(drag.k==="cam"){ const c=camKey(); c.p[0]=x; c.p[2]=z; } else if(drag.k==="tgt"){ const c=camKey(); c.t[0]=x; c.t[2]=z; } else if(drag.k==="knob"){ const p=at(it,u); let r=Math.atan2(v.x-p[0],v.z-p[1]); const s=Math.PI/12; if(Math.abs(r/s-Math.round(r/s))<.18)r=Math.round(r/s)*s; face(it,r); }
       else { const k=key(it); k[1]=x; k[2]=z; } tl(); dirty=true; });
     const up=()=>{ if(!drag)return; drag=null; save(); panel(); }; cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
-    let wt=0; cv.addEventListener("wheel",e=>{ if(big!=="shot"||busy)return; e.preventDefault(); hold(); const c=camKey(), P=new T.Vector3(...c.p), G=new T.Vector3(...c.t), f=G.clone().sub(P).normalize().multiplyScalar(-Math.sign(e.deltaY)*.18); P.add(f); if(P.y<.1)return; G.add(f); c.p=P.toArray(); c.t=G.toArray(); dirty=true; clearTimeout(wt); wt=setTimeout(()=>{ if(!dead){ save(); panel(); } },300); },{passive:false});
-    function onKey(e){ if(dead||busy||!root.isConnected||!root.offsetParent||/^(TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable||e.target.tagName==="INPUT"&&e.target.type!=="range")return; const k=e.key.toLowerCase();
+    let wt=0; cv.addEventListener("wheel",e=>{ if(big!=="shot"||busy||opt.simple)return; e.preventDefault(); hold(); const c=camKey(), P=new T.Vector3(...c.p), G=new T.Vector3(...c.t), f=G.clone().sub(P).normalize().multiplyScalar(-Math.sign(e.deltaY)*.18); P.add(f); if(P.y<.1)return; G.add(f); c.p=P.toArray(); c.t=G.toArray(); dirty=true; clearTimeout(wt); wt=setTimeout(()=>{ if(!dead){ save(); panel(); } },300); },{passive:false});
+    function onKey(e){ if(opt.simple||dead||busy||!root.isConnected||!root.offsetParent||/^(TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable||e.target.tagName==="INPUT"&&e.target.type!=="range")return; const k=e.key.toLowerCase();
       if((e.ctrlKey||e.metaKey)&&k==="z"){ e.preventDefault(); e.shiftKey?back(redo,undo):back(undo,redo); } else if((k==="delete"||k==="backspace")&&(onKeyMark||cur())){ e.preventDefault(); onKeyMark?delKey():del(); } else if(k===" "&&e.target.tagName!=="BUTTON"){ e.preventDefault(); play(); } }
     document.addEventListener("keydown",onKey); const ro=new ResizeObserver(size); ro.observe(stage);
     size(); panel(); raf=requestAnimationFrame(loop);
+
+    /* ----- 카메라 화면만 쓰기(opt.simple): 크기·틸트·패닝·회전 -----
+       크기 = 보던 곳까지의 거리를 줄이고 늘린 것(200% = 절반 거리로 다가감). 벽을 뚫고 나가지 않는다. 틸트·패닝·회전은 처음 카메라에서 돌린 각도. */
+    const LIM={z:[50,300],t:[-60,60],p:[-90,90],r:[-45,45]}; let B0=null, C0=null;   // B0 = 처음 카메라, C0 = 지금 {P, v:{z,t,p,r}}
+    const hitAt=(o,d)=>{ ray.set(o,d); const h=ray.intersectObjects([...objs.values()],true)[0]; return h?h.distance:Infinity; };
+    const look1=v=>{ const y=B0.yaw-v.p*Math.PI/180, q=Math.max(-1.45,Math.min(1.45,B0.pit+v.t*Math.PI/180)); return new T.Vector3(Math.cos(q)*Math.sin(y),Math.sin(q),Math.cos(q)*Math.cos(y)); };
+    function setCam(){ const f=look1(C0.v), c=D.cam; c.k[0].p=C0.P.toArray(); c.k[0].t=C0.P.clone().addScaledVector(f,Math.max(.5,B0.d*100/C0.v.z)).toArray(); c.r=B0.r+C0.v.r*Math.PI/180; dirty=true; }
+    async function begin(o){
+      syncObjs(); await Promise.all(D.items.filter(i=>i.t==="glb").map(i=>(glbs.get(i.id)||{}).wait)); if(dead)return false; const bad=D.items.find(i=>i.t==="glb"&&!glbOf(i)); if(bad)throw new Error((glbs.get(bad.id)||{}).err||"블렌더 파일을 열지 못했어요.");
+      if(o.name)D.items.some(it=>{ const g=glbOf(it), i=g?g.cams.findIndex(c=>o.name.test(c.name)):-1; if(i<0)return false; useCam(it.id+":"+i); return true; });
+      if(o.fit)fitTo(o.fit); playing=false; u=0; syncObjs(); const c=place(0), f0=new T.Vector3(0,0,-1).applyQuaternion(shot.quaternion), up=new T.Vector3(0,1,0).applyQuaternion(shot.quaternion), rt=new T.Vector3(-f0.z,0,f0.x);
+      let P=new T.Vector3(...c.p), F=f0, roll=rt.lengthSq()>1e-6?Math.atan2(-up.dot(rt.normalize()),up.dot(rt.clone().cross(f0))):0, mm=D.cam.mm;
+      if(o.from){ P=new T.Vector3(...o.from.p); F=new T.Vector3(...o.from.t).sub(P).normalize(); roll=o.from.r||0; mm=o.from.mm||mm; }
+      D.cam={mm,move:"still",r:roll,k:[{u:0,p:P.toArray(),t:P.clone().add(F).toArray()}]}; S.updateMatrixWorld(true); place(0);
+      // 보던 곳까지의 거리: 화면 가운데 아홉 곳에 있는 것들의 가운데 값
+      const H9=[]; for(const x of [-.35,0,.35])for(const y of [-.35,0,.35]){ const h=hitAt(P,new T.Vector3(x,y,.5).unproject(shot).sub(P).normalize()); if(h<60)H9.push(h); } H9.sort((a,b)=>a-b);
+      B0={P,yaw:Math.atan2(F.x,F.z),pit:Math.asin(Math.max(-1,Math.min(1,F.y))),r:roll,d:Math.max(1,Math.min(10,H9.length?H9[H9.length>>1]:4))}; C0={P:P.clone(),v:{z:100,t:0,p:0,r:0}};
+      if(o.now){ C0.P.set(...o.now.p); Object.assign(C0.v,o.now.v); } setCam(); return true; }
+    function turnCam(v){ if(!B0)return null; const n=C0.v; ["t","p","r"].forEach(k=>{ if(v[k]!=null)n[k]=Math.max(LIM[k][0],Math.min(LIM[k][1],v[k])); });
+      if(v.z!=null){ const z=Math.max(LIM.z[0],Math.min(LIM.z[1],v.z)), f=look1(n), d0=B0.d*100/n.z, go=d0-B0.d*100/z, max=Math.max(0,hitAt(C0.P,go<0?f.clone().negate():f)-.25), m=Math.sign(go)*Math.min(Math.abs(go),max); C0.P.addScaledVector(f,m); if(C0.P.y<.1&&f.y)C0.P.y=.1; n.z=Math.round(m===go?z:B0.d*100/(d0-m)); }
+      setCam(); return Object.assign({},n); }
+    if(opt.simple){ let g=null; const tell=()=>opt.onTurn&&opt.onTurn(Object.assign({},C0.v)); cv.addEventListener("pointerdown",e=>{ if(e.button||!B0||opt.locked&&opt.locked())return; g={x:e.clientX,y:e.clientY,p:C0.v.p,t:C0.v.t}; cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+      cv.addEventListener("pointermove",e=>{ if(!g)return; const k=shot.fov/bigBox.h; turnCam({p:g.p-(e.clientX-g.x)*k,t:g.t+(e.clientY-g.y)*k}); tell(); }); ["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,()=>{ g=null; }));
+      cv.addEventListener("wheel",e=>{ if(!B0||!e.deltaY)return; e.preventDefault(); turnCam({z:C0.v.z+(e.deltaY<0?1:-1)*(Math.abs(e.deltaY)<30?2:5)}); tell(); },{passive:false}); }
+    const camNow=()=>{ if(!B0)return null; const v={}; Object.keys(C0.v).forEach(k=>{ v[k]=Math.round(C0.v[k]); }); if(v.z===100&&!v.t&&!v.p&&!v.r)return null; const c=D.cam, r3=a=>a.map(x=>Math.round(x*1000)/1000); return {p:r3(c.k[0].p),t:r3(c.k[0].t),r:Math.round(c.r*1e4)/1e4,mm:c.mm,v}; };
 
     /* ----- 저장: 그림과 가이드 영상 ----- */
     function out(w){ roof.constant=1e4; const c=document.createElement("canvas"), h=2*Math.round(w/ratio/2), r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true}); r.setPixelRatio(1); r.setSize(w,h,false); r.shadowMap.enabled=true; r.shadowMap.type=T.PCFShadowMap;
@@ -364,8 +392,8 @@
       try{ o.at(0); const st=o.c.captureStream(24), rec=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:6e6}); rec.ondataavailable=e=>e.data.size&&bits.push(e.data); const done=new Promise((ok,no)=>{ rec.onstop=ok; rec.onerror=e=>no(e.error||new Error("영상 저장 실패")); }); rec.start();
         await new Promise((ok,no)=>{ const t0=performance.now(), f=()=>{ if(dead||hid){ rec.stop(); no(Object.assign(new Error("저장하는 동안에는 이 화면을 그대로 켜 두세요."),{hid:true})); return; } const s=(performance.now()-t0)/1000; o.at(Math.min(1,s/D.dur)); on&&on(Math.min(1,s/D.dur)); s<D.dur+.12?requestAnimationFrame(f):ok(); }; f(); }); rec.stop(); await done; st.getTracks().forEach(t=>t.stop()); return new Blob(bits,{type:(type||"video/webm").split(";")[0]}); }
       finally{ document.removeEventListener("visibilitychange",seen); o.end(); busy=false; dirty=true; } }
-    return {data(){ const d=pack(D); d.view={p:free.position.toArray(),t:orb.target.toArray()}; return d; }, async ready(){ await Promise.all(D.items.filter(i=>i.t==="glb").map(i=>(glbs.get(i.id)||{}).wait)); const x=D.items.find(i=>i.t==="glb"&&!glbOf(i)); if(x)throw new Error("‘"+x.name+"’ 파일을 열지 못해서 저장할 수 없어요. 목록에서 골라 확인해 주세요."); },still,record,get dur(){return D.dur;},
-      destroy(){ dead=true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener("keydown",onKey); orb.dispose(); objs.forEach(drop); glbs.forEach(g=>{ if(!g.root)return; if(g.mix)g.mix.stopAllAction(); g.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)[].concat(o.material).forEach(m=>{ Object.values(m).forEach(t=>{ if(t&&t.isTexture)t.dispose(); }); m.dispose(); }); }); }); drop(H); R.dispose(); R.forceContextLoss(); root.innerHTML=""; root.classList.remove("pv","shot"); }};
+    return {data(){ const d=pack(D); d.view={p:free.position.toArray(),t:orb.target.toArray()}; return d; }, async ready(){ await Promise.all(D.items.filter(i=>i.t==="glb").map(i=>(glbs.get(i.id)||{}).wait)); const x=D.items.find(i=>i.t==="glb"&&!glbOf(i)); if(x)throw new Error("‘"+x.name+"’ 파일을 열지 못해서 저장할 수 없어요. 목록에서 골라 확인해 주세요."); },still,record,begin,turn:turnCam,cam:camNow,reset(){ if(B0){ C0={P:B0.P.clone(),v:{z:100,t:0,p:0,r:0}}; setCam(); } },men(){ return D.items.filter(i=>i.t==="man"); },get dur(){return D.dur;},
+      destroy(){ dead=true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener("keydown",onKey); orb.dispose(); objs.forEach(drop); glbs.forEach(g=>{ if(!g.root)return; if(g.mix)g.mix.stopAllAction(); g.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)[].concat(o.material).forEach(m=>{ Object.values(m).forEach(t=>{ if(t&&t.isTexture)t.dispose(); }); m.dispose(); }); }); }); drop(H); R.dispose(); R.forceContextLoss(); root.innerHTML=""; root.classList.remove("pv","shot","simple"); }};
   }
   window.Previz={mount,blank};
 })();
