@@ -5836,7 +5836,7 @@
   }
   /* ----- 카메라 고치기 (2026-12-25 사용자 요청) -----
      영상 생성의 3D Previz에서 카메라 화면만 가져와, 그 화면을 보면서 렌즈·틸트·패닝·회전만 고친다(무대·타임라인·움직임은 없음).
-     무엇을 보여 주나(cp3Src): ① 이 컷에서 잡아 둔 3D ② 같은 장면의 다른 컷에 있는 블렌더 공간(이 컷 번호의 카메라가 있으면 그것부터) ③ 둘 다 없으면 컷 그림에서 인물 자리를 찾아 마네킹으로.
+     무엇을 보여 주나(cp3Src): ① 이 컷에서 잡아 둔 3D ② 같은 장면의 다른 컷에 있는 블렌더 공간(이 컷 번호의 카메라가 있으면 그것으로, 없으면 그림의 인물·배경과 맞는 자리를 찾아서) ③ 둘 다 없으면 컷 그림에서 인물 자리를 찾아 마네킹으로.
      고친 카메라 d.cam={p,t,r,mm,v:{mm,t,p,r},src}. 여기서 고른 렌즈가 곧 컷의 렌즈 칸(d.vals.lens)이라 아래 렌즈 칸은 감춘다. 영상 생성의 3D 장면(c.pv)은 건드리지 않는다. 재생성에 담으면 3D 화면 그림(d.shot)이 구도 기준으로 함께 간다. */
   const CAM_F=[["t","틸트",-60,60],["p","패닝",-90,90],["r","회전",-45,45]], CAM_MM=CP_SEL.lens.map(x=>parseFloat(x)).filter(Boolean);
   let cp3=null;   // 열린 카메라 화면 {pv,d,src,ok}
@@ -5853,16 +5853,20 @@
     const l=cpEl.querySelector("[data-camlens]"); if(+l.value!==v.mm||!l.options.length)l.innerHTML=camLenses(v.mm).concat(m.mm).filter((x,i,a)=>a.indexOf(x)===i).sort((a,b)=>a-b).map(x=>'<option value="'+x+'"'+(x===v.mm?" selected":"")+'>'+x+'mm</option>').join("");
     cpEl.querySelector('[data-cp="camreset"]').hidden=!m.d.cam; }
   function cp3Lens(mm){ const m=cp3; if(!m||!m.ok)return; cp3Paint(m.pv.turn({mm})); }
+  const cp3Seat=new Map();   // 그림 → 블렌더 공간에서 찾은 자리(다시 열 때 또 찾지 않게)
   async function cp3Open(){
     const box=cpEl.querySelector(".cp-3d"), d=cp&&cpDraft.get(cp.cut); if(!box||!d)return; const m=cp3={d,pv:null,ok:false}, live=()=>cp3===m, say=t=>{ if(live())box.querySelector(".cp-3w").textContent=t; };
     const sc=(x=>x&&x.scenes.find(s=>s.id===cp.sceneId))(active()), L=cpStage().versions, ver=L.includes(d.ver)?d.ver:repVer(cpStage()), pic=frameDataURI((ver&&ver.svg)||""), src=cp3Src(); m.src=src.id;
     try{
       if(!window.Previz)await loadScript("js/vendor/three-pv.min.js"); if(!window.Previz)await loadScript("js/previz.js"); if(!live())return;
       if(!window.Previz||!window.THREE)throw new Error("3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
-      const fit=src.fit?await g3Match(pic,[],((all,t)=>(x=>x.length?x:all)(all.filter(n=>t.includes(n))))(assetNames(sc.characters),(cp.cut.description||"")+(cp.cut.dialogue||"")),sc,say):null; if(!live())return;
+      const names=assetNames(sc.characters), said=names.filter(n=>((cp.cut.description||"")+(cp.cut.dialogue||"")).includes(n)), fit=src.fit?await g3Match(pic,[],said.length?said:names,sc,say):null; if(!live())return;
       m.pv=Previz.mount(box.querySelector(".cp-3v"),src.data,{simple:true,ratio:frameAspect(sc).r,load:g3Load,onTurn:cp3Paint,onLens:s=>{ const c=m.pv.turn({}).mm, L=camLenses(c), n=L[L.indexOf(c)+s]; if(n)cp3Lens(n); }});
-      const old=ver&&ver.data&&ver.data.cam, from=old&&old.src===src.id&&!src.fit?old:null;   // 이 버전을 만든 카메라에서 이어서
-      if(!(await m.pv.begin({name:src.name,fit,from,now:d.cam&&d.cam.src===src.id?d.cam:null,mm:(d.vals.lens||"")!==(d.base.lens||"")&&parseFloat(d.vals.lens)||0}))||!live())return;
+      const old=ver&&ver.data&&ver.data.cam, from=how=>old&&!src.fit&&how!=="pic"&&old.src===src.id?old:null, id=how=>how==="pic"?"pic":src.id;   // 이 버전을 만든 카메라에서 이어서
+      const key=pic.length+pic.slice(-200)+(src.id==="set"?g3Sets(src.data).map(i=>i.mid):""), memo=cp3Seat.get(key)||{}; let lost=null; cp3Seat.set(key,memo);
+      const how=await m.pv.begin({name:src.name,fit,from,names,memo,now:how=>d.cam&&d.cam.src===id(how)?d.cam:null,
+        match:async men=>{ if(memo.m)return memo.m; const f=n=>men.some(m=>m.name===n); try{ return memo.m=await g3Match(pic,men,names,sc,say,said.filter(f)); }catch(e){ lost=e; return null; } },locate:(q,o)=>PvMatch.locate(q.im,q.P,o),mm:(d.vals.lens||"")!==(d.base.lens||"")&&parseFloat(d.vals.lens)||0}); if(!how||!live())return; m.src=id(how);
+      if(how==="near"&&src.id==="set"){ console.warn("[카메라]",lost||"맞는 자리를 찾지 못함"); toast(lost&&!/사람/.test(lost.message||"")?"그림에 맞추지 못해 그림과 다른 자리에서 시작해요. 인터넷 연결을 확인하고 다시 열어 주세요.":lost?"그림에서 사람을 찾지 못해 그림과 다른 자리에서 시작해요.":"그림과 맞는 자리를 찾지 못해 다른 자리에서 시작해요."); }
       m.men=m.pv.men().map(i=>(G3_COL[i.c]||i.c)+" = "+(i.name||"인물")); m.ok=true; box.classList.add("on"); const now=m.pv.turn({}); m.mm=m.pv.reset().mm; cp3Paint(m.pv.turn(now)); cpEl.querySelectorAll(".cam-row :disabled").forEach(x=>x.disabled=false);
     }catch(e){ console.warn("[카메라]",e); if(!live())return; const t=String(e&&e.message||""); d.v3=false; cpRender(); toast(src.fit&&/사람/.test(t)?"이 "+cutWord()+"은 3D 장면이 없고 그림에서 사람도 찾지 못했어요. 바꾸고 싶은 점에 적어 주세요.":/[가-힣]/.test(t)?t:"3D 화면을 열지 못했어요. 크롬이나 엣지에서 열어 주세요.",true); }
   }
@@ -9042,15 +9046,16 @@
   /* 그림에 맞추기: 컷 그림에서 사람을 찾아(js/match.js, 이 컴퓨터 안에서만) 카메라·인물 자리를 계산한다.
      누가 누구인지는 인물 시트의 옷 색으로 짝짓는다. 틀리면 3D 화면 옆 칸의 '자리 바꾸기'로 고친다. */
   const g3Looks=new Map();   // 시트 그림 → 옷 색
-  async function g3Match(src,men,all,sc,say){
+  async function g3Match(src,men,all,sc,say,said){
     if(!window.PvMatch){ await loadScript("js/match.js"); if(!window.PvMatch)throw new Error("인터넷 연결을 확인하고 다시 눌러 주세요."); }
     if(!g3Match.on)say("준비하는 중… (처음 한 번)"); const M=await PvMatch.load(); g3Match.on=true; say("맞추는 중…");
     const pic=async u=>{ const i=new Image(); i.src=u; await i.decode(); return i; }, ratio=frameAspect(sc).r, named=men.map(m=>m.name).filter(Boolean), pool=[...new Set(named.concat(all))];
-    const P=await M.people(await pic(src),{ratio,max:Math.max(1,pool.length||6)}); if(!P.length)throw new Error("그림에서 사람을 찾지 못했어요. 사람이 보이는 그림에서만 맞출 수 있어요.");
-    let cand=P.length<=new Set(named).size?[...new Set(named)]:pool, who=null;
+    const im=await pic(src), P=await M.people(im,{ratio,max:Math.max(1,pool.length||6)}); if(!P.length)throw new Error("그림에서 사람을 찾지 못했어요. 사람이 보이는 그림에서만 맞출 수 있어요.");
+    let cand=said&&said.length&&P.length<=said.length?said:P.length<=new Set(named).size?[...new Set(named)]:pool, who=null;
     if(cand.length>1){ const looks=[]; for(const n of cand){ const a=assetMatch(assetList("char"),n), u=a&&a.img; let l=null; if(u){ l=g3Looks.get(u); if(l===undefined){ try{ const q=(await M.people(await pic(u),{max:3})).map(p=>p.look).filter(Boolean); l=q.length?[0,1,2].map(k=>q.map(v=>v[k]).sort((a,b)=>a-b)[q.length>>1]):null; }catch(e){ l=null; } g3Looks.set(u,l); } } looks.push(l); } who=PvMatch.names(P,looks); }
+    if(said&&said.length===1&&P.length===2&&cand.length===2&&cand.includes(said[0])){ const f=P.map(p=>p.kp.slice(0,5).reduce((a,k)=>a+k[2],0)/5), i=f[0]>f[1]?0:1; if(f[i]>.5&&f[1-i]<.45){ const a=cand.indexOf(said[0]); who=i?[1-a,a]:[a,1-a]; } }   // 설명에 한 사람만 나오고 한 사람만 얼굴이 보이면 그 사람
     const names=P.map((_,i)=>who?cand[who[i]]:cand[i]).map((n,i)=>n||"인물 "+(i+1)), h=n=>(men.find(m=>m.name===n)||{}).h||1.7;
-    return {men:names,fit:PvMatch.solve(P,{ratio,heights:names.map(h)})};
+    return {men:names,P,im,fit:PvMatch.solve(P,{ratio,heights:names.map(h)})};
   }
   // 닫기. 고친 내용은 그때그때 저장돼 있어 보던 자리만 남긴다.
   function g3Drop(){ const m=g3; if(!m)return; const c=g3Cut(); if(m.pv){ if(c&&c.pv)c.pv.data=m.pv.data(); m.pv.destroy(); } g3=null; if(m.pid===curProjectId)vgFree([...m.sets].map(mid=>({mid}))); }

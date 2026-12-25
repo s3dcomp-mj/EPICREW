@@ -4,7 +4,7 @@
      pick() → Promise<{mid,name}|null> 블렌더 파일 고르기 · load(mid) → Promise<ArrayBuffer> · say(글, 오류인지) 알림
      pic 스토리보드 그림 주소 · text 컷 설명 줄 목록 · match(진행 글) → Promise<{fit,men:[이름],who}|null> 그림에 맞추기(app.js g3Match)
    pv.data() 저장할 데이터 · pv.ready() 파일이 다 열릴 때까지 · pv.still() 첫 화면 그림 · pv.record(진행) 가이드 영상 · pv.destroy()
-   opt.simple = 카메라 화면만(스토리보드 재생성 팝업). await pv.begin({name, fit, from, now}) 뒤에 pv.turn({mm,t,p,r}) 렌즈·틸트°·패닝°·회전°, pv.cam() 고친 카메라(안 고쳤으면 null)
+   opt.simple = 카메라 화면만(스토리보드 재생성 팝업). await pv.begin({name, fit, from, now, names, match, locate, memo}) 뒤에 pv.turn({mm,t,p,r}) 렌즈·틸트°·패닝°·회전°, pv.cam() 고친 카메라(안 고쳤으면 null)
    데이터: {v:2, dur, items:[{id,t,name,c,h,w,d,y,pose,rs, k:[[시점,x,z,방향],…]}], cam:{mm, move, arc, src, r 기울기, k:[{u:시점,p,t},…]}}
      시점 u는 0(처음)~1(끝). k가 하나면 안 움직인다. 첫 키 앞과 마지막 키 뒤는 멈춰 있는다. 길이는 m, 방향은 라디안(0 = +z 쪽을 봄).
      a·b = 첫 키와 마지막 키(v:1 때의 모양. 저장할 때 함께 적어 두고, k가 없는 옛 데이터는 a·b로 k를 만든다).
@@ -359,15 +359,38 @@
     /* ----- 카메라 화면만 쓰기(opt.simple): 렌즈·틸트·패닝·회전. 카메라 자리는 그대로, 각도는 처음 카메라에서 돌린 만큼 ----- */
     const LIM={mm:[10,200],t:[-60,60],p:[-90,90],r:[-45,45]}; let B0=null, C0=null;   // B0 = 처음 카메라, C0 = 지금 {mm,t,p,r}
     function setCam(){ const y=B0.yaw-C0.p*Math.PI/180, q=Math.max(-1.45,Math.min(1.45,B0.pit+C0.t*Math.PI/180)), f=new T.Vector3(Math.cos(q)*Math.sin(y),Math.sin(q),Math.cos(q)*Math.cos(y)), c=D.cam; c.mm=C0.mm; c.k[0].p=B0.P.toArray(); c.k[0].t=B0.P.clone().addScaledVector(f,4).toArray(); c.r=B0.r+C0.r*Math.PI/180; dirty=true; }
+    /* 이 컷의 카메라가 없는 블렌더 공간: 컷 그림에서 찾은 인물·카메라(o.match)를 공간 안 맞는 자리에 놓는다.
+       파일 속 인물(이름이 "이든_…"처럼 인물 이름으로 시작하는 것)은 그 자리로 옮겨 쓰고, 없는 인물은 마네킹, 그림에 없는 인물은 감춘다. */
+    async function seatIn(it,g,o){
+      D.items=D.items.filter(i=>i.t!=="man"); syncObjs(); const nd={}, tops=[]; g.root.updateWorldMatrix(true,true); (function go(q){ q.children.forEach(c=>{ const nm=o.names.find(n=>(c.name||"").replace(/_/g," ").startsWith(n)); if(nm){ (nd[nm]=nd[nm]||[]).push(c); tops.push(c); } else go(c); }); })(g.root);
+      const v=new T.Vector3(), who=Object.keys(nd).map(name=>{ // 키, 선 자리, 앞 방향(발끝이 발목보다 나간 쪽)
+        const pts=[]; nd[name].forEach(q=>q.traverse(m=>{ if(!m.isMesh)return; const a=m.geometry.attributes.position; for(let i=0;i<a.count;i++)pts.push(v.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld).toArray()); }));
+        const y0=pts.reduce((s,p)=>Math.min(s,p[1]),1e9), h=pts.reduce((s,p)=>Math.max(s,p[1]),-1e9)-y0, avg=(a,b)=>{ const q=pts.filter(p=>p[1]-y0>=a*h&&p[1]-y0<=b*h); return q.length?[0,2].map(k=>{ const l=q.map(p=>p[k]); return (Math.min(...l)+Math.max(...l))/2; }):null; }, f=avg(0,.03), k=avg(.07,.14); if(!f||!k||h<.8||h>2.4)return {name}; const d=[f[0]-k[0],f[1]-k[1]]; return {name,h:h/1.05,x:k[0],z:k[1],r:Math.hypot(...d)>.015?Math.atan2(...d):null}; }), fig=n=>who.find(w=>w.name===n&&w.r!=null);
+      const m=await o.match(who.filter(w=>w.h).map(w=>({name:w.name,h:w.h}))); if(dead||!m)return false;
+      tops.forEach(q=>{ q.visible=false; }); const {fit}=m, b=new T.Box3(); const ms=[]; g.root.traverse(q=>{ if(q.isMesh)ms.push(q); }); const solid=ms.filter(q=>{ let p=q; while(p){ if(!p.visible)return false; p=p.parent; } return true; }); solid.forEach(q=>b.expandByObject(q));
+      const room=[b.min.x,b.max.x,b.min.z,b.max.z], rot=(x,z,y)=>[x*Math.cos(y)+z*Math.sin(y),z*Math.cos(y)-x*Math.sin(y)], known=who.filter(w=>w.h), near=known.length?["x","z"].map(k=>known.reduce((s,w)=>s+w[k]/known.length,0)):null;
+      const yaws=g.cams.map(c=>{ const d=new T.Vector3(0,0,-1).applyQuaternion(c.S[0].q).transformDirection(g.root.matrixWorld); return Math.atan2(-d.x,-d.z); });
+      const ray=new T.Raycaster(), P=new T.Vector3(), Q=new T.Vector3(), free=(c,yaw,deep)=>fit.men.every(q=>{ const [dx,dz]=rot(q.x,q.z,yaw), x=c[0]+dx, z=c[1]+dz; if(x<room[0]+.2||x>room[1]-.2||z<room[2]+.2||z>room[3]-.2)return false; if(!deep)return true;
+        P.set(c[0],fit.cam.y,c[1]); Q.set(x,1.35,z).sub(P); const L=Q.length(); ray.set(P,Q.normalize()); ray.far=L; if(ray.intersectObjects(solid,false).length)return false; P.set(x,1.2,z); return [0,1,2,3].every(i=>{ ray.set(P,Q.set(Math.sin(i*Math.PI/2),0,Math.cos(i*Math.PI/2))); ray.far=.2; return !ray.intersectObjects(solid,false).length; }); });
+      const N=64, SS=2, GX=16, GY=8, cs=document.createElement("canvas"), rr=new T.WebGLRenderer({canvas:cs,preserveDrawingBuffer:true}), c2=document.createElement("canvas"), g2=c2.getContext("2d",{willReadFrequently:true}), eye=new T.PerspectiveCamera(90,1,.05,200); rr.setPixelRatio(1); rr.setSize(N*SS*GX,N*SS*GY,false); c2.width=N*GX; c2.height=N*GY; rr.setScissorTest(true); syncObjs(); place(0); roof.constant=1e4;
+      const pano=async ps=>{ ps.forEach((p,i)=>{ eye.position.set(p[0],fit.cam.y,p[1]); for(let f=0;f<4;f++){ const k=i*4+f, X=k%GX*N*SS, Y=((k/GX)|0)*N*SS; eye.rotation.y=-f*Math.PI/2; rr.setViewport(X,Y,N*SS,N*SS); rr.setScissor(X,Y,N*SS,N*SS); rr.render(S,eye); } }); g2.drawImage(cs,0,0,N*GX,N*GY); const d=g2.getImageData(0,0,N*GX,N*GY).data;
+        return ps.map((_,i)=>{ const F=new Float32Array(4*N*N); for(let f=0;f<4;f++){ const k=i*4+f, X=k%GX*N, Y=(GY-1-((k/GX)|0))*N; for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const q=((Y+y)*N*GX+X+x)*4; F[(f*N+y)*N+x]=d[q]*.3+d[q+1]*.59+d[q+2]*.11; } } return F; }); };
+      let at=o.memo.at||null; try{ if(!at)at=await o.locate(m,{ratio,fit,room,near,yaws,size:N,pano,free}); }finally{ rr.dispose(); rr.forceContextLoss(); } if(dead||!at)return false; o.memo.at=at;
+      m.men.forEach((n,i)=>{ const q=fit.men[i], [dx,dz]=rot(q.x,q.z,at.yaw), x=at.x+dx, z=at.z+dz, w=q.pose==="stand"&&fig(n);
+        if(!w){ D.items.push({id:nid(),t:"man",name:n,c:COL[i%COL.length],h:(who.find(k=>k.name===n)||{}).h||1.7,pose:q.pose,k:[[0,x,z,q.r+at.yaw]]}); return; }
+        const M=new T.Matrix4().makeTranslation(x,0,z).multiply(new T.Matrix4().makeRotationY(q.r+at.yaw-w.r)).multiply(new T.Matrix4().makeTranslation(-w.x,0,-w.z)); nd[n].forEach(c=>{ c.visible=true; const W=M.clone().multiply(c.matrixWorld); new T.Matrix4().copy(c.parent.matrixWorld).invert().multiply(W).decompose(c.position,c.quaternion,c.scale); }); });
+      const f=rot(0,-Math.cos(fit.cam.pitch),at.yaw); D.cam={mm:fit.mm,move:"still",k:[{u:0,p:[at.x,fit.cam.y,at.z],t:[at.x+f[0]*4,fit.cam.y+4*Math.sin(fit.cam.pitch),at.z+f[1]*4]}]}; return true; }
     const zero=()=>({mm:B0.mm,t:0,p:0,r:0});
     async function begin(o){
       syncObjs(); await Promise.all(D.items.filter(i=>i.t==="glb").map(i=>(glbs.get(i.id)||{}).wait)); if(dead)return false; const bad=D.items.find(i=>i.t==="glb"&&!glbOf(i)); if(bad)throw new Error((glbs.get(bad.id)||{}).err||"블렌더 파일을 열지 못했어요.");
-      if(o.name)D.items.some(it=>{ const g=glbOf(it), i=g?g.cams.findIndex(c=>o.name.test(c.name)):-1; if(i<0)return false; useCam(it.id+":"+i); return true; });
+      const mine=o.name&&D.items.some(it=>{ const g=glbOf(it), i=g?g.cams.findIndex(c=>o.name.test(c.name)):-1; if(i<0)return false; useCam(it.id+":"+i); return true; }); let how=mine?"mine":"";
+      if(o.name&&!mine){ playing=false; u=0; const it=D.items.find(i=>glbOf(i)&&!glbOf(i).mix); syncObjs(); place(0); if(it&&await seatIn(it,glbOf(it),o))how="pic"; if(dead)return false; }
+      const from=o.from&&o.from(how), now=o.now&&o.now(how);
       if(o.fit)fitTo(o.fit); playing=false; u=0; syncObjs(); const c=place(0), f0=new T.Vector3(0,0,-1).applyQuaternion(shot.quaternion), up=new T.Vector3(0,1,0).applyQuaternion(shot.quaternion), rt=new T.Vector3(-f0.z,0,f0.x);
       let P=new T.Vector3(...c.p), F=f0, roll=rt.lengthSq()>1e-6?Math.atan2(-up.dot(rt.normalize()),up.dot(rt.clone().cross(f0))):0, mm=D.cam.mm;
-      if(o.from){ P=new T.Vector3(...o.from.p); F=new T.Vector3(...o.from.t).sub(P).normalize(); roll=o.from.r||0; mm=o.from.mm||mm; }
-      B0={P,mm,yaw:Math.atan2(F.x,F.z),pit:Math.asin(Math.max(-1,Math.min(1,F.y))),r:roll}; C0=Object.assign(zero(),o.now&&o.now.v); if(o.mm)C0.mm=o.mm;
-      D.cam={mm,move:"still",r:roll,k:[{u:0,p:[0,0,0],t:[0,0,1]}]}; setCam(); return true; }
+      if(from){ P=new T.Vector3(...from.p); F=new T.Vector3(...from.t).sub(P).normalize(); roll=from.r||0; mm=from.mm||mm; }
+      B0={P,mm,yaw:Math.atan2(F.x,F.z),pit:Math.asin(Math.max(-1,Math.min(1,F.y))),r:roll}; C0=Object.assign(zero(),now&&now.v); if(o.mm)C0.mm=o.mm;
+      D.cam={mm,move:"still",r:roll,k:[{u:0,p:[0,0,0],t:[0,0,1]}]}; setCam(); return how||"near"; }
     function turnCam(v){ if(!B0)return null; Object.keys(LIM).forEach(k=>{ if(v[k]!=null)C0[k]=Math.max(LIM[k][0],Math.min(LIM[k][1],v[k])); }); setCam(); return Object.assign({},C0); }
     if(opt.simple){ let g=null, w0=0; cv.addEventListener("pointerdown",e=>{ if(e.button||!B0)return; g={x:e.clientX,y:e.clientY,p:C0.p,t:C0.t}; cv.setPointerCapture(e.pointerId); e.preventDefault(); });
       cv.addEventListener("pointermove",e=>{ if(!g)return; const k=shot.fov/bigBox.h; opt.onTurn(turnCam({p:g.p-(e.clientX-g.x)*k,t:g.t+(e.clientY-g.y)*k})); }); ["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,()=>{ g=null; }));
