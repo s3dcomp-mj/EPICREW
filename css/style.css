@@ -2230,6 +2230,42 @@ body.tl-full :is(#cutpanel,#cutdim){display:none;}
 #cutpanel .cp-b{flex:0 1 auto;min-height:0;overflow-y:auto;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:0 24px;align-items:start;padding:16px 16px 12px;scrollbar-width:thin;}
 #cutpanel .cp-pic{display:block;width:100%;aspect-ratio:var(--frame-ar,16 / 9);max-height:60vh;padding:0;margin-bottom:12px;border:0;border-radius:9px;overflow:hidden;background:#111;}
 #cutpanel .cp-pic>*{display:block;width:100%;height:100%;object-fit:contain;}
+#cutpanel .cp-pw{position:relative;}
+#cutpanel .cp-3d{position:relative;margin-bottom:10px;background:#20262b;}
+#cutpanel .cp-pic>.cp-3v{display:flex;visibility:hidden;}
+#cutpanel .cp-3d.on>.cp-3v{visibility:visible;}
+#cutpanel .cp-pic>.cp-3w{position:absolute;inset:0;display:grid;place-items:center;color:var(--text-2);pointer-events:none;}
+#cutpanel .cp-3d.on>.cp-3w{display:none;}
+#cutpanel .cp-pic>.cam-b,#cutpanel .cam-b{position:absolute;right:8px;bottom:8px;width:auto;height:30px;padding:0 11px;border:0;border-radius:7px;background:#1a1a1a;color:#f0f0f0;}
+#cutpanel .cam-b.l{right:auto;left:8px;}
+#cutpanel .cam-b:hover{background:#2f2f2f;}
+#cutpanel .cam-b[hidden]{display:none;}
+#cutpanel .cam-row{display:grid;gap:6px;}
+#cutpanel .cam-row label{display:grid;grid-template-columns:44px minmax(0,1fr) 84px;align-items:center;min-height:26px;}
+#cutpanel .cam-row span,#cutpanel .cam-row i{color:var(--muted-2);white-space:nowrap;font-style:normal;}
+#cutpanel .cam-row i{text-align:right;}
+#cutpanel .cam-row i.ch{color:var(--text);}
+#cutpanel .cam-row select{grid-column:2/-1;}
+#cutpanel .cam-row input{-webkit-appearance:none;appearance:none;margin:0;height:22px;padding:0;border:0;background:transparent;cursor:pointer;}
+#cutpanel .cam-row input::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:#4a4a4a;}
+#cutpanel .cam-row input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-6px;border-radius:50%;background:#e6e6e6;}
+#cutpanel .cam-row input::-moz-range-track{height:2px;border-radius:2px;background:#4a4a4a;}
+#cutpanel .cam-row input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#e6e6e6;}
+#cutpanel .cam-row input:focus-visible{outline:1px solid #8a8a8a;border-radius:7px;}
+/* 카메라를 고치는 동안: 그림과 카메라 화면을 나란히, 조절 칸은 카메라 화면 아래에 세로로 */
+#cutpanel.two{width:min(1480px,calc(var(--cpr) - 48px));}
+#cutpanel.two :is(.cp-l,.cp-g){display:contents;}
+#cutpanel.two .cp-b{grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;}
+#cutpanel.two .cp-b :is(.cp-pw,.cp-pic,.cp-f){grid-column:span 6;margin:0;}
+#cutpanel.two .cp-pic{max-height:46vh;}
+#cutpanel.two .cam-row{grid-column:7/-1;grid-row:2;margin:0;}
+#cutpanel.two .cp-l>.cp-f{grid-row:2;display:flex;flex-direction:column;}
+#cutpanel.two .cp-l>.cp-f textarea{flex:1;}
+#cutpanel.two .cp-g>.cp-f{grid-column:span 4;}
+#cutpanel.two .cp-g>.cp-f:first-child{grid-column:1/-1;}
+#cutpanel.two .cp-g textarea{height:56px;}
+@media (max-height:820px){#cutpanel.two .cp-b{gap:8px 12px;padding-top:12px;} #cutpanel.two .cam-row{gap:2px;} #cutpanel.two .cp-g textarea{height:35px;}}
+@container (max-width:700px){#cutpanel.two .cp-b{display:grid;} #cutpanel.two .cp-b :is(.cp-pw,.cp-pic,.cam-row,.cp-f),#cutpanel.two .cp-g>.cp-f.w{grid-column:1/-1;grid-row:auto;} #cutpanel.two .cp-g>.cp-f:not(.w){grid-column:span 4;}}
 #cutpanel .cp-vs{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding:1px;scrollbar-width:thin;}
 #cutpanel .cp-vs button{flex:none;width:92px;padding:0;border:0;background:transparent;color:var(--muted-2);text-align:left;}
 #cutpanel .cp-vs .im{display:block;height:52px;margin-bottom:4px;border-radius:6px;overflow:hidden;background:#111;opacity:.65;}
@@ -2782,3 +2818,6 @@ span.vg-port,span.vg-in{pointer-events:none;}
 .pv-r{display:grid;grid-template-columns:44px minmax(0,1fr) 46px;gap:8px;align-items:center}.pv-r b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums}.pv-r input{width:100%}
 .pv-n{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center}.pv-b{align-self:flex-start}
 @media(max-width:760px){.pv{flex-direction:column}.pv-side{width:auto;border-left:0;border-top:1px solid var(--line);max-height:38%}.pv-tip{display:none}}
+
+/* 카메라 화면만(스토리보드 재생성 팝업) */
+.pv.simple :is(.pv-side,.pv-time,.pv-add,.pv-undo,.pv-mask,.pv-in,.pv-rs,.pv-tip,.pv-labels){display:none}
