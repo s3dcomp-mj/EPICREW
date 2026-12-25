@@ -2240,29 +2240,32 @@ body.tl-full :is(#cutpanel,#cutdim){display:none;}
 #cutpanel .cam-b.l{right:auto;left:8px;}
 #cutpanel .cam-b:hover{background:#2f2f2f;}
 #cutpanel .cam-b[hidden]{display:none;}
-#cutpanel .cam-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 18px;margin-bottom:14px;}
-#cutpanel .cam-row span{display:flex;color:var(--muted-2);white-space:nowrap;}
-#cutpanel .cam-row i{margin-left:auto;font-style:normal;}
+#cutpanel .cam-row{display:grid;gap:6px;}
+#cutpanel .cam-row label{display:grid;grid-template-columns:44px minmax(0,1fr) 84px;align-items:center;min-height:26px;}
+#cutpanel .cam-row span,#cutpanel .cam-row i{color:var(--muted-2);white-space:nowrap;font-style:normal;}
+#cutpanel .cam-row i{text-align:right;}
 #cutpanel .cam-row i.ch{color:var(--text);}
+#cutpanel .cam-row select{grid-column:2/-1;}
 #cutpanel .cam-row input{-webkit-appearance:none;appearance:none;margin:0;height:22px;padding:0;border:0;background:transparent;cursor:pointer;}
 #cutpanel .cam-row input::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:#4a4a4a;}
 #cutpanel .cam-row input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-6px;border-radius:50%;background:#e6e6e6;}
 #cutpanel .cam-row input::-moz-range-track{height:2px;border-radius:2px;background:#4a4a4a;}
 #cutpanel .cam-row input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#e6e6e6;}
 #cutpanel .cam-row input:focus-visible{outline:1px solid #8a8a8a;border-radius:7px;}
-/* 카메라를 고치는 동안: 그림과 카메라 화면을 나란히, 막대는 그 아래 한 줄, 나머지 칸은 더 아래 */
+/* 카메라를 고치는 동안: 그림과 카메라 화면을 나란히, 조절 칸은 카메라 화면 아래에 세로로 */
 #cutpanel.two{width:min(1480px,calc(var(--cpr) - 48px));}
 #cutpanel.two :is(.cp-l,.cp-g){display:contents;}
 #cutpanel.two .cp-b{grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;}
 #cutpanel.two .cp-b :is(.cp-pw,.cp-pic,.cp-f){grid-column:span 6;margin:0;}
 #cutpanel.two .cp-pic{max-height:46vh;}
-#cutpanel.two .cam-row{grid-column:1/-1;margin:0 0 4px;gap:8px 28px;}
-#cutpanel.two .cp-g>.cp-f{grid-column:span 3;}
-#cutpanel.two .cp-g>.cp-f.w{grid-column:span 4;}
-#cutpanel.two .cp-g>.cp-f:first-child{grid-column:span 6;}
-#cutpanel.two textarea{height:76px;}
-@container (max-width:700px){#cutpanel.two .cp-b{display:grid;} #cutpanel.two .cp-b :is(.cp-pw,.cp-pic,.cp-f),#cutpanel.two .cp-g>.cp-f.w{grid-column:1/-1;} #cutpanel.two .cp-g>.cp-f:not(.w){grid-column:span 6;}}
-@container (max-width:520px){#cutpanel .cam-row{grid-template-columns:1fr 1fr;}}
+#cutpanel.two .cam-row{grid-column:7/-1;grid-row:2;margin:0;}
+#cutpanel.two .cp-l>.cp-f{grid-row:2;display:flex;flex-direction:column;}
+#cutpanel.two .cp-l>.cp-f textarea{flex:1;}
+#cutpanel.two .cp-g>.cp-f{grid-column:span 4;}
+#cutpanel.two .cp-g>.cp-f:first-child{grid-column:1/-1;}
+#cutpanel.two .cp-g textarea{height:56px;}
+@media (max-height:820px){#cutpanel.two .cp-b{gap:8px 12px;padding-top:12px;} #cutpanel.two .cam-row{gap:2px;} #cutpanel.two .cp-g textarea{height:35px;}}
+@container (max-width:700px){#cutpanel.two .cp-b{display:grid;} #cutpanel.two .cp-b :is(.cp-pw,.cp-pic,.cam-row,.cp-f),#cutpanel.two .cp-g>.cp-f.w{grid-column:1/-1;grid-row:auto;} #cutpanel.two .cp-g>.cp-f:not(.w){grid-column:span 4;}}
 #cutpanel .cp-vs{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding:1px;scrollbar-width:thin;}
 #cutpanel .cp-vs button{flex:none;width:92px;padding:0;border:0;background:transparent;color:var(--muted-2);text-align:left;}
 #cutpanel .cp-vs .im{display:block;height:52px;margin-bottom:4px;border-radius:6px;overflow:hidden;background:#111;opacity:.65;}

@@ -2532,8 +2532,8 @@
       it.was=cutData(c); if(!c.tid)c.tid=nid("c"); it.tid=c.tid;   // 그사이 다른 그림이 와서 프롬프트가 바뀌어도 같은 컷을 찾게
       if(o.vals){ const nv=cutData(o.vals), ch=CUT_F.filter(k=>(nv[k]||"")!==(it.was[k]||"")), bp=o.ver&&o.ver!==repVer(pipe[stage])?String(o.ver.prompt||"").trim():"";
         if(o.cam){ it.cam=o.cam; it.men=o.men; }   // 3D 카메라 화면을 보며 고친 카메라
-        if(ch.length||bp||it.cam){ it.vals=nv; chg=ch.map(k=>CP_LABEL[k]+" "+(nv[k]||"비움")).concat(it.cam?camText(it.cam):[]).join(" · ");
-          if(stage!=="video"){ if(!it.regen||bp)it.old=bp||key; it.regen=cutInfoText(Object.assign({duration:c.duration},nv))+(it.cam?"\n고친 카메라: "+camText(it.cam):""); it.sig=cutSig(nv); } } }
+        if(ch.length||bp||it.cam){ it.vals=nv; chg=ch.map(k=>CP_LABEL[k]+" "+(nv[k]||"비움")).concat(it.cam?camText(it.cam)||[]:[]).join(" · ")||(it.cam?"렌즈 "+it.cam.mm+"mm":"");
+          if(stage!=="video"){ if(!it.regen||bp)it.old=bp||key; it.regen=cutInfoText(Object.assign({duration:c.duration},nv))+(camText(it.cam)?"\n고친 카메라: "+camText(it.cam):""); it.sig=cutSig(nv); } } }
       if(o.ver&&o.ver.id)it.ver=o.ver.id;   // 어느 버전에서 재생성하는지(담은 요청을 다시 열 때 씀)
       items.push(it); });
     if(!items.length){ toast(stage==="storyboard"?"컷 내용이 비어 있어요. 먼저 내용을 적어 주세요.":"먼저 앞 단계 그림을 만들어 주세요.",true); return; }
@@ -2550,7 +2550,7 @@
     // 고친 카메라: 지금 그림과 3D 카메라 화면(구도 기준)을 함께 보낸다
     const camIt=items.find(x=>x.cam); let camGuide="", refs=null;
     if(camIt){ refs=await camRefs((o.ver||repVer(cuts[camIt.index].pipe[stage])).svg,o.shot); if(!refs){ toast("카메라 화면을 담지 못했어요. 다시 눌러 주세요.",true); return; }
-      camGuide="\n\n[고친 카메라] 사용자가 3D 카메라 화면을 보면서 카메라를 직접 고쳤다: "+camText(camIt.cam)+", 렌즈 "+Math.round(camIt.cam.mm)+"mm (크기 100% 초과=다가감, 틸트 위=카메라가 위를 봄, 패닝 오른쪽=카메라가 오른쪽을 봄, 회전 시계=화면이 시계 방향으로 기움). "+
+      camGuide="\n\n[고친 카메라] 사용자가 3D 카메라 화면을 보면서 카메라를 직접 고쳤다: "+[camText(camIt.cam),"렌즈 "+Math.round(camIt.cam.mm)+"mm"].filter(Boolean).join(", ")+" (카메라 자리는 그대로. 렌즈 숫자가 크면 더 크게 보임, 틸트 위=카메라가 위를 봄, 패닝 오른쪽=카메라가 오른쪽을 봄, 회전 시계=화면이 시계 방향으로 기움). "+
         "참고 그림 1 = 지금 컷 그림, 참고 그림 2 = 고친 3D 카메라 화면. 새 그림의 구도(인물·물건의 자리와 크기, 카메라 높이와 각도, 화면 기울기)는 참고 그림 2를 그대로 따른다. "+
         "인물의 동작·자세·표정·생김새·의상과 장소의 재질·색·빛은 참고 그림 1과 시트를 따르고(3D 모형의 자세가 달라도 따라 하지 않는다), 3D 모형이나 마네킹의 생김새는 쓰지 않는다. 배경이 비어 있는 3D 화면이면 배경은 참고 그림 1의 장소를 그 각도에서 본 모습으로 그린다. "+
         (camIt.men&&camIt.men.length?"마네킹: "+camIt.men.join(", ")+". ":"")+"사용자가 사이즈·앵글 칸을 따로 고르지 않았으면 결과의 \"set\"에 고친 구도에 맞는 shot·angle을 적는다."; }
@@ -5815,13 +5815,13 @@
     } else if(d){
       const dv=L.includes(d.ver)?d.ver:ver;
       body='<div class="cp-l">'+(swStage==="video"?'<button class="cp-pic" data-cp="zoom" title="크게 보기">'+(dv.svg||"")+'</button>':camHTML(d,dv.svg||""))+'<div class="cp-f"><label>바꾸고 싶은 점</label><textarea rows="4" data-cpmemo placeholder="비워도 돼요">'+esc(d.memo)+'</textarea></div></div>'+
-        '<div class="cp-g">'+CUT_F.map(x=>cpField(x,d.vals[x],d.base[x]||"")).join("")+'</div>';
+        '<div class="cp-g">'+CUT_F.filter(x=>x!=="lens"||d.ro||!d.cam&&!camTwo(d)).map(x=>cpField(x,d.vals[x],d.base[x]||"")).join("")+'</div>';
       foot=d.ro?'<span class="cp-note">이미 전달한 요청이에요. 고치려면 할 일 목록에서 되돌리기를 눌러 주세요.</span><button class="cp-main" data-cp="close">닫기</button>'
         :'<button class="cp-no" data-cp="cancel">취소</button><button class="cp-main" data-cp="ok">'+(d.task?"고친 내용 저장":"재생성 담기")+'</button>';
     } else {
       const v=cpVals(k);
       body='<div class="cp-l">'+pic+'<div class="cp-vs">'+L.map((x,z)=>'<button class="'+(z===k?"on":"")+'" data-cpv="'+z+'">'+'<span class="im">'+(x.svg||"")+'</span>'+verLabel(z+1)+(z===L.length-1?" · 대표":"")+'</button>').join("")+'</div></div><div class="cp-i">'+
-        (v?'<div class="cp-d">'+esc(v.description||"")+'</div>'+(v.memo?'<div class="cp-r"><span>요청한 말</span><span>'+esc(v.memo)+'</span></div>':'')+(v.cam?'<div class="cp-r"><span>고친 카메라</span><span>'+esc(camText(v.cam))+'</span></div>':'')+
+        (v?'<div class="cp-d">'+esc(v.description||"")+'</div>'+(v.memo?'<div class="cp-r"><span>요청한 말</span><span>'+esc(v.memo)+'</span></div>':'')+(camText(v.cam)?'<div class="cp-r"><span>고친 카메라</span><span>'+esc(camText(v.cam))+'</span></div>':'')+
             CUT_F.filter(x=>x!=="description"&&v[x]).map(x=>'<div class="cp-r"><span>'+CP_LABEL[x]+'</span><span>'+esc(v[x])+'</span></div>').join("")
           :'<div class="cp-none">이 버전은 값을 남기기 전에 만든 그림이에요.</div>')+'</div>';
       foot='<button class="cp-main" data-cp="edit">'+(cpTask()?"담은 요청 고치기":(k<L.length-1&&v?verLabel(k+1)+"에서 ":"")+"재생성")+'</button>';
@@ -5835,20 +5835,24 @@
     const on=cpEl.querySelector(".cp-vs .on"); if(on)on.parentNode.scrollLeft=on.offsetLeft-60;
   }
   /* ----- 카메라 고치기 (2026-12-25 사용자 요청) -----
-     영상 생성의 3D Previz에서 카메라 화면만 가져와, 그 화면을 보면서 크기·틸트·패닝·회전만 고친다(무대·타임라인·움직임은 없음).
+     영상 생성의 3D Previz에서 카메라 화면만 가져와, 그 화면을 보면서 렌즈·틸트·패닝·회전만 고친다(무대·타임라인·움직임은 없음).
      무엇을 보여 주나(cp3Src): ① 이 컷에서 잡아 둔 3D ② 같은 장면의 다른 컷에 있는 블렌더 공간(이 컷 번호의 카메라가 있으면 그것부터) ③ 둘 다 없으면 컷 그림에서 인물 자리를 찾아 마네킹으로.
-     고친 카메라 d.cam={p,t,r,mm,v:{z,t,p,r},src}. 영상 생성의 3D 장면(c.pv)은 건드리지 않는다. 재생성에 담으면 3D 화면 그림(d.shot)이 구도 기준으로 함께 간다. */
-  const CAM_F=[["z","크기",50,300,100],["t","틸트",-60,60,0],["p","패닝",-90,90,0],["r","회전",-45,45,0]];
+     고친 카메라 d.cam={p,t,r,mm,v:{mm,t,p,r},src}. 여기서 고른 렌즈가 곧 컷의 렌즈 칸(d.vals.lens)이라 아래 렌즈 칸은 감춘다. 영상 생성의 3D 장면(c.pv)은 건드리지 않는다. 재생성에 담으면 3D 화면 그림(d.shot)이 구도 기준으로 함께 간다. */
+  const CAM_F=[["t","틸트",-60,60],["p","패닝",-90,90],["r","회전",-45,45]], CAM_MM=CP_SEL.lens.map(x=>parseFloat(x)).filter(Boolean);
   let cp3=null;   // 열린 카메라 화면 {pv,d,src,ok}
-  function camVal(k,v){ v=Math.round(v); return k==="z"?v+"%":!v?"0°":(k==="t"?(v>0?"위":"아래"):k==="p"?(v>0?"오른쪽":"왼쪽"):(v>0?"시계":"반시계"))+" "+Math.abs(v)+"°"; }
-  function camText(m){ const v=m&&m.v; return v?CAM_F.filter(([k,,,,z])=>v[k]!==z).map(([k,n])=>n+" "+camVal(k,v[k])).join(" · "):""; }
+  function camVal(k,v){ v=Math.round(v); return !v?"0°":(k==="t"?(v>0?"위":"아래"):k==="p"?(v>0?"오른쪽":"왼쪽"):(v>0?"시계":"반시계"))+" "+Math.abs(v)+"°"; }
+  function camText(m){ const v=m&&m.v; return v?CAM_F.filter(([k])=>v[k]).map(([k,n])=>n+" "+camVal(k,v[k])).join(" · "):""; }   // 렌즈는 컷의 렌즈 칸에 적힌다
+  function camLenses(mm){ return [...new Set(CAM_MM.concat(mm))].sort((a,b)=>a-b); }
   function cp3Drop(){ const m=cp3; if(!m)return; cp3=null; if(!m.pv)return; try{ if(m.ok&&m.d.cam&&!m.d.ro)m.d.shot=m.pv.still(0); }catch(e){ console.warn("[카메라]",e); } m.pv.destroy(); }
   function cp3Src(){ const c=cp.cut, own=c.pv&&c.pv.data; if(own)return {id:"own",data:own};
     const arr=swCutArr(), i=arr.indexOf(c), near=arr.map((k,j)=>({k,j})).filter(x=>x.k!==c&&x.k.pv&&g3Sets(x.k.pv.data).length).sort((a,b)=>Math.abs(a.j-i)-Math.abs(b.j-i))[0];
     return near?{id:"set",data:near.k.pv.data,name:new RegExp("C0*"+c.number+"(?![0-9])","i")}:{id:"fit",data:{v:2,dur:5,items:[],cam:{mm:35,move:"still",k:[{u:0,p:[0,1.5,4],t:[0,1.2,0]}]}},fit:true}; }
-  function cp3Paint(v){ const m=cp3; if(!m||!m.ok)return; m.d.cam=m.pv.cam(); if(m.d.cam)m.d.cam.src=m.src; else delete m.d.shot;
-    CAM_F.forEach(([k,,,,z])=>{ const i=cpEl.querySelector('[data-cam="'+k+'"]'), t=cpEl.querySelector('[data-camv="'+k+'"]'); i.value=v[k]; t.textContent=camVal(k,v[k]); t.classList.toggle("ch",Math.round(v[k])!==z); });
+  function cp3Paint(v){ const m=cp3; if(!m||!m.ok)return; const had=m.d.cam; m.d.cam=m.pv.cam();
+    if(m.d.cam){ m.d.cam.src=m.src; m.d.vals.lens=v.mm+"mm"; } else if(had){ delete m.d.shot; m.d.vals.lens=m.d.base.lens||""; }
+    CAM_F.forEach(([k])=>{ const i=cpEl.querySelector('[data-cam="'+k+'"]'), t=cpEl.querySelector('[data-camv="'+k+'"]'); i.value=v[k]; t.textContent=camVal(k,v[k]); t.classList.toggle("ch",!!Math.round(v[k])); });
+    const l=cpEl.querySelector("[data-camlens]"); if(+l.value!==v.mm||!l.options.length)l.innerHTML=camLenses(v.mm).concat(m.mm).filter((x,i,a)=>a.indexOf(x)===i).sort((a,b)=>a-b).map(x=>'<option value="'+x+'"'+(x===v.mm?" selected":"")+'>'+x+'mm</option>').join("");
     cpEl.querySelector('[data-cp="camreset"]').hidden=!m.d.cam; }
+  function cp3Lens(mm){ const m=cp3; if(!m||!m.ok)return; cp3Paint(m.pv.turn({mm})); }
   async function cp3Open(){
     const box=cpEl.querySelector(".cp-3d"), d=cp&&cpDraft.get(cp.cut); if(!box||!d)return; const m=cp3={d,pv:null,ok:false}, live=()=>cp3===m, say=t=>{ if(live())box.querySelector(".cp-3w").textContent=t; };
     const sc=(x=>x&&x.scenes.find(s=>s.id===cp.sceneId))(active()), L=cpStage().versions, ver=L.includes(d.ver)?d.ver:repVer(cpStage()), pic=frameDataURI((ver&&ver.svg)||""), src=cp3Src(); m.src=src.id;
@@ -5856,10 +5860,10 @@
       if(!window.Previz)await loadScript("js/vendor/three-pv.min.js"); if(!window.Previz)await loadScript("js/previz.js"); if(!live())return;
       if(!window.Previz||!window.THREE)throw new Error("3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
       const fit=src.fit?await g3Match(pic,[],((all,t)=>(x=>x.length?x:all)(all.filter(n=>t.includes(n))))(assetNames(sc.characters),(cp.cut.description||"")+(cp.cut.dialogue||"")),sc,say):null; if(!live())return;
-      m.pv=Previz.mount(box.querySelector(".cp-3v"),src.data,{simple:true,ratio:frameAspect(sc).r,load:g3Load,locked:()=>!!d.ro,onTurn:cp3Paint});
+      m.pv=Previz.mount(box.querySelector(".cp-3v"),src.data,{simple:true,ratio:frameAspect(sc).r,load:g3Load,onTurn:cp3Paint,onLens:s=>{ const c=m.pv.turn({}).mm, L=camLenses(c), n=L[L.indexOf(c)+s]; if(n)cp3Lens(n); }});
       const old=ver&&ver.data&&ver.data.cam, from=old&&old.src===src.id&&!src.fit?old:null;   // 이 버전을 만든 카메라에서 이어서
-      if(!(await m.pv.begin({name:src.name,fit,from,now:d.cam&&d.cam.src===src.id?d.cam:null}))||!live())return;
-      m.men=m.pv.men().map(i=>(G3_COL[i.c]||i.c)+" = "+(i.name||"인물")); m.ok=true; box.classList.add("on"); cp3Paint(m.pv.turn({}));
+      if(!(await m.pv.begin({name:src.name,fit,from,now:d.cam&&d.cam.src===src.id?d.cam:null,mm:(d.vals.lens||"")!==(d.base.lens||"")&&parseFloat(d.vals.lens)||0}))||!live())return;
+      m.men=m.pv.men().map(i=>(G3_COL[i.c]||i.c)+" = "+(i.name||"인물")); m.ok=true; box.classList.add("on"); const now=m.pv.turn({}); m.mm=m.pv.reset().mm; cp3Paint(m.pv.turn(now)); cpEl.querySelectorAll(".cam-row :disabled").forEach(x=>x.disabled=false);
     }catch(e){ console.warn("[카메라]",e); if(!live())return; const t=String(e&&e.message||""); d.v3=false; cpRender(); toast(src.fit&&/사람/.test(t)?"이 "+cutWord()+"은 3D 장면이 없고 그림에서 사람도 찾지 못했어요. 바꾸고 싶은 점에 적어 주세요.":/[가-힣]/.test(t)?t:"3D 화면을 열지 못했어요. 크롬이나 엣지에서 열어 주세요.",true); }
   }
   // 카메라를 고칠 때는 왼쪽 = 스토리보드 그림, 오른쪽 = 3D 카메라 화면(2026-12-25 사용자: 가로로 나란히 보면서 고치기)
@@ -5869,7 +5873,7 @@
     if(!two)return left;
     if(d.ro)return left+'<div class="cp-pic"><img alt="고친 카메라 화면" src="'+esc(d.shot)+'"></div>';
     return left+'<div class="cp-pic cp-3d"><div class="cp-3v"></div><span class="cp-3w">3D 화면을 여는 중…</span><button class="cam-b" data-cp="pic">접기</button><button class="cam-b l" data-cp="camreset" hidden>처음으로</button></div>'+
-      '<div class="cam-row">'+CAM_F.map(([k,n,lo,hi,z])=>'<label><span>'+n+'<i data-camv="'+k+'">'+camVal(k,z)+'</i></span><input type="range" data-cam="'+k+'" min="'+lo+'" max="'+hi+'" step="1" value="'+z+'" aria-label="'+n+'"></label>').join("")+'</div>'; }
+      '<div class="cam-row"><label><span>렌즈</span><select data-camlens disabled></select></label>'+CAM_F.map(([k,n,lo,hi])=>'<label><span>'+n+'</span><input type="range" data-cam="'+k+'" min="'+lo+'" max="'+hi+'" step="1" value="0" disabled><i data-camv="'+k+'">0°</i></label>').join("")+'</div>'; }
   // 할 일에 함께 보낼 것: [지금 그림, 고친 3D 카메라 화면]
   async function camRefs(svg,shot){ const a=await vgJpg(frameDataURI(svg)); return a&&shot?[a,shot]:null; }
   function cpRead(el){ return String(el.value||"").trim(); }
@@ -5878,6 +5882,7 @@
     const t=cpTask(); if(t)delegateFrames([swCutArr().indexOf(c)],{task:t,memo:t.memo}); }   // 이미 담아 둔 생성 할 일에도 바로 반영
   function cpOnInput(e){
     if(!cp)return; const d=cpDraft.get(cp.cut), f=e.target.closest("[data-cpf]");
+    if(e.target.dataset.camlens!=null){ cp3Lens(+e.target.value); return; }
     if(e.target.dataset.cam){ if(cp3&&cp3.ok&&!cp3.d.ro)cp3Paint(cp3.pv.turn({[e.target.dataset.cam]:+e.target.value})); return; }
     if(e.target.closest("[data-cpmemo]")){ if(d)d.memo=e.target.value; return; }
     if(!f)return;
@@ -5896,7 +5901,7 @@
     else if(a==="prev"||a==="next"){ const k=i+(a==="next"?1:-1); await cpOpen(k); const x=$("#sb-grid").querySelector('[data-i="'+k+'"]'); if(x)x.scrollIntoView({block:"nearest"}); }
     else if(a==="zoom")sbLightbox(i);
     else if(a==="cam"||a==="pic"){ cpDraft.get(cp.cut).v3=a==="cam"; cpRender(); }
-    else if(a==="camreset"){ if(cp3&&cp3.ok){ cp3.pv.reset(); cp3Paint(cp3.pv.turn({})); } }
+    else if(a==="camreset"){ if(cp3&&cp3.ok){ cp3Paint(cp3.pv.reset()); } }
     else if(a==="edit"){ cpStart(); cp.edit=true; cpRender(); cpEl.querySelector("[data-cpmemo]").focus({preventScroll:true}); }
     else if(a==="cancel"){ const k=cpDraft.get(cp.cut); cpDraft.delete(cp.cut); if(k&&k.task)cpClose(); else { cp.edit=false; cpRender(); } }
     else if(a==="first"||a==="ok")cpSubmit(b);
@@ -6119,7 +6124,7 @@
       let baseTxt="";
       if(swStage==="image"){const b=lockedVer(pipe,"storyboard"); if(b&&b.prompt)baseTxt="\n기준 스토리보드(구도 유지): "+b.prompt;}
       if(swStage==="video"){const b=lockedVer(pipe,"image"); if(b&&b.prompt)baseTxt="\n기준 스틸(이 프레임에서 시작): "+b.prompt;}
-      const utext="장면: "+sc.title+refBlock+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt+(o.memo?"\n사용자 추가 요청(프롬프트보다 우선): "+o.memo:"")+(o.cam?"\n고친 카메라(프롬프트의 구도보다 우선): "+camText(o.cam):"");
+      const utext="장면: "+sc.title+refBlock+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt+(o.memo?"\n사용자 추가 요청(프롬프트보다 우선): "+o.memo:"")+(camText(o.cam)?"\n고친 카메라(프롬프트의 구도보다 우선): "+camText(o.cam):"");
       const raw=await callClaude(swStage==="video"?utext:await lookContent(utext), sys);   // 룩 가이드 참고 이미지(있으면)
       const svg=extractSVG(raw);
       if(!svg){toast("생성에 실패했습니다. 다시 시도하세요.",true);return;}
