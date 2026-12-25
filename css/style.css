@@ -2250,6 +2250,18 @@ body.tl-full :is(#cutpanel,#cutdim){display:none;}
 #cutpanel .cam-row input::-moz-range-track{height:2px;border-radius:2px;background:#4a4a4a;}
 #cutpanel .cam-row input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#e6e6e6;}
 #cutpanel .cam-row input:focus-visible{outline:1px solid #8a8a8a;border-radius:7px;}
+/* 카메라를 고치는 동안: 그림과 카메라 화면을 나란히, 막대는 그 아래 한 줄, 나머지 칸은 더 아래 */
+#cutpanel.two{width:min(1480px,calc(var(--cpr) - 48px));}
+#cutpanel.two :is(.cp-l,.cp-g){display:contents;}
+#cutpanel.two .cp-b{grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;}
+#cutpanel.two .cp-b :is(.cp-pw,.cp-pic,.cp-f){grid-column:span 6;margin:0;}
+#cutpanel.two .cp-pic{max-height:46vh;}
+#cutpanel.two .cam-row{grid-column:1/-1;margin:0 0 4px;gap:8px 28px;}
+#cutpanel.two .cp-g>.cp-f{grid-column:span 3;}
+#cutpanel.two .cp-g>.cp-f.w{grid-column:span 4;}
+#cutpanel.two .cp-g>.cp-f:first-child{grid-column:span 6;}
+#cutpanel.two textarea{height:76px;}
+@container (max-width:700px){#cutpanel.two .cp-b{display:grid;} #cutpanel.two .cp-b :is(.cp-pw,.cp-pic,.cp-f),#cutpanel.two .cp-g>.cp-f.w{grid-column:1/-1;} #cutpanel.two .cp-g>.cp-f:not(.w){grid-column:span 6;}}
 @container (max-width:520px){#cutpanel .cam-row{grid-template-columns:1fr 1fr;}}
 #cutpanel .cp-vs{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding:1px;scrollbar-width:thin;}
 #cutpanel .cp-vs button{flex:none;width:92px;padding:0;border:0;background:transparent;color:var(--muted-2);text-align:left;}

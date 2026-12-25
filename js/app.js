@@ -5828,7 +5828,7 @@
     }
     cpEl.innerHTML='<div class="cp-h"><span class="cp-t">'+esc(cpTitle())+'</span><button data-cp="prev" title="이전 컷"'+(i<=0?" disabled":"")+'>←</button><button data-cp="next" title="다음 컷"'+(i>=n-1?" disabled":"")+'>→</button><button data-cp="close" title="닫기" aria-label="닫기">✕</button></div>'+
       '<div class="cp-b">'+body+'</div><div class="cp-foot">'+foot+'</div>';
-    cpEl.classList.toggle("one",!L.length);
+    cpEl.classList.toggle("one",!L.length); cpEl.classList.toggle("two",!!d&&camTwo(d));
     if(d&&d.ro)cpEl.querySelectorAll("input,select,textarea").forEach(x=>x.disabled=true);
     if(cpEl.querySelector(".cp-3d"))cp3Open();
     cpEl._cut=c; cpEl._edit=cp.edit; if(same)cpEl.querySelector(".cp-b").scrollTop=keep;
@@ -5862,10 +5862,13 @@
       m.men=m.pv.men().map(i=>(G3_COL[i.c]||i.c)+" = "+(i.name||"인물")); m.ok=true; box.classList.add("on"); cp3Paint(m.pv.turn({}));
     }catch(e){ console.warn("[카메라]",e); if(!live())return; const t=String(e&&e.message||""); d.v3=false; cpRender(); toast(src.fit&&/사람/.test(t)?"이 "+cutWord()+"은 3D 장면이 없고 그림에서 사람도 찾지 못했어요. 바꾸고 싶은 점에 적어 주세요.":/[가-힣]/.test(t)?t:"3D 화면을 열지 못했어요. 크롬이나 엣지에서 열어 주세요.",true); }
   }
+  // 카메라를 고칠 때는 왼쪽 = 스토리보드 그림, 오른쪽 = 3D 카메라 화면(2026-12-25 사용자: 가로로 나란히 보면서 고치기)
+  function camTwo(d){ return swStage!=="video"&&(d.ro?!!d.shot:!!d.v3); }
   function camHTML(d,pic){
-    if(d.ro&&d.shot)return '<div class="cp-pic">'+'<img alt="고친 카메라 화면" src="'+esc(d.shot)+'"></div>';
-    if(!d.v3||d.ro)return '<div class="cp-pw"><button class="cp-pic" data-cp="zoom" title="크게 보기">'+pic+'</button><button class="cam-b" data-cp="cam">카메라 고치기</button></div>';
-    return '<div class="cp-pic cp-3d"><div class="cp-3v"></div><span class="cp-3w">3D 화면을 여는 중…</span><button class="cam-b" data-cp="pic">그림 보기</button><button class="cam-b l" data-cp="camreset" hidden>처음으로</button></div>'+
+    const two=camTwo(d), left='<div class="cp-pw"><button class="cp-pic" data-cp="zoom" title="크게 보기">'+pic+'</button>'+(two||d.ro?'':'<button class="cam-b" data-cp="cam">'+(d.cam?"고친 카메라 보기":"카메라 고치기")+'</button>')+'</div>';
+    if(!two)return left;
+    if(d.ro)return left+'<div class="cp-pic"><img alt="고친 카메라 화면" src="'+esc(d.shot)+'"></div>';
+    return left+'<div class="cp-pic cp-3d"><div class="cp-3v"></div><span class="cp-3w">3D 화면을 여는 중…</span><button class="cam-b" data-cp="pic">접기</button><button class="cam-b l" data-cp="camreset" hidden>처음으로</button></div>'+
       '<div class="cam-row">'+CAM_F.map(([k,n,lo,hi,z])=>'<label><span>'+n+'<i data-camv="'+k+'">'+camVal(k,z)+'</i></span><input type="range" data-cam="'+k+'" min="'+lo+'" max="'+hi+'" step="1" value="'+z+'" aria-label="'+n+'"></label>').join("")+'</div>'; }
   // 할 일에 함께 보낼 것: [지금 그림, 고친 3D 카메라 화면]
   async function camRefs(svg,shot){ const a=await vgJpg(frameDataURI(svg)); return a&&shot?[a,shot]:null; }
