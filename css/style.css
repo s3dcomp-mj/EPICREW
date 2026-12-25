@@ -2257,9 +2257,13 @@ body.tl-full :is(#cutpanel,#cutdim){display:none;}
 #cutpanel .cp-main{min-width:160px;background:#e6e6e6;color:#131311;}
 #cutpanel .cp-no{background:transparent;color:var(--muted);}
 #cutpanel .cp-no:hover{color:var(--text);}
+#cutpanel .cp-note{flex:1;align-self:center;color:var(--muted-2);}
+#cutpanel :disabled:is(input,select,textarea){opacity:1;color:var(--text-2);}
 .sb-card.cpon,.sb-ctrow.cpon{outline:1px solid #e8e8e8;}
 .sb-card :is(.sb-img,.sb-desc),.sb-ctrow [data-cpo]{cursor:pointer;}
 .td-say{white-space:pre-line;}
+.td-say:has(+[data-a=req]){-webkit-line-clamp:5;}
+.td-item [data-a=req]{align-self:flex-start;width:fit-content;margin-left:-6px;text-align:left;}
 
 /* 재생성을 누르면 버튼 옆에 뜨는 작은 코멘트 창 */
 #gen-ask{position:fixed;z-index:270;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:10px;
