@@ -2551,8 +2551,9 @@
     const camIt=items.find(x=>x.cam); let camGuide="", refs=null;
     if(camIt){ refs=await camRefs((o.ver||repVer(cuts[camIt.index].pipe[stage])).svg,o.shot); if(!refs){ toast("카메라 화면을 담지 못했어요. 다시 눌러 주세요.",true); return; }
       camGuide="\n\n[고친 카메라] 사용자가 3D 카메라 화면을 보면서 카메라를 직접 고쳤다: "+[camText(camIt.cam),"렌즈 "+Math.round(camIt.cam.mm)+"mm"].filter(Boolean).join(", ")+" (카메라 자리는 그대로. 렌즈 숫자가 크면 더 크게 보임, 틸트 위=카메라가 위를 봄, 패닝 오른쪽=카메라가 오른쪽을 봄, 회전 시계=화면이 시계 방향으로 기움). "+
-        "참고 그림 1 = 지금 컷 그림, 참고 그림 2 = 고친 3D 카메라 화면. 새 그림의 구도(인물·물건의 자리와 크기, 카메라 높이와 각도, 화면 기울기)는 참고 그림 2를 그대로 따른다. "+
-        "인물의 동작·자세·표정·생김새·의상과 장소의 재질·색·빛은 참고 그림 1과 시트를 따르고(3D 모형의 자세가 달라도 따라 하지 않는다), 3D 모형이나 마네킹의 생김새는 쓰지 않는다. 배경이 비어 있는 3D 화면이면 배경은 참고 그림 1의 장소를 그 각도에서 본 모습으로 그린다. "+
+        "참고 그림 1 = 지금 컷 그림, 참고 그림 2 = 고친 3D 카메라 화면. 참고 그림 2에서는 인물의 자리와 크기, 카메라 높이와 각도, 렌즈, 화면 기울기만 따른다. "+
+        "배경에 무엇이 있는지(물건·문·가구)는 참고 그림 2가 아니라 참고 그림 1과 컷 글을 따른다. 3D 화면은 실제 장소와 다른 방향으로 열렸을 수 있다. 그리기 전에 두 그림을 견주어, 참고 그림 2에는 있는데 참고 그림 1과 컷 글에는 없는 물건이 있으면 그리지 말고 넣을지 사용자에게 먼저 묻는다. 빼기로 한 물건은 그림 모델에 보내는 글에도 넣지 말라고 이름을 적는다. "+
+        "인물의 동작·자세·표정·생김새·의상과 장소의 재질·색·빛은 참고 그림 1과 시트를 따르고(3D 모형의 자세가 달라도 따라 하지 않는다), 3D 모형이나 마네킹의 생김새는 쓰지 않는다. 배경은 참고 그림 1의 장소를 그 각도에서 본 모습으로 그린다. "+
         (camIt.men&&camIt.men.length?"마네킹: "+camIt.men.join(", ")+". ":"")+"사용자가 사이즈·앵글 칸을 따로 고르지 않았으면 결과의 \"set\"에 고친 구도에 맞는 shot·angle을 적는다."; }
     const nt={kind:"frames",refImgs:refs||undefined,memo:o.memo||"",chg:chg||undefined,lockOk:lf.ok.length?lf.ok:undefined,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
       sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),cutWord:cw,stage,stageLabel:lab,items,
