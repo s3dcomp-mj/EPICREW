@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261225b">
-<script src="js/theme.js?v=20261225b"></script>
+<link rel="stylesheet" href="css/style.css?v=20261225e">
+<script src="js/theme.js?v=20261225e"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -149,8 +149,6 @@
         <span class="tt-sep" id="tt-sep2" hidden>&rsaquo;</span>
         <span class="tt-scene tb-crumb" id="tt-scene" data-tb="scene" hidden></span>
         <span class="tb-crumb tt-dd" id="tt-dd" data-tb="scene" aria-hidden="true" hidden>▾</span>
-        <span class="tt-sep" id="tt-sep3" hidden>&rsaquo;</span>
-        <span class="tb-crumb" id="tb-cut" hidden></span>
       </div>
       <div class="spacer"></div>
       <div class="ai-fab-wrap">
@@ -345,57 +343,6 @@ S#1. 장소 / 시간
         <button class="sb-topbtn accent" id="sw-export">덱 내보내기</button>
       </div>
       <div class="sb-grid" id="sb-grid"></div>
-      <!-- 컷 편집: 스토리보드 자리(위쪽 장면 정보 아래)에 뜨는 화면. 장면 정보·왼쪽 목록·오른쪽 할 일 목록·타임라인은 그대로 -->
-      <div id="sbshotedit">
-        <div class="sse-modal">
-          <div class="sse-head"><div class="sse-tabs" id="sse-tabs" role="tablist"></div><button class="sse-tadd" id="sse-tadd" title="다른 컷 열기">＋</button>
-            <div class="sse-headbtns"><button class="sse-btn" id="sse-retry">⟳ 재생성</button><button class="sse-btn primary" id="sse-save">저장</button></div>
-            <button class="sse-x" id="sse-x" aria-label="닫기" title="닫기 (열린 탭은 그대로 남아요)">×</button></div>
-          <div class="sse-body">
-            <!-- 위: 컷 정보 · 프롬프트 · 카메라 그림 -->
-            <div class="sse-fields">
-              <div class="sse-info">
-                <div class="sse-grid">
-                  <div class="sse-f full"><label>설명</label><textarea id="sse-desc" rows="3" placeholder="컷 설명"></textarea></div>
-                  <div class="sse-f"><label>사이즈</label><input id="sse-shot" placeholder="예: 미디엄 롱샷"></div>
-                  <div class="sse-f"><label>카메라 무빙</label><input id="sse-camera" placeholder="예: 트래킹 포워드"></div>
-                  <div class="sse-f"><label>듀레이션(초)</label><input id="sse-dur" type="number" min="1" max="60" placeholder="자동"></div>
-                  <div class="sse-f"><label>대사</label><input id="sse-dialogue" placeholder="대사 (없으면 비움)"></div>
-                  <div class="sse-f full"><label>비고</label><input id="sse-notes" placeholder="메모"></div>
-                </div>
-              </div>
-              <div class="sse-prompts">
-                <div class="sse-imgp">
-                  <div class="sse-imgp-head"><span class="sse-prompt-title">프롬프트</span><span class="sse-prompt-sub">스토리보드 그림용 · 영어</span><span class="sse-imgp-sp"></span>
-                    <button class="sse-imgp-btn" id="sse-imgp-copy">복사</button><button class="sse-imgp-btn" id="sse-imgp-make">만들기</button></div>
-                  <div class="ap-th" id="sse-th" hidden></div>
-                  <div class="ap none"><div class="ap-v"></div><textarea id="sse-imgp" rows="4" placeholder="아직 없어요. ‘만들기’를 누르거나 직접 적어 주세요. @를 치면 인물·장소를 부를 수 있어요."></textarea></div>
-                  <div class="sse-imgp-fix" id="sse-imgp-fix" hidden></div>
-                </div>
-                <div class="sse-prompt collapsed" id="sse-prompt-sec">
-                  <div class="sse-prompt-head">
-                    <button class="sse-prompt-toggle" id="sse-prompt-toggle" aria-expanded="false"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
-                    <span class="sse-prompt-title">생성 프롬프트</span>
-                    <span class="sse-prompt-sub" id="sse-prompt-model">Nano Banana / Seedance</span>
-                    <span class="grow"></span>
-                    <div class="sse-modes">
-                      <button class="sse-mode on" data-ssemode="auto">자동</button>
-                      <button class="sse-mode" data-ssemode="manual">직접 편집</button>
-                    </div>
-                  </div>
-                  <div class="sse-prompt-body" id="sse-prompt-body">
-                    <div class="ap none"><div class="ap-v"></div><textarea id="sse-prompt" rows="4" readonly></textarea></div>
-                    <div class="sse-prompt-note" id="sse-prompt-note">의도(설명·사이즈·카메라·룩)를 바탕으로 자동 조립된 프롬프트입니다.</div>
-                  </div>
-                </div>
-              </div>
-              <div class="sse-cam" id="sse-cam"></div>
-            </div>
-            <!-- 아래: 이 컷에 만든 그림·영상(버전) 모음 -->
-            <div class="sse-assets" id="sse-assets"></div>
-          </div>
-        </div>
-      </div>
       <div id="sbup">
         <div class="tt-panel sbup-panel">
           <div class="tt-head" id="sbup-head">외부 그림 올리기</div>
@@ -839,13 +786,13 @@ S#1. 장소 / 시간
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261225b"></script>
-<script src="js/cloud.js?v=20261225b"></script>
+<script src="js/store.js?v=20261225e"></script>
+<script src="js/cloud.js?v=20261225e"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261225b";
+  var ASSET_V="20261225e";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){

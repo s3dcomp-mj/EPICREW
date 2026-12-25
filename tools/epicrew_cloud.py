@@ -34,7 +34,8 @@
     쓴 크레딧은 Higgsfield transactions에서 만든 시각이 같은 줄을 본다(돌려받은 실패분은 빼기). 짐작한 값은 "approx": true.
   처리 순서: tasks --full → 할 일마다 guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → 하나씩 task-done.
   memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), scenes(장면 분석, 결과=장면 배열),
-  split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}] — 항목에 "(프롬프트 새로 쓰기)" 표시가 있는 컷은 바뀐 컷 내용으로 영어 그림 프롬프트를 먼저 새로 쓰고 그걸로 그린 뒤 "prompt"도 함께 넣음),
+  split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}] — 항목에 "(프롬프트 새로 쓰기)" 표시가 있는 컷은 바뀐 컷 내용으로 영어 그림 프롬프트를 먼저 새로 쓰고 그걸로 그린 뒤 "prompt"도 함께 넣음.
+    할 일에 [컷 값 남기기]가 있으면 "set": {description, shot, angle, lens, camera, expression, emotion, dialogue} 에 그림에 실제로 쓴 값도 넣음 — 앱이 버전마다 남긴다),
   imgprompts(컷별 스토리보드 그림 프롬프트, 영어, 결과=[{"cut": 번호, "prompt": "English prompt"}]),
   sceneinfo(새 장면 정리, 결과={title,summary,description,characters,location}),
   draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도),
