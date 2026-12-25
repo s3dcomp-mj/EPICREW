@@ -2547,12 +2547,13 @@
     const setGuide=stage==="video"?"":"\n\n[컷 값 남기기] 결과의 \"set\"에 이 그림에 실제로 쓴 값을 한국어로 넣는다: description(내용)·shot(사이즈)·angle(앵글)·lens(렌즈)·camera(카메라)·expression(표정)·emotion(감정)·dialogue(대사). "+
       "입력에 있는 값은 그대로 두고, 비어 있던 칸은 그림에 맞게 채우고(사람이 없으면 표정·감정은 뺌), 사용자 추가 요청 때문에 달라진 칸은 바꿔 적는다. 앱이 새 버전에 이 값을 함께 남긴다. "+
       "사용자 추가 요청이 있으면 프롬프트도 요청대로 고쳐 그 프롬프트로 그리고, 고친 프롬프트를 \"prompt\"에 넣는다.";
-    // 고친 카메라: 지금 그림과 3D 카메라 화면(구도 기준)을 함께 보낸다
+    // 고친 카메라: 지금 그림과 3D 카메라 화면을 함께 보낸다. 3D에서는 인물 자리·카메라만 따르고 배경 물건은 지금 그림을 따른다(3D 배경이 그림과 다를 수 있음)
     const camIt=items.find(x=>x.cam); let camGuide="", refs=null;
     if(camIt){ refs=await camRefs((o.ver||repVer(cuts[camIt.index].pipe[stage])).svg,o.shot); if(!refs){ toast("카메라 화면을 담지 못했어요. 다시 눌러 주세요.",true); return; }
       camGuide="\n\n[고친 카메라] 사용자가 3D 카메라 화면을 보면서 카메라를 직접 고쳤다: "+[camText(camIt.cam),"렌즈 "+Math.round(camIt.cam.mm)+"mm"].filter(Boolean).join(", ")+" (카메라 자리는 그대로. 렌즈 숫자가 크면 더 크게 보임, 틸트 위=카메라가 위를 봄, 패닝 오른쪽=카메라가 오른쪽을 봄, 회전 시계=화면이 시계 방향으로 기움). "+
-        "참고 그림 1 = 지금 컷 그림, 참고 그림 2 = 고친 3D 카메라 화면. 새 그림의 구도(인물·물건의 자리와 크기, 카메라 높이와 각도, 화면 기울기)는 참고 그림 2를 그대로 따른다. "+
-        "인물의 동작·자세·표정·생김새·의상과 장소의 재질·색·빛은 참고 그림 1과 시트를 따르고(3D 모형의 자세가 달라도 따라 하지 않는다), 3D 모형이나 마네킹의 생김새는 쓰지 않는다. 배경이 비어 있는 3D 화면이면 배경은 참고 그림 1의 장소를 그 각도에서 본 모습으로 그린다. "+
+        "참고 그림 1 = 지금 컷 그림, 참고 그림 2 = 고친 3D 카메라 화면. 참고 그림 2에서는 인물의 자리와 크기, 카메라 높이와 각도, 렌즈의 넓이, 화면 기울기만 따른다. "+
+        "배경에 무엇이 어디에 있는지(가구·기계·문·상자 등)는 참고 그림 1과 컷 내용·프롬프트를 따른다. 참고 그림 2에만 있고 참고 그림 1에는 없는 물건이 보이면 그리기 전에 사용자에게 넣을지 먼저 묻고, 허락 없이는 넣지 않는다. 그림 모델은 글보다 참고 이미지를 더 강하게 따르므로, 참고 그림 2의 배경이 참고 그림 1과 다르면 그대로 넣지 말고 배경을 지우거나 인물 자리만 남겨서 넣는다. "+
+        "인물의 동작·자세·표정·생김새·의상과 장소의 재질·색·빛은 참고 그림 1과 시트를 따르고(3D 모형의 자세가 달라도 따라 하지 않는다), 3D 모형이나 마네킹의 생김새는 쓰지 않는다. 배경은 참고 그림 1의 장소를 그 각도에서 본 모습으로 그린다. "+
         (camIt.men&&camIt.men.length?"마네킹: "+camIt.men.join(", ")+". ":"")+"사용자가 사이즈·앵글 칸을 따로 고르지 않았으면 결과의 \"set\"에 고친 구도에 맞는 shot·angle을 적는다."; }
     const nt={kind:"frames",refImgs:refs||undefined,memo:o.memo||"",chg:chg||undefined,lockOk:lf.ok.length?lf.ok:undefined,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
       sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),cutWord:cw,stage,stageLabel:lab,items,
