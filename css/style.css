@@ -2215,7 +2215,7 @@
 .td-send:disabled{background:#232323;color:var(--muted);cursor:default;}
 
 /* 컷 옆 창: 스토리보드와 할 일 목록 사이 */
-#cutdim{position:fixed;inset:0;right:var(--aiw,0px);z-index:138;display:none;background:rgba(0,0,0,.42);}
+#cutdim{position:fixed;inset:0;right:var(--aiw,0px);z-index:138;display:none;background:rgba(0,0,0,.82);}
 #cutdim.show{display:block;}
 #cutpanel{--cpr:calc(100vw - var(--aiw,0px) - var(--cpl,0px));position:fixed;top:50%;left:calc(var(--cpl,0px) + var(--cpr) / 2);transform:translate(-50%,-50%);width:min(1120px,calc(var(--cpr) - 48px));max-height:calc(100vh - 48px);z-index:139;container-type:inline-size;display:none;flex-direction:column;background:#1a1a1a;border:1px solid #3a3a3a;border-radius:13px;box-shadow:0 18px 60px rgba(0,0,0,.6);color:var(--text);overflow:hidden;}
 #cutpanel.one{width:min(560px,calc(var(--cpr) - 48px));}
