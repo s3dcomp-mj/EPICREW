@@ -2044,7 +2044,8 @@
     return "영상 "+n+"개"+lockHeldMsg(held);
   }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
-  let ctMore=false; const ctOpen=new Set();   // 끝난 일 더 보기 / 답을 펼쳐 둔 할 일
+  const CT_TABS=[["plan","보낼 일"],["work","하는 중"],["me","확인할 일"],["end","끝난 일"]];   // "확인할 일" 탭은 있을 때만 보인다
+  let ctTab="plan", ctTabN=0; const ctOpen=new Set();   // 지금 보는 탭 / 그 탭의 개수 / 답을 펼쳐 둔 할 일
   let ctFilter="";   // 할 일 거르기: ""=전체, "p:작품id", "k:종류"
   function ctOn(){ return !!(window.Cloud&&Cloud.isOn()); }
   function ctSave(t){ return Cloud.kvPut(TASK_PREFIX+t.id, JSON.stringify(t)); }
@@ -2085,7 +2086,7 @@
       if(["cuts","frames","imgprompts"].includes(t.kind)){ let refs=[]; try{ refs=await lookRefsForAI(); }catch(_){}
         if(refs.length){ t.lookRefs=refs; t.guide=(t.guide||"")+"\n\n[룩 가이드 참고 이미지] 이 할 일에는 작품 룩 참고 이미지 "+refs.length+"장(lookRefs)이 함께 있다. 먼저 열어 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다. 내용·구도·인물의 생김새, 그림의 가로세로 비율·해상도는 따라 하지 않는다."; } } }
     try{ await ctSave(t); }catch(e){ hideBusy(); toast("할 일을 저장하지 못했어요: "+e.message,true); return null; }
-    hideBusy(); ctasks.push(t); if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
+    hideBusy(); ctasks.push(t); ctTab="plan"; if(!document.body.classList.contains("tl-full"))openTodo(); ctPaint();
     toast(msg||"할 일 목록에 담았어요. 다 모으면 ‘전달하기’를 누르세요.");
     return t;
   }
@@ -2165,7 +2166,7 @@
     const names=list.map(t=>t.title); let sum=names.slice(0,3).join(", "); if(names.length>3)sum+=" 외 "+(names.length-3)+"개";
     ctLastSent={phrase:TASK_PHRASE+" ("+list.length+"개: "+sum+")",n:list.length};
     ctLastSent.copied=await copyText(ctLastSent.phrase);
-    ctPaint(); ctSchedule(8000); if(mpView==="video"&&!vdPlay)renderVideo();
+    ctTab="work"; ctPaint(); ctSchedule(8000); if(mpView==="video"&&!vdPlay)renderVideo();
   }
   $("#td-send").addEventListener("click",sendTodos);
   // 전달할 때 그 이야기(문서)의 잠긴 컷 목록을 할 일에 함께 담는다 → Claude가 바꾸기 전에 사용자에게 한 번 더 확인
@@ -2853,16 +2854,20 @@
     if(box.contains(document.activeElement)&&document.activeElement.classList.contains("td-memo"))return;   // 입력 중엔 다시 그리지 않음
     ctFilterOpts();
     const fd=drafts.filter(ctPass), fp=pend.filter(ctPass), fr=rest.filter(ctPass), fw=fr.filter(t=>t.status==="done"), fme=fr.filter(ctNeedsMe), fe=fr.filter(t=>t.status!=="done"&&!ctNeedsMe(t));
-    const sec=(cls,name,c,body,more)=>c?'<section class="td-group '+cls+'"><div class="td-sec"><b>'+name+'</b><span>'+c+'</span><i class="grow"></i>'+(more||"")+'</div>'+body+'</section>':"";
-    const work=fp.concat(fw), endN=ctMore?50:3;
-    let h=sec("me","확인할 일",fme.length,fme.map(t=>ctItemHTML(t)).join(""))+
-      sec("plan","보낼 일",fd.length,fd.map(t=>ctItemHTML(t,drafts.indexOf(t),drafts.length)).join(""))+
-      sec("work","Claude가 하는 중",work.length,work.map(t=>ctItemHTML(t)).join(""))+
-      sec("end","끝난 일",fe.length,'<div class="td-ends">'+fe.slice(0,endN).map(t=>ctItemHTML(t)).join("")+'</div>'+
-        (fe.length>3?'<button class="td-more" id="td-more">'+(ctMore?"접기":(fe.length-3)+"개 더 보기")+'</button>':''),
-        fe.length?'<button class="td-clear" id="td-clear">모두 지우기</button>':'');
+    const work=fp.concat(fw), by={plan:fd,work,me:fme,end:fe};
+    // 보던 탭의 일이 막 다 끝났으면 다음에 볼 탭으로 옮겨 준다(하는 중 → 확인할 일/끝난 일, 확인할 일 → 보낼 일)
+    if(ctTab==="work"&&ctTabN>0&&!work.length)ctTab=fme.length?"me":fe.length?"end":"plan";
+    if(ctTab==="me"&&!fme.length)ctTab="plan";
+    ctTabN=by[ctTab].length;
+    $("#td-tabs").innerHTML=CT_TABS.filter(([k])=>k!=="me"||fme.length).map(([k,n])=>'<button role="tab" data-tdtab="'+k+'" aria-selected="'+(k===ctTab)+'" class="'+k+(k===ctTab?" on":"")+'">'+n+(by[k].length?'<span>'+by[k].length+'</span>':'')+'</button>').join("");
+    $("#ai-pane-todo").dataset.tab=ctTab;
+    const list=by[ctTab];
+    let h=ctTab==="plan"?list.map(t=>ctItemHTML(t,drafts.indexOf(t),drafts.length)).join("")
+      :ctTab==="end"?(fe.length?'<div class="td-ends">'+fe.slice(0,50).map(t=>ctItemHTML(t)).join("")+'</div><button class="td-clear" id="td-clear">모두 지우기</button>':"")
+      :list.map(t=>ctItemHTML(t)).join("");
     if(!h&&ctFilter&&ctasks.length)h='<div class="td-empty">이 조건에 맞는 할 일이 없어요.</div>';
-    box.innerHTML=h||'<div class="td-empty"><div class="td-empty-t">Claude에게 맡길 일을 모아 두세요</div>장면·컷 카드를 여기로 끌어 놓거나 아래에 적어서 담아요.<br>다 모으면 <b>전달하기</b>로 한 번에 보내요.</div>';
+    box.innerHTML=h||'<div class="td-empty">'+(ctTab==="work"?'Claude가 하고 있는 일이 없어요.':ctTab==="end"?'아직 끝난 일이 없어요.':
+      '<div class="td-empty-t">Claude에게 맡길 일을 모아 두세요</div>장면·컷 카드를 여기로 끌어 놓거나 아래에 적어서 담아요.<br>다 모으면 <b>전달하기</b>로 한 번에 보내요.')+'</div>';
   }
   /* ===== 맡긴 부분 표시 =====
      할 일 목록에 담긴(점선) 일과 Claude에게 전달한(실선) 일이 고칠 곳(장면·컷·어셋·이야기)에 색 테두리를 두른다.
@@ -3047,7 +3052,7 @@
     e.dataTransfer.dropEffect=e.dataTransfer.effectAllowed==="copy"?"copy":"move"; dragTipMove(e); },true));
   window.addEventListener("drop",e=>{ if(!ctDrag)return; e.preventDefault(); setTimeout(ctDragReset,0); },true);
   function ctFocusMemo(id){
-    openTodo(); ctPaint();
+    ctTab="plan"; openTodo(); ctPaint();
     requestAnimationFrame(()=>{ const m=document.querySelector('#td-list .td-item[data-id="'+id+'"] .td-memo');
       if(m){ m.scrollIntoView({block:"nearest"}); m.focus(); } });
   }
@@ -3214,9 +3219,9 @@
     const it=e.target.closest(".td-item"); if(!it)return;
     const t=ctasks.find(x=>x.id===it.dataset.id); if(t)ctGoto(t);
   });
+  $("#td-tabs").addEventListener("click",e=>{ const b=e.target.closest("[data-tdtab]"); if(!b)return; ctTab=b.dataset.tdtab; ctTabN=0; ctPaint(); $("#td-list").scrollTop=0; });
   $("#td-filter").addEventListener("change",e=>{ ctFilter=e.target.value; ctPaint(); $("#td-list").scrollTop=0; });
   $("#td-list").addEventListener("click",async e=>{
-    if(e.target.closest("#td-more")){ ctMore=!ctMore; ctPaint(); return; }
     if(!e.target.closest("#td-clear"))return;
     const list=ctasks.filter(t=>ctClearable(t)&&ctPass(t)); if(!list.length)return;
     if(!(await confirmDialog("끝난 일 "+list.length+"개를 목록에서 모두 지울까요? 작품에 들어간 결과는 그대로 남아요.","모두 지우기")))return;

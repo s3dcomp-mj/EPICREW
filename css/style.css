@@ -2150,17 +2150,24 @@
    - 종류·상태·시각은 제목 아래 작은 회색 한 줄, 자주 안 쓰는 버튼(↑↓✕·복사·지우기)은 마우스를 올렸을 때만
    - 아래 입력칸은 둥근 상자 하나 안에 글칸 + 캡처 + 담기 */
 #ai-pane-todo{padding:6px 12px 14px;gap:10px;}
-.td-list{container-type:inline-size;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:0 -4px;padding:0 4px;}
+.td-list{container-type:inline-size;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:0 -4px;padding:0 4px;}
+.td-list>*{flex-shrink:0;}
+.td-list>.td-clear{align-self:center;height:28px;padding:0 10px;}
 .td-empty{margin:auto 0;padding:0 14px;text-align:center;line-height:1.8;color:var(--muted);}
 .td-empty-t{color:var(--text);margin-bottom:8px;}
 .td-empty b{color:var(--text-2);font-weight:400;}
-/* 묶음(확인할 일·보낼 일·하는 중·끝난 일) → 그 안에 할 일마다 카드 한 장 */
-.td-group{display:flex;flex-direction:column;gap:6px;margin-bottom:18px;}
-.td-sec{display:flex;align-items:center;gap:6px;height:26px;padding:0 4px;color:var(--muted);}
-.td-sec b{font-weight:400;color:var(--text);}
-.td-sec .grow,.td-row .grow{flex:1;}
+/* 탭: 보낼 일 · 하는 중 · 확인할 일 · 끝난 일. 한 번에 한 묶음만 보인다 */
+.td-tabs{flex:none;display:flex;gap:2px;padding:3px;background:#121212;border-radius:11px;}
+.td-tabs button{flex:1 1 auto;height:30px;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-family:inherit;white-space:nowrap;cursor:pointer;}
+.td-tabs button span{margin-left:5px;}
+.td-tabs button:hover{color:var(--text);}
+.td-tabs button.on{background:#333;color:var(--text);}
+.td-tabs button.me:not(.on) span{color:#e07a76;}
+#ai-pane-todo:not([data-tab=plan]) :is(.td-add,.td-send),#ai-pane-todo:not([data-tab=work]) .td-sent{display:none;}   /* 적기·전달은 보낼 일에서, 전달한 뒤 안내는 하는 중에서 */
+#aipanel:not(.tab-chat) .ai-tab-n{display:none;}   /* 개수는 아래 탭에 있다 */
+.td-row .grow{flex:1;}
 .td-clear,.td-link{height:22px;padding:0 6px;border-radius:6px;border:0;background:transparent;color:var(--muted);font-family:inherit;cursor:pointer;}
-.td-clear:hover,.td-link:hover,.td-more:hover{background:#2c2c2c;color:var(--text);}
+.td-clear:hover,.td-link:hover{background:#2c2c2c;color:var(--text);}
 .td-item{position:relative;display:flex;align-items:flex-start;gap:12px;padding:10px;border-radius:10px;background:#242424;border:1px solid #2e2e2e;cursor:pointer;}
 .td-item:hover{border-color:#444;}
 .td-main{flex:1;min-width:0;min-height:45px;display:flex;flex-direction:column;justify-content:center;gap:3px;}
@@ -2190,7 +2197,7 @@
 .td-thumb img{display:block;width:100%;height:100%;object-fit:cover;}
 @container (max-width:300px){.td-thumb{width:56px;height:32px;} .td-main{min-height:32px;}}
 /* 하는 중: 제목 앞에 천천히 깜빡이는 점 */
-.td-group.work .td-row::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--claude-mark);animation:ctpulse 1.8s ease-in-out infinite;}
+#ai-pane-todo[data-tab=work] .td-row::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--claude-mark);animation:ctpulse 1.8s ease-in-out infinite;}
 /* 끝난 일: 카드 하나에 한 줄씩, 흐리게 */
 .td-ends{border:1px solid #2a2a2a;border-radius:10px;overflow:hidden;}
 .td-ends .td-item{display:block;padding:6px 6px 6px 12px;border:0;border-radius:0;background:transparent;}
@@ -2198,7 +2205,6 @@
 .td-ends .td-item:hover{background:#212121;}
 .td-ends .td-row{min-height:24px;}
 .td-ends .td-where{color:var(--text-2);}
-.td-more{height:28px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-family:inherit;cursor:pointer;}
 .td-reply{margin:4px 6px 4px 0;color:var(--text-2);line-height:1.65;white-space:pre-wrap;max-height:260px;overflow:auto;}
 .td-sent:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;}
 .td-sent span{flex:1;min-width:150px;}
