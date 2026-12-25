@@ -2711,14 +2711,21 @@
     finally{ ctBusy=false; ctPaint(); }
     ctSchedule();
   }
+  // 맡긴 일이 있으면 15초마다 확인한다. 없어도 Claude가 대화에서 바로 만든 결과(컷 그림 등)가 새로고침 없이 들어오도록
+  // 30초마다 끝난 일이 있는지만 가볍게 물어보고, 있을 때만 받아서 넣는다.
+  const CT_DONE_RE='"status": ?"done"';
   function ctSchedule(ms){
     clearTimeout(ctPollT);
     if(!ctOn())return;
     const pending=ctasks.some(t=>t.status==="pending");
-    if(ms==null){ if(!pending)return; ms=15000; }
-    ctPollT=setTimeout(()=>{ if(document.visibilityState==="visible")pollTasks(); else ctSchedule(); },ms);
+    if(ms==null)ms=pending?15000:30000;
+    ctPollT=setTimeout(async()=>{
+      if(document.visibilityState!=="visible"){ ctSchedule(); return; }
+      if(!pending){ const has=await Cloud.kvHas(TASK_PREFIX,CT_DONE_RE).catch(()=>false); if(!has){ ctSchedule(); return; } }
+      if(ctBusy)ctSchedule(); else pollTasks();
+    },ms);
   }
-  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&ctasks.some(t=>t.status==="pending"))ctSchedule(800); });
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible")ctSchedule(800); });
   const CT_MEMO_PH={note:"요청 내용",endimg:"추가 요청 (선택) 예: 미소는 더 옅게",cuts:"추가 요청 (선택) 예: 손 클로즈업을 많이, 8컷 안으로",
     scenes:"추가 요청 (선택) 예: 장면 10개 안으로, 회상은 따로",split:"추가 요청 (선택) 예: 대사마다 한 컷씩",
     frames:"추가 요청 (선택) 예: 인물을 더 크게, 역광으로",sceneinfo:"추가 요청 (선택)",sceneset:"추가 요청 (선택) 예: 전체적으로 어둡게, 카메라는 차분하게",draft:"추가 요청 (선택) 예: 더 어둡게, 첫 장면은 회상으로"};
