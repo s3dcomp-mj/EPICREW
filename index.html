@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261224f">
-<script src="js/theme.js?v=20261224f"></script>
+<link rel="stylesheet" href="css/style.css?v=20261225a">
+<script src="js/theme.js?v=20261225a"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -593,12 +593,9 @@ S#1. 장소 / 시간
         <div class="td-list" id="td-list"></div>
         <div class="td-sent" id="td-sent" hidden></div>
         <div class="td-add">
-          <textarea id="td-input" rows="2" placeholder="Claude에게 맡길 일 적기 (예: S03 대사 다듬어줘)"></textarea>
-          <div class="td-addbar">
-            <button class="td-shotbtn" id="td-shot" title="화면 일부 캡처해서 담기 (Alt+C)" aria-label="화면 캡처"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg></button>
-            <span class="grow"></span>
-            <button class="td-addbtn" id="td-addbtn">담기</button>
-          </div>
+                      <button class="td-shotbtn" id="td-shot" title="화면 일부 캡처해서 담기 (Alt+C)" aria-label="화면 캡처"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <textarea id="td-input" rows="1" placeholder="Claude에게 맡길 일 적기"></textarea>
+          <button class="td-addbtn" id="td-addbtn">담기</button>
         </div>
         <button class="td-send" id="td-send" disabled>전달하기</button>
       </div>
@@ -841,13 +838,13 @@ S#1. 장소 / 시간
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261224f"></script>
-<script src="js/cloud.js?v=20261224f"></script>
+<script src="js/store.js?v=20261225a"></script>
+<script src="js/cloud.js?v=20261225a"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261224f";
+  var ASSET_V="20261225a";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
