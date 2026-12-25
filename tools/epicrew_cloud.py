@@ -35,7 +35,8 @@
   처리 순서: tasks --full → 할 일마다 guide 지침대로 prompt를 처리해 output 형식의 JSON 파일을 만든다 → 하나씩 task-done.
   memo(사용자 추가 요청)가 있으면 guide보다 우선해서 반영한다. 종류: cuts(결과=컷 배열 또는 {look,cuts}), scenes(장면 분석, 결과=장면 배열),
   split(컷 하나 나누기, 결과=새 컷 배열), frames(컷 그림, 결과=[{"cut": 번호, "svg": "<svg…>"}] — 항목에 "(프롬프트 새로 쓰기)" 표시가 있는 컷은 바뀐 컷 내용으로 영어 그림 프롬프트를 먼저 새로 쓰고 그걸로 그린 뒤 "prompt"도 함께 넣음.
-    할 일에 [컷 값 남기기]가 있으면 "set": {description, shot, angle, lens, camera, expression, emotion, dialogue} 에 그림에 실제로 쓴 값도 넣음 — 앱이 버전마다 남긴다),
+    할 일에 [컷 값 남기기]가 있으면 "set": {description, shot, angle, lens, camera, expression, emotion, dialogue} 에 그림에 실제로 쓴 값도 넣음 — 앱이 버전마다 남긴다.
+    [화면 조절]이 있으면 참고 그림 2 = 사용자가 앱에서 크기·틸트·패닝·회전을 맞춘 화면이다. 그림 모델에 구도 기준으로 함께 넣고, 흐린 가장자리는 새로 그려 채운다),
   imgprompts(컷별 스토리보드 그림 프롬프트, 영어, 결과=[{"cut": 번호, "prompt": "English prompt"}]),
   sceneinfo(새 장면 정리, 결과={title,summary,description,characters,location}),
   draft(새 작품 스토리 초안, 결과={"text": 본문} — withScenes면 "scenes" 배열도),
@@ -434,7 +435,7 @@ def print_task(t):
     rimgs = t.get("refImgs") or []
     if rimgs:
         paths = [fetch_img(v, f"{t['id']}-ref-{i + 1}.jpg") for i, v in enumerate(rimgs)]
-        print(f"\n## 참고 그림 {len(rimgs)}장(지금 대표 그림) — 먼저 Read 도구로 열어 볼 것\n" + "\n".join(paths))
+        print(f"\n## 참고 그림 {len(rimgs)}장(무엇인지는 지침·입력에 적힘) — 먼저 Read 도구로 열어 볼 것\n" + "\n".join(paths))
     guides = t.get("guides") or []
     if guides:
         paths = [fetch_asset(t, i, f) + f"  ({f.get('name')})" for i, f in enumerate(guides)]

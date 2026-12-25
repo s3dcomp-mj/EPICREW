@@ -2531,8 +2531,9 @@
       // 옆 창에서 고친 값: 컷은 아직 바꾸지 않고 할 일에만 담는다. 새 그림이 올 때 컷과 새 버전에 함께 들어간다.
       it.was=cutData(c); if(!c.tid)c.tid=nid("c"); it.tid=c.tid;   // 그사이 다른 그림이 와서 프롬프트가 바뀌어도 같은 컷을 찾게
       if(o.vals){ const nv=cutData(o.vals), ch=CUT_F.filter(k=>(nv[k]||"")!==(it.was[k]||"")), bp=o.ver&&o.ver!==repVer(pipe[stage])?String(o.ver.prompt||"").trim():"";
-        if(ch.length||bp){ it.vals=nv; chg=ch.map(k=>CP_LABEL[k]+" "+(nv[k]||"비움")).join(" · ");
-          if(stage!=="video"){ if(!it.regen||bp)it.old=bp||key; it.regen=cutInfoText(Object.assign({duration:c.duration},nv)); it.sig=cutSig(nv); } } }
+        if(o.cam)it.cam=o.cam;   // 그림을 보며 바꾼 카메라(크기·틸트·패닝·회전)
+        if(ch.length||bp||it.cam){ it.vals=nv; chg=ch.map(k=>CP_LABEL[k]+" "+(nv[k]||"비움")).concat(it.cam?camText(it.cam):[]).join(" · ");
+          if(stage!=="video"){ if(!it.regen||bp)it.old=bp||key; it.regen=cutInfoText(Object.assign({duration:c.duration},nv))+(it.cam?"\n화면 조절: "+camText(it.cam):""); it.sig=cutSig(nv); } } }
       if(o.ver&&o.ver.id)it.ver=o.ver.id;   // 어느 버전에서 재생성하는지(담은 요청을 다시 열 때 씀)
       items.push(it); });
     if(!items.length){ toast(stage==="storyboard"?"컷 내용이 비어 있어요. 먼저 내용을 적어 주세요.":"먼저 앞 단계 그림을 만들어 주세요.",true); return; }
@@ -2546,10 +2547,17 @@
     const setGuide=stage==="video"?"":"\n\n[컷 값 남기기] 결과의 \"set\"에 이 그림에 실제로 쓴 값을 한국어로 넣는다: description(내용)·shot(사이즈)·angle(앵글)·lens(렌즈)·camera(카메라)·expression(표정)·emotion(감정)·dialogue(대사). "+
       "입력에 있는 값은 그대로 두고, 비어 있던 칸은 그림에 맞게 채우고(사람이 없으면 표정·감정은 뺌), 사용자 추가 요청 때문에 달라진 칸은 바꿔 적는다. 앱이 새 버전에 이 값을 함께 남긴다. "+
       "사용자 추가 요청이 있으면 프롬프트도 요청대로 고쳐 그 프롬프트로 그리고, 고친 프롬프트를 \"prompt\"에 넣는다.";
-    const nt={kind:"frames",memo:o.memo||"",chg:chg||undefined,lockOk:lf.ok.length?lf.ok:undefined,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
+    // 화면 조절: 지금 그림과, 조절한 화면(구도 기준)을 함께 보낸다
+    const camIt=items.find(x=>x.cam); let camGuide="", camRefs=null;
+    if(camIt){ const v=o.ver||repVer(cuts[camIt.index].pipe[stage]); try{ camRefs=await camShots(v.svg,camIt.cam,(v.data||camIt.was).lens); }catch(e){ console.warn("[화면 조절]",e); }
+      const two=camRefs&&camRefs.length>1;
+      camGuide="\n\n[화면 조절] 사용자가 지금 그림을 보면서 카메라를 직접 돌렸다: "+camText(camIt.cam)+". 카메라 위치는 그대로이고 방향·크기만 바뀐다(크기 100% 초과=더 크게, 틸트 위=카메라가 위를 봄, 패닝 오른쪽=카메라가 오른쪽을 봄, 회전 시계=그림이 시계 방향으로 기움). "+
+        (two?"참고 그림 1 = 지금 그림, 참고 그림 2 = 조절한 화면. 새 그림의 구도(인물·물건의 자리와 크기, 수평선 기울기)는 참고 그림 2에 맞춘다. 참고 그림 2의 흐린 가장자리는 그림이 없던 곳이니 장소에 맞게 새로 그려 채우고, 흐린 채로 두지 않는다. 인물 생김새·의상·장소·빛은 참고 그림 1과 같게 한다. ":"")+
+        "사용자가 사이즈·앵글 칸을 따로 고르지 않았으면 결과의 \"set\"에 조절된 구도에 맞는 shot·angle을 적는다."; }
+    const nt={kind:"frames",refImgs:camRefs&&camRefs.length?camRefs:undefined,memo:o.memo||"",chg:chg||undefined,lockOk:lf.ok.length?lf.ok:undefined,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
       sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),cutWord:cw,stage,stageLabel:lab,items,
       title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+scNo(sc.number)+" "+(nums.length>3?nums.slice(0,3).join(",")+" 외 "+(nums.length-3)+"개":nums.join(","))+" "+lab,
-      guide:stageSys(stage,sc)+"\n\n(여러 "+cw+"을 한 번에 그린다. "+cw+"마다 위 지침대로 SVG 한 장씩 만들고, 결과는 아래 결과 형식의 JSON 배열 하나로 낸다. 장면 공통 룩과 시트를 모든 "+cw+"에 똑같이 지킨다.)"+regenGuide+setGuide,
+      guide:stageSys(stage,sc)+"\n\n(여러 "+cw+"을 한 번에 그린다. "+cw+"마다 위 지침대로 SVG 한 장씩 만들고, 결과는 아래 결과 형식의 JSON 배열 하나로 낸다. 장면 공통 룩과 시트를 모든 "+cw+"에 똑같이 지킨다.)"+regenGuide+camGuide+setGuide,
       prompt:"장면: "+sc.title+sceneRefBlock(sc)+apExtraBlock(sc,items.map(x=>x.key).join("\n"))+"\n\n"+
         items.map(x=>"=== "+cw+" C"+String(x.number).padStart(2,"0")+(x.regen?" (프롬프트 새로 쓰기)":"")+" ===\n"+(x.base?x.base+"\n":"")+
           (x.regen?(x.old?"지금 프롬프트: "+x.old+"\n":"")+"바뀐 "+cw+" 내용:\n"+x.regen:"프롬프트: "+x.key+(setGuide?"\n"+cw+" 값:\n"+cutInfoText(x.was):""))).join("\n\n"),
@@ -2581,7 +2589,7 @@
         if(np&&(it.regen||(t.memo||"").trim())&&t.stage!=="video"){ used=np; c.imgPrompt=np; markImgPromptAuto(c,cutSig(nv),t.lookSig,t.sceneSig); }
         else if(inSync&&!it.regen)c.imgPromptAuto.s=cutSig(nv);
         if(ch.length)c.prompt=t.projectId===curProjectId?buildShotPrompt(c,(d.scenes||[]).find(x=>x.id===t.sceneId)):cutInfoText(c);
-        const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:used,ts:Date.now(),by:"claude",isNew:true,data:verData(nv,t.memo)};
+        const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt:used,ts:Date.now(),by:"claude",isNew:true,data:verData(nv,t.memo,it.cam)};
         st.versions.push(ver); st._view=st.versions.length-1; n++; });
       if(!n&&!held.length)throw new Error("넣을 그림이 없어요(컷이 그사이 바뀌었거나 SVG가 비어 있어요).");
     });
@@ -2604,7 +2612,7 @@
   // 컷의 속성 칸. 그림 버전마다 만들 때의 값을 ver.data에 같은 이름으로 남긴다(+memo: 그때 요청한 말).
   const CUT_F=["description","shot","angle","lens","camera","expression","emotion","dialogue"];
   function cutData(c){ const o={}; CUT_F.forEach(k=>{ const v=String((c&&c[k])||"").trim(); if(v)o[k]=v; }); return o; }
-  function verData(c,memo){ const o=cutData(c); if(String(memo||"").trim())o.memo=String(memo).trim(); return o; }
+  function verData(c,memo,cam){ const o=cutData(c); if(cam)o.cam=cam; if(String(memo||"").trim())o.memo=String(memo).trim(); return o; }
   // 새 버전을 넣기 전에: 값 기록이 없는 마지막 버전에 지금 컷의 값을 남겨 둔다(새 값으로 덮이기 전에).
   function keepVerData(c,stage){ const v=repVer((c.pipe||{})[stage]); if(v&&!v.data)v.data=cutData(c); }
   function cutInfoText(c){ return [c.shot?"샷 사이즈: "+c.shot:"",c.angle?"카메라 앵글: "+c.angle:"",c.lens?"렌즈: "+c.lens:"",c.camera?"카메라: "+c.camera:"",c.expression?"표정: "+c.expression:"",c.emotion?"감정: "+c.emotion:"","내용: "+String(c.description||"").trim(),
@@ -5756,7 +5764,7 @@
     cp={cut:c,sceneId:swSceneId,edit:!!edit||empty};
     if(cp.edit&&!empty)cpStart(task);
     const v=cpStage().versions[cpVerIdx()]; if(v&&v.isNew){ delete v.isNew; persistLocal(); renderSBBoard(); } else cpMark();
-    cpRender(); cpPlace(); cpEl.classList.add("show"); cpDim.classList.add("show");
+    cpRender(); cpPlace(); cpEl.classList.add("show"); cpDim.classList.add("show"); camPaint();
     if(cp.edit){ const f=cpEl.querySelector("textarea"); if(f)f.focus({preventScroll:true}); }
   }
   // 고치기 시작: 보고 있는 버전의 값에서 출발한다. 적다 만 내용이 있으면 그대로 이어서.
@@ -5766,14 +5774,14 @@
     if(t){ const had=cpDraft.get(cp.cut); if(had&&had.task===t.id&&!had.ro&&t.status==="draft")return;
       const it=t.items[0], L=cpStage().versions, last=L[L.length-1], ver=L.find(v=>it.ver&&v.id===it.ver)||(it.old&&it.old!==it.key&&L.find(v=>String(v.prompt||"").trim()===it.old))||last;
       const base=cpVals(L.indexOf(ver))||cutData(cp.cut), vals=cutData(it.vals||it.was||cp.cut);
-      cpDraft.set(cp.cut,{memo:t.memo||"",base,vals,ver,task:t.id,ro:t.status!=="draft"}); return; }
-    const old=cpDraft.get(cp.cut); if(old&&!old.task&&(old.memo.trim()||CUT_F.some(x=>(old.vals[x]||"")!==(old.base[x]||""))))return;
+      cpDraft.set(cp.cut,{memo:t.memo||"",base,vals,ver,cam:camNorm(it.cam),task:t.id,ro:t.status!=="draft"}); return; }
+    const old=cpDraft.get(cp.cut); if(old&&!old.task&&(old.memo.trim()||old.cam||CUT_F.some(x=>(old.vals[x]||"")!==(old.base[x]||""))))return;
     const k=cpVerIdx(), base=cpVals(k)||cutData(cp.cut); cpDraft.set(cp.cut,{memo:"",base,vals:Object.assign({},base),ver:cpStage().versions[k]}); }
   function cpClose(){ if(!cp)return; const d=cpDraft.get(cp.cut); if(d&&d.ro)cpDraft.delete(cp.cut); cp=null; cpEl.classList.remove("show"); cpDim.classList.remove("show"); cpEl.innerHTML=""; cpMark(); }
   // 스토리보드 위에 크게 뜨는 팝업이라 컷 자리는 바뀌지 않는다(2026-12-25 사용자: 컷 자리가 바뀌면 시각적으로 불편). 할 일 목록은 어둡게 하지 않는다.
   cpDim.addEventListener("click",cpClose);
   function cpPlace(){ const L=$("#sw").getBoundingClientRect(); cpEl.style.setProperty("--cpl",(L.width>=760?L.left:0)+"px"); }   // 스토리보드 한가운데. 좁으면 왼쪽 메뉴까지 쓴다
-  window.addEventListener("resize",()=>{ if(cp)cpPlace(); });
+  window.addEventListener("resize",()=>{ if(cp){ cpPlace(); camPaint(); } });
   function cpMark(){ const i=cp?swCutArr().indexOf(cp.cut):-1; document.querySelectorAll("#sb-grid .sb-card,#sb-grid .sb-ctrow").forEach(x=>x.classList.toggle("cpon",i>=0&&+x.dataset.i===i)); }
   // 스토리보드를 다시 그릴 때마다: 컷이 없어졌거나 장면이 바뀌었으면 닫고, 보기 중이면 새로 그린다(고치는 중에는 건드리지 않음)
   function cpSync(){
@@ -5805,14 +5813,14 @@
       foot=cpTask()?'<button class="cp-main" data-cp="close">확인</button>':'<button class="cp-main" data-cp="first">생성</button>';
     } else if(d){
       const dv=L.includes(d.ver)?d.ver:ver;
-      body='<div class="cp-l"><button class="cp-pic" data-cp="zoom" title="크게 보기">'+(dv.svg||"")+'</button><div class="cp-f"><label>바꾸고 싶은 점</label><textarea rows="4" data-cpmemo placeholder="비워도 돼요">'+esc(d.memo)+'</textarea></div></div>'+
+      body='<div class="cp-l">'+(swStage==="video"?'<button class="cp-pic" data-cp="zoom" title="크게 보기">'+(dv.svg||"")+'</button>':camHTML(d,dv.svg||""))+'<div class="cp-f"><label>바꾸고 싶은 점</label><textarea rows="3" data-cpmemo placeholder="비워도 돼요">'+esc(d.memo)+'</textarea></div></div>'+
         '<div class="cp-g">'+CUT_F.map(x=>cpField(x,d.vals[x],d.base[x]||"")).join("")+'</div>';
       foot=d.ro?'<span class="cp-note">이미 전달한 요청이에요. 고치려면 할 일 목록에서 되돌리기를 눌러 주세요.</span><button class="cp-main" data-cp="close">닫기</button>'
         :'<button class="cp-no" data-cp="cancel">취소</button><button class="cp-main" data-cp="ok">'+(d.task?"고친 내용 저장":"재생성 담기")+'</button>';
     } else {
       const v=cpVals(k);
       body='<div class="cp-l">'+pic+'<div class="cp-vs">'+L.map((x,z)=>'<button class="'+(z===k?"on":"")+'" data-cpv="'+z+'">'+'<span class="im">'+(x.svg||"")+'</span>'+verLabel(z+1)+(z===L.length-1?" · 대표":"")+'</button>').join("")+'</div></div><div class="cp-i">'+
-        (v?'<div class="cp-d">'+esc(v.description||"")+'</div>'+(v.memo?'<div class="cp-r"><span>요청한 말</span><span>'+esc(v.memo)+'</span></div>':'')+
+        (v?'<div class="cp-d">'+esc(v.description||"")+'</div>'+(v.memo?'<div class="cp-r"><span>요청한 말</span><span>'+esc(v.memo)+'</span></div>':'')+(v.cam?'<div class="cp-r"><span>화면 조절</span><span>'+esc(camText(v.cam))+'</span></div>':'')+
             CUT_F.filter(x=>x!=="description"&&v[x]).map(x=>'<div class="cp-r"><span>'+CP_LABEL[x]+'</span><span>'+esc(v[x])+'</span></div>').join("")
           :'<div class="cp-none">이 버전은 값을 남기기 전에 만든 그림이에요.</div>')+'</div>';
       foot='<button class="cp-main" data-cp="edit">'+(cpTask()?"담은 요청 고치기":(k<L.length-1&&v?verLabel(k+1)+"에서 ":"")+"재생성")+'</button>';
@@ -5821,8 +5829,61 @@
       '<div class="cp-b">'+body+'</div><div class="cp-foot">'+foot+'</div>';
     cpEl.classList.toggle("one",!L.length);
     if(d&&d.ro)cpEl.querySelectorAll("input,select,textarea").forEach(x=>x.disabled=true);
+    camPaint();
     cpEl._cut=c; cpEl._edit=cp.edit; if(same)cpEl.querySelector(".cp-b").scrollTop=keep;
     const on=cpEl.querySelector(".cp-vs .on"); if(on)on.parentNode.scrollLeft=on.offsetLeft-60;
+  }
+  /* 카메라 조절 (2026-12-25 사용자 요청): 재생성할 때 컷 그림을 보면서 크기·틸트·패닝·회전만 바꾼다(3D 화면 없음).
+     그림을 카메라가 제자리에서 고개를 돌린 것처럼 원근까지 맞춰 비튼다(호모그래피). 새로 보이는 곳은 그림이 없으니 흐리게 채운다.
+     값 cam={z 크기%, t 틸트°(+위), p 패닝°(+오른쪽), r 회전°(+그림이 시계 방향)}. 고른 버전의 그림이 기준이고, 안 바꿨으면 null. */
+  const CAM_F=[["z","크기",50,200,100],["t","틸트",-30,30,0],["p","패닝",-30,30,0],["r","회전",-45,45,0]];
+  function camNorm(m){ const o={}; let on=false; CAM_F.forEach(([k,,lo,hi,d])=>{ const v=m==null||m[k]==null||!isFinite(+m[k])?d:Math.round(Math.max(lo,Math.min(hi,+m[k]))); o[k]=v; if(v!==d)on=true; }); return on?o:null; }
+  function camVal(k,v){ return k==="z"?v+"%":!v?"0°":(k==="t"?(v>0?"위":"아래"):k==="p"?(v>0?"오른쪽":"왼쪽"):(v>0?"시계":"반시계"))+" "+Math.abs(v)+"°"; }
+  function camText(m){ m=camNorm(m); return m?CAM_F.filter(([k,,,,d])=>m[k]!==d).map(([k,n])=>n+" "+camVal(k,m[k])).join(" · "):""; }
+  // 그림(가운데가 0,0, 폭 w) → 조절한 화면으로 옮기는 3×3 행렬. 렌즈가 넓을수록 원근이 크게 휜다.
+  function camMat(m,w,lens){
+    const mm=Math.max(24,Math.min(135,parseFloat(lens)||35)), f=w*mm/36, D=Math.PI/180, z=m.z/100,
+      ct=Math.cos(m.t*D), st=Math.sin(m.t*D), cp=Math.cos(m.p*D), sp=Math.sin(m.p*D), cr=Math.cos(m.r*D), sr=Math.sin(m.r*D),
+      A=[[cp,0,-sp],[st*sp,ct,st*cp],[ct*sp,-st,ct*cp]],   // 패닝 뒤 틸트
+      B=[A[0].map((x,i)=>cr*x-sr*A[1][i]),A[0].map((x,i)=>sr*x+cr*A[1][i]),A[2]];
+    return [[B[0][0]*z,B[0][1]*z,B[0][2]*f*z],[B[1][0]*z,B[1][1]*z,B[1][2]*f*z],[B[2][0]/f,B[2][1]/f,B[2][2]]];
+  }
+  function camInv(M){ const [[a,b,c],[d,e,f],[g,h,i]]=M, k=1/(a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g));
+    return [[(e*i-f*h)*k,(c*h-b*i)*k,(b*f-c*e)*k],[(f*g-d*i)*k,(a*i-c*g)*k,(c*d-a*f)*k],[(d*h-e*g)*k,(b*g-a*h)*k,(a*e-b*d)*k]]; }
+  // 화면 네 모서리 중 하나라도 원래 그림 밖이면 새로 그릴 곳이 있다
+  function camGap(M,w,h){ const I=camInv(M); return [[-1,-1],[1,-1],[1,1],[-1,1]].some(([x,y])=>{ x*=w/2; y*=h/2; const q=I.map(v=>v[0]*x+v[1]*y+v[2]);
+    return q[2]<=0||Math.abs(q[0]/q[2])>w/2+1||Math.abs(q[1]/q[2])>h/2+1; }); }
+  function camHTML(d,pic){ const m=camNorm(d.cam)||{z:100,t:0,p:0,r:0};
+    return '<div class="cp-pic cp-cam"><div class="cam-bg">'+pic+'</div><div class="cam-im">'+pic+'</div><span class="cam-gap" hidden>흐린 곳은 새로 그려요</span><button class="cam-reset" data-cp="camreset" hidden>처음으로</button></div>'+
+      '<div class="cam-row">'+CAM_F.map(([k,n,lo,hi])=>'<label><span>'+n+'<i data-camv="'+k+'"></i></span><input type="range" data-cam="'+k+'" min="'+lo+'" max="'+hi+'" step="1" value="'+m[k]+'" aria-label="'+n+'"></label>').join("")+'</div>'; }
+  function camPaint(){ const el=cpEl.querySelector(".cp-cam"), d=cp&&cpDraft.get(cp.cut); if(!el||!d)return;
+    const on=camNorm(d.cam), m=on||{z:100,t:0,p:0,r:0}, w=el.clientWidth, h=el.clientHeight, M=camMat(m,w,d.base.lens), im=el.querySelector(".cam-im");
+    im.style.transform=on?"matrix3d("+[M[0][0],M[1][0],0,M[2][0],M[0][1],M[1][1],0,M[2][1],0,0,1,0,M[0][2],M[1][2],0,M[2][2]].map(x=>+x.toFixed(8)).join(",")+")":"";
+    el.querySelector(".cam-gap").hidden=!(on&&camGap(M,w,h)); el.querySelector(".cam-reset").hidden=!on||!!d.ro;
+    CAM_F.forEach(([k,,,,z])=>{ const v=cpEl.querySelector('[data-camv="'+k+'"]'), i=cpEl.querySelector('[data-cam="'+k+'"]'); v.textContent=camVal(k,m[k]); v.classList.toggle("ch",m[k]!==z); if(+i.value!==m[k])i.value=m[k]; }); }
+  function camSet(o){ const d=cp&&cpDraft.get(cp.cut); if(!d||d.ro)return; d.cam=camNorm(Object.assign({},d.cam,o)); camPaint(); }
+  // 그림 끌기 = 패닝·틸트(그림이 손을 따라온다), 휠 = 크기
+  cpEl.addEventListener("pointerdown",e=>{ const el=e.target.closest(".cp-cam"), d=cp&&cpDraft.get(cp.cut); if(!el||!d||d.ro||e.button||e.target.closest("button"))return;
+    e.preventDefault(); const m=camNorm(d.cam)||{z:100,t:0,p:0,r:0}, x0=e.clientX, y0=e.clientY, k=180/Math.PI/(el.clientWidth*Math.max(24,Math.min(135,parseFloat(d.base.lens)||35))/36*m.z/100);
+    const mv=v=>{ if(cp&&el.isConnected)camSet({p:m.p-(v.clientX-x0)*k,t:m.t+(v.clientY-y0)*k}); };
+    const up=()=>{ el.classList.remove("drag"); ["pointermove","pointerup","pointercancel"].forEach((t,i)=>el.removeEventListener(t,i?up:mv)); };
+    el.classList.add("drag"); try{ el.setPointerCapture(e.pointerId); }catch(_){}
+    el.addEventListener("pointermove",mv); el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up); });
+  cpEl.addEventListener("wheel",e=>{ const d=cp&&cpDraft.get(cp.cut); if(!e.target.closest(".cp-cam")||!d||d.ro||!e.deltaY)return;
+    e.preventDefault(); const z=(d.cam||{}).z||100; camSet({z:z+(e.deltaY<0?1:-1)*(Math.abs(e.deltaY)<30?2:5)}); },{passive:false});
+  // 조절한 화면을 그림 파일로. Claude가 새 그림의 구도 기준으로 쓴다. [지금 그림, 조절한 화면]
+  async function camShots(svg,m,lens){
+    const src=await vgJpg(frameDataURI(svg)); if(!src)return [];
+    const im=await upLoadImg(src), k=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight)), w=Math.round(im.naturalWidth*k), h=Math.round(im.naturalHeight*k);
+    const mk=(a,b)=>{ const c=document.createElement("canvas"); c.width=a; c.height=b; return c; }, c=mk(w,h), g=c.getContext("2d"), s=mk(24,Math.max(2,Math.round(24*h/w)));
+    g.drawImage(im,0,0,w,h); const A=g.getImageData(0,0,w,h).data;
+    s.getContext("2d").drawImage(c,0,0,s.width,s.height); g.imageSmoothingQuality="high"; g.drawImage(s,0,0,w,h);   // 바탕 = 흐린 그림
+    const out=g.getImageData(0,0,w,h), O=out.data, I=camInv(camMat(m,w,lens));
+    for(let y=0,o=0;y<h;y++)for(let x=0;x<w;x++,o+=4){ const X=x+.5-w/2, Y=y+.5-h/2, q=I[2][0]*X+I[2][1]*Y+I[2][2]; if(q<=0)continue;
+      const u=(I[0][0]*X+I[0][1]*Y+I[0][2])/q+w/2-.5, v=(I[1][0]*X+I[1][1]*Y+I[1][2])/q+h/2-.5; if(u<0||v<0||u>=w-1||v>=h-1)continue;
+      const a=u|0, b=v|0, fx=u-a, fy=v-b, i=(b*w+a)*4, j=i+w*4;
+      for(let n=0;n<3;n++)O[o+n]=(A[i+n]*(1-fx)+A[i+4+n]*fx)*(1-fy)+(A[j+n]*(1-fx)+A[j+4+n]*fx)*fy; }
+    g.putImageData(out,0,0); return [src,c.toDataURL("image/jpeg",0.88)];
   }
   function cpRead(el){ return String(el.value||"").trim(); }
   // 그림 없는 컷: 바로 저장
@@ -5830,6 +5891,7 @@
     const t=cpTask(); if(t)delegateFrames([swCutArr().indexOf(c)],{task:t,memo:t.memo}); }   // 이미 담아 둔 생성 할 일에도 바로 반영
   function cpOnInput(e){
     if(!cp)return; const d=cpDraft.get(cp.cut), f=e.target.closest("[data-cpf]");
+    if(e.target.dataset.cam){ camSet({[e.target.dataset.cam]:+e.target.value}); return; }
     if(e.target.closest("[data-cpmemo]")){ if(d)d.memo=e.target.value; return; }
     if(!f)return;
     if(!cpStage().versions.length){ if(e.type==="change")cpSaveNow(f.dataset.cpf,cpRead(f)); return; }
@@ -5846,13 +5908,14 @@
     if(a==="close")cpClose();
     else if(a==="prev"||a==="next"){ const k=i+(a==="next"?1:-1); await cpOpen(k); const x=$("#sb-grid").querySelector('[data-i="'+k+'"]'); if(x)x.scrollIntoView({block:"nearest"}); }
     else if(a==="zoom")sbLightbox(i);
+    else if(a==="camreset")camSet({z:100,t:0,p:0,r:0});
     else if(a==="edit"){ cpStart(); cp.edit=true; cpRender(); cpEl.querySelector("[data-cpmemo]").focus({preventScroll:true}); }
     else if(a==="cancel"){ const k=cpDraft.get(cp.cut); cpDraft.delete(cp.cut); if(k&&k.task)cpClose(); else { cp.edit=false; cpRender(); } }
     else if(a==="first"||a==="ok")cpSubmit(b);
   });
   cpEl.addEventListener("keydown",e=>{ if(e.isComposing||e.keyCode===229||e.key!=="Enter"||e.shiftKey||!cp||!e.target.closest("[data-cpmemo]"))return; e.preventDefault(); const b=cpEl.querySelector('[data-cp="ok"]'); if(b)cpSubmit(b); });
   function cpSubmit(btn){
-    const c=cp.cut, d=cpStage().versions.length?cpDraft.get(c):null, o=d?{memo:d.memo.trim(),vals:Object.assign({},d.vals),ver:d.ver}:{};
+    const c=cp.cut, d=cpStage().versions.length?cpDraft.get(c):null, o=d?{memo:d.memo.trim(),vals:Object.assign({},d.vals),ver:d.ver,cam:swStage==="video"?null:camNorm(d.cam)}:{};
     const idx=()=>swCutArr().indexOf(c), done=()=>{ cpDraft.delete(c); if(cp&&cp.cut===c)cpClose(); };   // 담았으면 닫아서 할 일 목록에 들어간 것이 바로 보이게
     if(d&&d.task){ if(d.ro)return; const t=ctasks.find(x=>x.id===d.task);
       if(!t){ toast("이 할 일은 목록에서 지워졌어요. 새로 담으려면 재생성을 눌러 주세요.",true); cpDraft.delete(c); cpClose(); return; }
@@ -6067,11 +6130,11 @@
       let baseTxt="";
       if(swStage==="image"){const b=lockedVer(pipe,"storyboard"); if(b&&b.prompt)baseTxt="\n기준 스토리보드(구도 유지): "+b.prompt;}
       if(swStage==="video"){const b=lockedVer(pipe,"image"); if(b&&b.prompt)baseTxt="\n기준 스틸(이 프레임에서 시작): "+b.prompt;}
-      const utext="장면: "+sc.title+refBlock+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt+(o.memo?"\n사용자 추가 요청(프롬프트보다 우선): "+o.memo:"");
+      const utext="장면: "+sc.title+refBlock+baseTxt+"\n컷 C"+String(cut.number).padStart(2,"0")+" 프롬프트: "+prompt+(o.memo?"\n사용자 추가 요청(프롬프트보다 우선): "+o.memo:"")+(o.cam?"\n화면 조절(프롬프트의 구도보다 우선. 지금 그림에서 카메라 방향·크기만 바꾼 값): "+camText(o.cam):"");
       const raw=await callClaude(swStage==="video"?utext:await lookContent(utext), sys);   // 룩 가이드 참고 이미지(있으면)
       const svg=extractSVG(raw);
       if(!svg){toast("생성에 실패했습니다. 다시 시도하세요.",true);return;}
-      const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt,ts:Date.now(),data:verData(cut,o.memo)};
+      const ver={id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),svg,prompt,ts:Date.now(),data:verData(cut,o.memo,o.cam)};
       pipe[swStage].versions.push(ver); pipe[swStage]._view=pipe[swStage].versions.length-1; ok=true;
       persistLocal(); renderSBBoard(); renderSWStepper();
       toast(stageLabel(swStage)+" 결과를 생성했습니다.");
