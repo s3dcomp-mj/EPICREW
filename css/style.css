@@ -2222,6 +2222,19 @@
 .td-send{flex:none;height:38px;border-radius:10px;border:0;background:#e6e6e6;color:#131311;font-family:inherit;cursor:pointer;}
 .td-send:disabled{background:#232323;color:var(--muted);cursor:default;}
 
+/* 재생성을 누르면 버튼 옆에 뜨는 작은 코멘트 창 */
+#gen-ask{position:fixed;z-index:270;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:10px;
+  background:#2a2a2a;border:1px solid #4a4a4a;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.6);}
+#gen-ask[hidden]{display:none;}
+#gen-ask .ga-h{color:var(--muted);margin:0 2px 8px;}
+#gen-ask textarea{display:block;width:100%;box-sizing:border-box;resize:none;background:#1c1c1c;border:1px solid #3a3a3a;border-radius:8px;color:var(--text);font-family:inherit;line-height:1.5;padding:7px 9px;outline:none;}
+#gen-ask textarea:focus{border-color:#6a6a6a;}
+#gen-ask textarea::placeholder{color:var(--muted-2);}
+#gen-ask .ga-bar{display:flex;justify-content:flex-end;gap:6px;margin-top:8px;}
+#gen-ask button{height:30px;padding:0 12px;border-radius:8px;border:0;font-family:inherit;cursor:pointer;background:transparent;color:var(--muted);}
+#gen-ask .ga-no:hover{background:#3a3a3a;color:var(--text);}
+#gen-ask .ga-ok{background:#e6e6e6;color:#131311;}
+
 /* 캡처 직후 고른 영역 바로 아래(또는 위)에 뜨는 작은 입력창. 어두운 화면에서도 눈에 띄게 Claude 주황 테두리·밝은 바탕 */
 #shot-ask{position:fixed;z-index:410;width:340px;max-width:calc(100vw - 16px);box-sizing:border-box;display:flex;flex-direction:column;gap:6px;
   background:#2a2a2a;border:2px solid var(--claude-mark,#c96236);border-radius:14px;padding:8px;box-shadow:0 0 0 4px rgba(201,98,54,.18),0 12px 36px rgba(0,0,0,.7);}

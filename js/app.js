@@ -1925,6 +1925,44 @@
     closeRoute();
   });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if($("#routepop").classList.contains("show"))closeRoute(); } });
+  /* 재생성을 누르면 버튼 옆에 뜨는 작은 코멘트 창. 원하는 점을 적고 담기(Enter) → 할 일의 추가 요청(memo)으로 들어간다. 비워도 담긴다.
+     바깥을 눌러 닫히면 적던 글은 key(컷)마다 기억해 두었다가 다시 열 때 보여 준다. 취소·Esc는 버린다. run(memo)는 담았으면 참을 돌려준다. */
+  const genAskEl=document.createElement("div");
+  genAskEl.id="gen-ask"; genAskEl.hidden=true;
+  genAskEl.innerHTML='<div class="ga-h"></div><textarea rows="3" placeholder="바꾸고 싶은 점 (비워도 돼요)"></textarea>'+
+    '<div class="ga-bar"><button class="ga-no">취소</button><button class="ga-ok">담기</button></div>';
+  document.body.appendChild(genAskEl);
+  const genAskTa=genAskEl.querySelector("textarea"), genAskDraft=new WeakMap();
+  let genAsk=null;   // {anchor,key,run}
+  function genAskPlace(){
+    const r=genAsk.anchor.getBoundingClientRect(), w=genAskEl.offsetWidth, h=genAskEl.offsetHeight, M=8;
+    let y=r.bottom+6; if(y+h>innerHeight-M)y=Math.max(M,r.top-h-6);
+    genAskEl.style.left=Math.max(M,Math.min(r.right-w,innerWidth-w-M))+"px"; genAskEl.style.top=y+"px";
+  }
+  function genAskClose(keep){
+    if(!genAsk)return; const g=genAsk, v=genAskTa.value; genAsk=null; genAskEl.hidden=true;
+    if(keep&&v.trim())genAskDraft.set(g.key,v); else genAskDraft.delete(g.key);
+  }
+  async function genAskOpen(anchor,title,key,run){
+    if(genAsk){ const same=genAsk.anchor===anchor; genAskClose(true); if(same)return; }
+    if(!(await ctNeedCloud()))return;   // 다 적은 뒤에 막히지 않게 먼저 확인
+    genAsk={anchor,key,run}; genAskEl.querySelector(".ga-h").textContent=title;
+    genAskTa.value=genAskDraft.get(key)||""; genAskEl.hidden=false; genAskPlace(); genAskTa.focus();
+  }
+  async function genAskSubmit(){
+    if(!genAsk)return; const g=genAsk, memo=genAskTa.value;
+    genAskClose(true);   // 못 담으면(잠긴 컷 취소 등) 적은 글이 남아 있게
+    if(await g.run(memo.trim()))genAskDraft.delete(g.key);
+  }
+  genAskEl.querySelector(".ga-ok").addEventListener("click",genAskSubmit);
+  genAskEl.querySelector(".ga-no").addEventListener("click",()=>genAskClose());
+  genAskTa.addEventListener("keydown",e=>{
+    if(e.isComposing||e.keyCode===229)return;   // 한글 입력 중인 글자는 그대로
+    if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); genAskSubmit(); }
+    else if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); genAskClose(); }
+  });
+  document.addEventListener("mousedown",e=>{ if(genAsk&&!genAskEl.contains(e.target)&&!genAsk.anchor.contains(e.target))genAskClose(true); },true);
+  document.addEventListener("scroll",e=>{ if(genAsk&&genAsk.anchor.isConnected&&!genAskEl.contains(e.target))genAskPlace(); },true);
   function sceneSourceText(sc){const r=sceneRange(sc);return r?editor.value.slice(r.start,r.end).trim():"";}
   async function generateCuts(opts){
     opts=opts||{};
@@ -2488,7 +2526,7 @@
     const regenGuide=regen.length?("\n\n[그림 프롬프트 새로 쓰기] ‘프롬프트 새로 쓰기’ 표시가 있는 "+cw+"은 그림 프롬프트를 만든 뒤 "+cw+" 내용이나 장면 설정, 작품 룩(룩 가이드)이 바뀌었다. "+
       "예전 프롬프트는 쓰지 말고, 먼저 아래 지침대로 바뀐 "+cw+" 내용에 맞는 영어 그림 프롬프트를 새로 쓴 뒤 그 프롬프트로 그린다. 그 "+cw+" 결과에는 \"prompt\"(새 영어 그림 프롬프트)도 함께 넣는다.\n"+
       IMGPROMPT_SYS+"\n(화면비: "+frameAspect(sc).label.replace(" 세로","")+")"):"";
-    const t=await ctAdd({kind:"frames",lockOk:lf.ok.length?lf.ok:undefined,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
+    const t=await ctAdd({kind:"frames",memo:o.memo||"",lockOk:lf.ok.length?lf.ok:undefined,projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:a.id,docLabel:ep,
       sceneId:sc.id,sceneNumber:sc.number,sceneTitle:stripSlug(sc.title),cutWord:cw,stage,stageLabel:lab,items,
       title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+scNo(sc.number)+" "+(nums.length>3?nums.slice(0,3).join(",")+" 외 "+(nums.length-3)+"개":nums.join(","))+" "+lab,
       guide:stageSys(stage,sc)+"\n\n(여러 "+cw+"을 한 번에 그린다. "+cw+"마다 위 지침대로 SVG 한 장씩 만들고, 결과는 아래 결과 형식의 JSON 배열 하나로 낸다. 장면 공통 룩과 시트를 모든 "+cw+"에 똑같이 지킨다.)"+regenGuide,
@@ -2498,6 +2536,7 @@
       output:"JSON 배열 [ {\"cut\": 컷 번호(정수), \"svg\": \"<svg …>…</svg>\""+(regen.length?", \"prompt\": \"새 영어 그림 프롬프트(‘프롬프트 새로 쓰기’ "+cw+"만)\"":"")+"}, … ]"},
       regen.length?"할 일 목록에 담았어요. C"+regen.map(x=>String(x.number).padStart(2,"0")).join(", C")+"은 컷 내용이나 설정·룩이 바뀌어 프롬프트부터 새로 만들어요.":undefined);
     if(t){ sbSel.clear(); renderSBBoard(); if(skip.length)toast("C"+skip.join(", C")+"은 앞 단계 그림이 없거나 설명이 없어 뺐어요."); }
+    return t;
   }
   function applyFramesTask(t){
     const res=Array.isArray(t.result)?t.result:(t.result&&t.result.frames)||[];
@@ -3147,7 +3186,7 @@
     const S=Math.min(2,Math.max(1.5,window.devicePixelRatio||1));
     const cv=await h2c(document.body,{backgroundColor:"#121212",scale:S,logging:false,useCORS:true,onclone:shotPrep,
       x:r.x+window.scrollX,y:r.y+window.scrollY,width:r.w,height:r.h,windowWidth:window.innerWidth,windowHeight:window.innerHeight,
-      ignoreElements:el=>el.id==="shot-region"||el.id==="shot-ask"||el.id==="busy"||el.id==="toast"});
+      ignoreElements:el=>el.id==="shot-region"||el.id==="shot-ask"||el.id==="gen-ask"||el.id==="busy"||el.id==="toast"});
     let out=cv; const MAX=1600, big=Math.max(cv.width,cv.height);
     if(big>MAX){ const k=MAX/big; out=document.createElement("canvas"); out.width=Math.round(cv.width*k); out.height=Math.round(cv.height*k); out.getContext("2d").drawImage(cv,0,0,out.width,out.height); }
     return {url:out.toDataURL("image/jpeg",0.86),w:out.width,h:out.height};
@@ -4814,7 +4853,8 @@
             if(b.dataset.ai==="gen")genAt(aib); else imgpAt(aib); };
         });
         const rg=$("#sb-regensel"); if(rg)rg.addEventListener("click",()=>{ const idxs=[...sbSel].filter(i=>i<swCutArr().length).sort((a,b)=>a-b); if(!idxs.length)return;
-          openRoute(rg,"선택 "+idxs.length+"개 "+stageLabel(swStage),{todo:()=>delegateFrames(idxs),api:sbRegenSelected}); });
+          openRoute(rg,"선택 "+idxs.length+"개 "+stageLabel(swStage),{
+            todo:()=>genAskOpen(rg,"선택 "+idxs.length+"개 재생성",sbSel,memo=>delegateFrames(idxs,{memo})),api:sbRegenSelected}); });
         const upb=$("#sb-upload"); if(upb)upb.addEventListener("click",()=>sbUpPick(null));
         const cl=$("#sb-selclear"); if(cl)cl.addEventListener("click",()=>{ sbSel.clear(); renderSBBoard(); });
       }
@@ -6075,7 +6115,8 @@
   function sbGenRoute(i,btn,before){
     const c=swCutArr()[i]; if(!c)return;
     openRoute(btn,"C"+String(c.number).padStart(2,"0")+" "+stageLabel(swStage),{
-      todo:()=>{ if(before)before(); delegateFrames([i]); }, api:()=>{ if(before)before(); sbGen(i); } });
+      todo:()=>genAskOpen(btn,cutNo(c.number)+" "+(ensureCutPipe(c)[swStage].versions.length?"재생성":"생성"),c,memo=>{
+        const k=swCutArr().indexOf(c); if(before)before(); return delegateFrames([k<0?i:k],{memo}); }), api:()=>{ if(before)before(); sbGen(i); } });
   }
   async function sbGen(i,lockChecked){
     const a=active(), sc=a&&a.scenes.find(x=>x.id===swSceneId), cuts=(a&&a.cutsByScene[swSceneId])||[];
