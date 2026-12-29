@@ -1345,7 +1345,7 @@
   function renderTree(){
     setTopTitle();
     // 2차 메뉴: 위 = 그 묶음의 메뉴, 아래 = 고른 메뉴의 목록(2026-12-22 사용자 구성)
-    //   기획 → 대시보드·기획 / 비주얼 → 캐릭터·로케이션·소품·룩 가이드 / 콘티·필름 → 장면 / 스토리지 → 폴더. 아이디어·스토리에는 없다.
+    //   기획 → 대시보드·기획 / 비주얼 → 캐릭터·로케이션·소품·룩 가이드 / 콘티·필름 → 장면 / 스토리지 → 폴더. 아이디어·스토리·비주얼에는 없다(2026-12-30 사용자 결정).
     const curId=treeGo.hint?treeGo.hint.id:activeId, key=menuKey();
     if(railPick&&railPick.key!==key)railPick=null;   // 다른 화면으로 옮겨 가면 2차 메뉴도 그 화면을 따라간다
     const pg=railPick?railPick.pg:railOf(key);
@@ -1354,15 +1354,12 @@
     // 왼쪽 = 이 단계에서 무엇을 볼지. 줄 하나 = [누르면, 지금 보는 것, 번호, 이름, 오른쪽 표시]
     const row=(attr,on,no,label,right,tip)=>'<button class="nrow'+(on?" on":"")+'" '+attr+(on?' aria-current="true"':"")+(tip?' title="'+fpA(tip)+'"':"")+'>'+(no?'<b>'+no+'</b>':"")+'<span>'+esc(label)+'</span>'+(right?'<em>'+right+'</em>':"")+'</button>';
     let h="";
-    if(pg==="idea")h=row('data-nav="idea"',key==="idea","","보드","")+row('data-nav="plan"',key==="plan","","기획","");
-    else if(pg==="asset"){   // 이름은 하나하나 적지 않는다(2026-12-22 사용자 결정). 추가·고르기는 가운데 화면에서
-      const n=k=>{ const need=k==="prop"?[]:flowSheets(scenes).filter(o=>o.kind===k), no=need.filter(flowNoPic).length; return no?(need.length-no)+"/"+need.length:assetList(k).length||""; };
-      h=[["char","캐릭터"],["loc","로케이션"],["prop","소품"]].map(([k,l])=>row('data-asmenu="'+k+'"',k===key,"",l,n(k))).join("")+row('data-asmenu="looks"',key==="looks","","룩 가이드",""); }
+    if(pg==="idea"||pg==="asset"||key==="story");   // 작품 준비 단계: 왼쪽 목록 없음. 고르기는 가운데 맨 위 이름 줄(headInfo tabs)에서
     else if(pg==="work"){   // 작품 이름 메뉴에서 여는 화면들
       const n=id=>projectFiles.items.filter(x=>(x.folder||null)===id).length;
       const sub=(par,d)=>d>8?"":projectFiles.folders.filter(f=>(f.parent||null)===par).map(f=>row('data-gofolder="'+fpA(f.id)+'" style="padding-left:'+(24+d*14)+'px"',key==="files"&&fpFolder===f.id,"",f.name||"폴더",n(f.id)||"")+sub(f.id,d+1)).join("");
       h=row('data-asmenu="home"',key==="home","","대시보드","")+row('data-gofolder=""',key==="files"&&!fpFolder,"","스토리지",projectFiles.items.length||"")+(key==="files"?sub(null,0):"")+row('data-gotrash="1"',key==="trash","","휴지통",(trash.length+projectFiles.trash.length)||""); }
-    else {   // 스토리·콘티·필름: 이 화의 장면. 오른쪽 표시 = 이 단계에서 어디까지 했는지
+    else {   // 콘티·필름: 이 화의 장면. 오른쪽 표시 = 이 단계에서 어디까지 했는지
       const d=curId===activeId?active():scenarios.find(x=>x.id===curId), list=curId===activeId?scenes:(d&&d.scenes)||[], at=atScene[curId], cbs=curId===activeId?cutsByScene:(d&&d.cutsByScene)||{};
       h=list.map(x=>{ const arr=cbs[x.id]||[], t=stripSlug(x.title); let m="";
         if(key==="board")m=flowConti(x,arr)?FLOW_CHECK:arr.length?cutWord()+" "+arr.length:"";
@@ -8738,7 +8735,7 @@
     [["castpage",closeCastPage],["locpage",closeLocPage],["trashpage",closeTrashPage],["filepage",closeFilePage],["lookpage",closeLookPage],["planpage",closePlanPage]].forEach(([p,f])=>{ if(pgShown(p))f(); }); }
   function flowSoon(){ if(!flowSoon.r)flowSoon.r=requestAnimationFrame(()=>{ flowSoon.r=0; renderFlow(); }); }
   /* ===== 새 틀 (2026-12-30 순서 중심 전체 화면) =====
-     자리 넷은 어느 화면에서도 움직이지 않는다: 위(#ntop) = 지금 단계, 왼쪽(#fside) = 무엇을 볼지, 가운데 = 작업, 오른쪽(#aipanel) = AI에게 맡길 일(평소에는 닫힘).
+     자리: 위(#ntop) = 지금 단계(작품 준비 | 장면마다), 왼쪽(#fside) = 장면 목록(장면마다 하는 콘티·필름에서만), 가운데 = 작업, 오른쪽(#aipanel) = AI에게 맡길 일(평소에는 닫힘).
      가운데 맨 위(#nhead) = 제목 한 줄 + 설명 한 줄 + 흰 버튼 하나. 흰 버튼은 언제나 '지금 이 화면'의 다음 할 일이다(headInfo).
      할 일이 담겨 있고 목록이 열려 있으면 '전달하기'가 흰 버튼이 되고 여기 버튼은 테두리만 남는다. */
   const NI=k=>'<svg class="ni" viewBox="0 0 24 24" aria-hidden="true">'+({down:'<path d="m7 10 5 5 5-5"/>',list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.6"/>',play:'<path d="M8 5.5v13l10-6.5z"/>',
@@ -8760,12 +8757,13 @@
     if(cp&&!pgShown("sw"))cpClose();
     const key=menuKey(), view=flowView(key), st=flowDone(), w=ctDrafts().length, run=ctasks.some(t=>t.status==="pending"||t.status==="done"), a=active();
     if(view==="visual")flowGo.vis=key; if(view==="idea")flowGo.idea=key;
-    const h=FLOW.filter(f=>f[0]!=="video"||!fmt().noVideo).map(([k,l])=>'<button data-flow="'+k+'"'+(view===k?' aria-current="step"':"")+'>'+(st[k]?FLOW_CHECK:"")+l+'</button>').join("");
+    // 두 묶음: 작품에 한 번 하는 일 | 장면마다 하는 일. 왼쪽 장면 목록은 둘째 묶음에서만 나온다(2026-12-30 사용자 결정)
+    const fb=l=>l.filter(f=>f[0]!=="video"||!fmt().noVideo).map(([k,l])=>'<button data-flow="'+k+'"'+(view===k?' aria-current="step"':"")+'>'+(st[k]?FLOW_CHECK:"")+l+'</button>').join(""), h='<div role="group" aria-label="작품 준비"><i>작품 준비</i>'+fb(FLOW.slice(0,3))+'</div><div role="group" aria-label="장면마다"><i>장면마다</i>'+fb(FLOW.slice(3))+'</div>';
     const t='<span>'+esc((projectTitle||"").trim()||"제목 없는 작품")+'</span>'+(scenarios.length>1||fmt().unit==="화"?'<small>'+esc(epLabel(a))+'</small>':"")+NI("down");
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
     if(h+t+j!==flowHTML||!el.firstChild){ flowHTML=h+t+j; el.innerHTML=h; $("#nproj").innerHTML=t; $("#ntodo").innerHTML=j; }
     $("#ntodo").setAttribute("aria-expanded",!aiPanel.collapsed);
-    document.body.dataset.view=g3?"g3":key; renderHead(); renderLine();
+    document.body.dataset.view=g3?"g3":key; document.body.classList.toggle("no-side",/^(idea|plan|story|char|loc|prop|looks)$/.test(key)); renderHead(); renderLine();
   }
 
   /* ----- 가운데 맨 위 줄 -----
@@ -8773,10 +8771,10 @@
   const AI_="✦ ";
   function headWait(ts){ return ts.length?ts.some(t=>t.status==="draft")?"할 일에 담았어요":"Claude가 만드는 중":""; }
   function headInfo(){
-    const key=menuKey(), cw=cutWord(), arr=sc=>cutsByScene[sc.id]||[], sum=sc=>String(sc.summary||sc.description||"").replace(/\s+/g," ").trim(), sec=l=>vgSec(l.filter(c=>!c.off)), toStory=["스토리로 →",()=>flowGo("story")];
+    const key=menuKey(), cw=cutWord(), arr=sc=>cutsByScene[sc.id]||[], sum=sc=>String(sc.summary||sc.description||"").replace(/\s+/g," ").trim(), sec=l=>vgSec(l.filter(c=>!c.off)), toStory=["스토리로 →",()=>flowGo("story")], ideaTabs=[["idea","보드"],["plan","기획"]];
     if(g3)return null;
-    if(key==="idea")return {t:"아이디어 보드",d:"여기 붙인 글과 사진은 AI가 늘 참고해요",p:toStory};
-    if(key==="plan")return {t:"기획",d:"아는 것만 채워도 돼요. 적은 내용은 AI가 늘 참고해요",p:toStory};
+    if(key==="idea")return {t:"아이디어 보드",tabs:ideaTabs,d:"여기 붙인 글과 사진은 AI가 늘 참고해요",p:toStory};
+    if(key==="plan")return {t:"기획",tabs:ideaTabs,d:"아는 것만 채워도 돼요. 적은 내용은 AI가 늘 참고해요",p:toStory};
     if(key==="home")return {t:"대시보드",d:"작품을 한눈에 보는 화면이에요"};
     if(key==="files")return {t:"스토리지",d:"모든 작품에서 함께 쓰는 파일이에요"};
     if(key==="trash")return {t:"휴지통",d:"지운 것을 되살릴 수 있어요"};
@@ -8787,7 +8785,8 @@
       if(key!=="looks"&&aeCur&&aeOk(aeCur)){ const x=assetFind(aeCur.kind,aeCur.id);
         return {t:x.name||asWord(aeCur.kind),d:(x.prompt||"").split("\n")[0]||"어떤 모습인지 적어 주세요",x:[["목록으로",aeBack]],p:[AI_+"시트 "+(x.img?"다시 ":"")+"만들기",()=>delegateAssetImg(aeCur.kind,x)],wait:headWait(flowTasks(t=>t.kind==="assetimg"&&t.assetId===x.id))}; }
       const need=flowSheets(scenes).filter(flowNoPic), of=k=>need.filter(o=>o.kind===k), mine=of(key), ts=flowTasks(t=>t.kind==="assetimg"&&mine.some(o=>o.x&&o.x.id===t.assetId)), left=mine.filter(o=>!o.x||!ts.some(t=>t.assetId===o.x.id)), other=key==="char"&&of("loc").length?["loc","로케이션"]:key==="loc"&&of("char").length?["char","캐릭터"]:null;
-      return {t:({char:"캐릭터",loc:"로케이션",prop:"소품",looks:"룩 가이드"})[key],d:({char:"이름이 나오는 "+cw+"마다 이 모습으로 그려요",loc:"이 장소가 나오는 "+cw+"마다 똑같이 그려요",prop:"모든 "+cw+"에서 같은 모양으로 그려요",looks:"작품 전체의 빛과 색을 정해요"})[key],
+      const cnt=k=>{ const all=flowSheets(scenes).filter(o=>o.kind===k), no=of(k).length; return no?(all.length-no)+"/"+all.length:assetList(k).length||""; };
+      return {t:({char:"캐릭터",loc:"로케이션",prop:"소품",looks:"룩 가이드"})[key],tabs:[["char","캐릭터",cnt("char")],["loc","로케이션",cnt("loc")],["prop","소품",cnt("prop")],["looks","룩 가이드"]],d:({char:"이름이 나오는 "+cw+"마다 이 모습으로 그려요",loc:"이 장소가 나오는 "+cw+"마다 똑같이 그려요",prop:"모든 "+cw+"에서 같은 모양으로 그려요",looks:"작품 전체의 빛과 색을 정해요"})[key],
         x:key==="looks"?[]:[["직접 추가",()=>{ assetAdd(key,""); persistLocal(); const l=assetList(key); aeOpen(key,l[l.length-1].id); const i=$("#cst-view .ae-in"); if(i){ i.focus(); i.select(); } }]],
         p:!scenes.length?toStory:left.length?[AI_+"시트 "+left.length+"장 만들기",()=>flowMakeSheets(left)]:mine.length?["콘티로 →",()=>flowGo("board")]:other?[other[1]+"으로 →",()=>goAssetMenu(other[0])]:["콘티로 →",()=>flowGo("board")],
         wait:mine.length&&!left.length?headWait(ts):""}; }
@@ -8815,11 +8814,11 @@
   function renderHead(){
     const el=$("#nhead"); if(!el)return; const o=headInfo(); el.hidden=!o; if(!o){ headHTML=""; return; }
     headAct=o; const soft=ctDrafts().length&&!aiPanel.collapsed;
-    const h='<div><h1>'+esc(o.t)+'</h1>'+(o.d?'<p title="'+fpA(o.d)+'">'+esc(o.d)+'</p>':"")+'</div>'+(o.x||[]).map((b,i)=>'<button class="nb bare'+(b[2]==="on"?" on":"")+'" data-hx="'+i+'"'+(b[2]==="off"?" disabled":"")+(b[2]==="menu"?' aria-haspopup="true"':"")+'>'+esc(b[0])+(b[2]==="menu"?NI("down"):"")+'</button>').join("")+
+    const key=menuKey(), h='<div>'+(o.tabs?'<h1 class="ntabs">'+o.tabs.map(([k,l,n])=>'<button data-ht="'+k+'"'+(k===key?' aria-current="true"':"")+'>'+l+(n?'<small>'+n+'</small>':"")+'</button>').join("")+'</h1>':'<h1>'+esc(o.t)+'</h1>')+(o.d?'<p title="'+fpA(o.d)+'">'+esc(o.d)+'</p>':"")+'</div>'+(o.x||[]).map((b,i)=>'<button class="nb bare'+(b[2]==="on"?" on":"")+'" data-hx="'+i+'"'+(b[2]==="off"?" disabled":"")+(b[2]==="menu"?' aria-haspopup="true"':"")+'>'+esc(b[0])+(b[2]==="menu"?NI("down"):"")+'</button>').join("")+
       (o.wait?'<button class="nb" disabled>'+o.wait+'</button>':o.p?'<button class="nb'+(soft?"":" go")+'" data-hp="1">'+esc(o.p[0])+'</button>':"");
     if(h!==headHTML||!el.firstChild){ headHTML=h; el.innerHTML=h; }
   }
-  $("#nhead").addEventListener("click",e=>{ const x=e.target.closest("[data-hx]"); if(!headAct)return; if(x){ const b=headAct.x[+x.dataset.hx]; if(b)b[1](x); } else if(e.target.closest("[data-hp]")&&headAct.p)headAct.p[1](); });
+  $("#nhead").addEventListener("click",e=>{ const ht=e.target.closest("[data-ht]"); if(ht){ const k=ht.dataset.ht; if(k===menuKey()){ if(k==="looks")goAssetMenu(k); } else if(k==="idea"||k==="plan")treeGo(activeId,k,()=>navGo(k)); else goAssetMenu(k); return; } const x=e.target.closest("[data-hx]"); if(!headAct)return; if(x){ const b=headAct.x[+x.dataset.hx]; if(b)b[1](x); } else if(e.target.closest("[data-hp]")&&headAct.p)headAct.p[1](); });
   $("#vtabs").addEventListener("click",e=>{ const g=e.target.closest("[data-flow]"); if(g)flowGo(g.dataset.flow); });
   $("#ntodo").addEventListener("click",()=>{ if(aiPanel.collapsed)openTodo(); else { aiPanel.collapsed=true; aiSave(); applyAiPanel(); } });
 
