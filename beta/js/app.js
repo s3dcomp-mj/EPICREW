@@ -8782,8 +8782,7 @@
     if(key==="trash")return {t:"휴지통",d:"지운 것을 되살릴 수 있어요"};
     if(key==="story"){
       const ts=flowTasks(t=>(t.kind==="scenes"||t.kind==="draft")&&(!t.docId||t.docId===activeId)), has=!!(editor.value||"").trim();
-      return {t:"시나리오",d:scenes.length?"장면 "+scenes.length+"개":has?"아직 장면으로 나누지 않은 글이에요":"글을 쓰면 장면이 저절로 나뉘어요",x:[["더 보기",e=>nMenu(e,[["파일 불러오기",()=>$("#btn-load").click()],["파일로 저장",()=>$("#btn-save").click()],["글자 크게",()=>$("#ed-inc").click()],["글자 작게",()=>$("#ed-dec").click()]]),"menu"]],
-        p:scenes.length?["비주얼로 →",()=>flowGo("visual")]:has?[AI_+"장면으로 나누기",()=>btnAnalyze.click()]:null,wait:scenes.length?"":headWait(ts)}; }
+      return {t:"시나리오",d:scenes.length?"":has?"아직 장면으로 나누지 않은 글이에요":"글을 쓰면 장면이 저절로 나뉘어요",p:scenes.length?["비주얼로 →",()=>flowGo("visual")]:has?[AI_+"장면으로 나누기",()=>btnAnalyze.click()]:null,wait:scenes.length?"":headWait(ts)}; }
     if(/^(char|loc|prop|looks)$/.test(key)){
       if(key!=="looks"&&aeCur&&aeOk(aeCur)){ const x=assetFind(aeCur.kind,aeCur.id);
         return {t:x.name||asWord(aeCur.kind),d:(x.prompt||"").split("\n")[0]||"어떤 모습인지 적어 주세요",x:[["목록으로",aeBack]],p:[AI_+"시트 "+(x.img?"다시 ":"")+"만들기",()=>delegateAssetImg(aeCur.kind,x)],wait:headWait(flowTasks(t=>t.kind==="assetimg"&&t.assetId===x.id))}; }
