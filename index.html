@@ -11,8 +11,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261230b">
-<script src="js/theme.js?v=20261230b"></script>
+<link rel="stylesheet" href="css/style.css?v=20261230c">
+<script src="js/theme.js?v=20261230c"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -64,7 +64,7 @@
 
   <div id="skilljob">
     <div class="sj-panel">
-      <div class="sj-head" id="sj-head">콘티 덱 만드는 중…</div>
+      <div class="sj-head" id="sj-head">스토리보드 덱 만드는 중…</div>
       <div class="sj-sub" id="sj-sub">장면의 컷 프레임을 모아 덱으로 구성하고 있어요.</div>
       <div class="sj-steps" id="sj-steps"></div>
       <div class="sj-preview" id="sj-preview" hidden></div>
@@ -164,15 +164,24 @@
         <button class="fold" data-panel="tree" data-side="left" aria-label="패널 접기">‹</button>
       </div>
       <div class="collabel">구조</div>
-      <!-- 1차 메뉴: 아이콘만. 이름은 마우스를 올리면 보인다(aria-label). 옆 목록은 #fside(renderTree) -->
+      <div class="pbody" id="tree-body"></div>
+      <!-- 1차 메뉴: 아이콘만. 이름은 마우스를 올리면 보인다(aria-label). 2차 메뉴는 #tree-body(renderTree) -->
       <div class="tree-rail" id="tree-rail">
         <button class="trail-ic" data-rail="plan" aria-label="기획"></button>
+        <button class="trail-ic" data-rail="story" aria-label="스토리"></button>
+        <button class="trail-ic" data-rail="asset" aria-label="어셋"></button>
         <button class="trail-ic" data-rail="files" aria-label="스토리지"></button>
         <button class="trail-ic" data-rail="trash" aria-label="휴지통"></button>
         <div class="trail-end" id="trail-end">
           <button class="trail-ic adv" data-rail="aichat" aria-label="AI 채팅"></button>
           <button class="trail-ic" data-rail="home" aria-label="프로젝트 목록"></button>
           <button class="trail-ic" data-rail="settings" aria-label="설정"></button>
+        </div>
+      </div>
+      <div class="tree-foot" id="tree-foot">
+        <div class="tsearch">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="tree-search" type="search" name="epicrew-tree-filter" placeholder="검색..." autocomplete="off" data-lpignore="true" data-1p-ignore readonly>
         </div>
       </div>
     </section>
@@ -240,6 +249,7 @@ S#1. 장소 / 시간
         <span class="grow"></span>
         <div class="sb-viewtoggle" id="scn-view"><button data-scview="card" class="on" title="카드 보기"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3" width="11" height="4" rx="1"/><rect x="2.5" y="9" width="11" height="4" rx="1"/></svg></button>
           <button data-scview="list" title="목록 보기"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 4h9M5 8h9M5 12h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="2.4" cy="4" r="1" fill="currentColor"/><circle cx="2.4" cy="8" r="1" fill="currentColor"/><circle cx="2.4" cy="12" r="1" fill="currentColor"/></svg></button></div>
+        <span id="scn-next"></span>
         <button class="fold" data-panel="scenes" data-side="left" aria-label="패널 접기">‹</button>
         <span class="picon" data-panel="scenes" data-side="left">🎬</span>
       </div>
@@ -311,17 +321,7 @@ S#1. 장소 / 시간
     </div>
   </div>
 
-  <!-- 위쪽 화살표 메뉴 = 제작 순서(renderFlow) · 왼쪽 옆 목록(기획·비주얼·스토리지 메뉴, 콘티·필름의 장면 목록) -->
-  <nav id="vtabs" aria-label="제작 순서"></nav>
-  <div id="fside" hidden>
-    <div class="pbody" id="tree-body"></div>
-    <div class="tree-foot" id="tree-foot">
-      <div class="tsearch">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
-        <input id="tree-search" type="search" name="epicrew-tree-filter" placeholder="검색..." autocomplete="off" data-lpignore="true" data-1p-ignore readonly>
-      </div>
-    </div>
-  </div>
+  <div id="vtabs" role="tablist"></div>
   <div id="mpage"></div>
 
   <div id="sw">
@@ -331,7 +331,7 @@ S#1. 장소 / 시간
       <div class="sb-panel">
       <div class="sb-sceneinfo" id="sb-sceneinfo"></div>
       <div class="sb-top">
-        <div class="sw-stepper gone" id="sw-stepper"><button class="sw-step" data-stage="storyboard"><span class="dot">1</span><span class="lb">콘티</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="image"><span class="dot">2</span><span class="lb">이미지</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="video"><span class="dot">3</span><span class="lb">영상</span></button></div>
+        <div class="sw-stepper gone" id="sw-stepper"><button class="sw-step" data-stage="storyboard"><span class="dot">1</span><span class="lb">스토리보드</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="image"><span class="dot">2</span><span class="lb">이미지</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="video"><span class="dot">3</span><span class="lb">영상</span></button></div>
       </div>
       <div class="sb-controls">
         <div class="sb-actions" id="sb-actions"></div>
@@ -545,7 +545,6 @@ S#1. 장소 / 시간
           <textarea id="td-input" rows="1" placeholder="Claude에게 맡길 일 적기"></textarea>
           <button class="td-addbtn" id="td-addbtn">담기</button>
         </div>
-        <div class="td-board" id="td-board" hidden>아이디어 보드도 함께 보내요</div>
         <button class="td-send" id="td-send" disabled>전달하기</button>
       </div>
     </div>
@@ -568,7 +567,7 @@ S#1. 장소 / 시간
       </span>
       <span class="tl-grow"></span>
       <span class="tl-ctl">
-        <button class="tl-btn txt tl-auto" id="tl-auto" aria-pressed="false" title="켜 두면 콘티에서 바꾼 컷 순서·길이·그림이 타임라인에 바로 반영돼요"><i></i>자동<span class="tl-lg">맞춤</span></button>
+        <button class="tl-btn txt tl-auto" id="tl-auto" aria-pressed="false" title="켜 두면 스토리보드에서 바꾼 컷 순서·길이·그림이 타임라인에 바로 반영돼요"><i></i>자동<span class="tl-lg">맞춤</span></button>
         <button class="tl-btn txt" id="tl-snd-add" title="노래·대사 같은 소리 파일을 재생 위치(흰 세로선)에 올리기. 파일을 타임라인으로 끌어다 놓아도 돼요">소리<span class="tl-lg">올리기</span></button>
         <input type="file" id="tl-snd-file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.weba" multiple hidden>
         <button class="tl-btn txt" id="tl-all" title="이 스토리의 장면을 모두 순서대로 올리기">모든 장면<span class="tl-lg">올리기</span></button>
@@ -787,13 +786,13 @@ S#1. 장소 / 시간
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261230b"></script>
-<script src="js/cloud.js?v=20261230b"></script>
+<script src="js/store.js?v=20261230c"></script>
+<script src="js/cloud.js?v=20261230c"></script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261230b";
+  var ASSET_V="20261230c";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
@@ -804,7 +803,6 @@ S#1. 장소 / 시간
     })
     .then(function(){ if(window.Cloud) Cloud.markAppStarted(); return loadScript("js/script-editor.js"); })
     .then(function(){ return loadScript("js/palette.js"); })
-    .then(function(){ return loadScript("js/board.js"); })
     .then(function(){ return loadScript("js/app.js"); })
     .then(function(){ document.documentElement.classList.remove("boot-route"); })
     .then(function(){ return loadScript("js/datapanel.js"); });
