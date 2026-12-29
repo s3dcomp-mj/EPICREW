@@ -62,6 +62,8 @@
   받아 경로를 출력하니, Read 도구로 그림을 먼저 보고 요청을 처리한다(결과 형식은 note와 같음).
   어셋 파일 요청(note, target "files"): 사용자가 어셋(모든 작품 공용 파일 보관함)의 파일을 할 일 목록에 끌어다 놓은 것.
   task/tasks --full 이 파일을 /tmp/epicrew-shots/<id>-file-N-<이름> 으로 받아 경로를 출력하니 먼저 열어 보고 처리한다(결과 형식은 note와 같음).
+  아이디어 보드(prompt 끝의 [아이디어 보드], 이미지는 boardRefs): 사용자가 작품에서 늘 기억해 달라고 붙여 둔 메모·사진·링크. 메모대로 지키고,
+  사진은 열어 보고 글로만 옮겨 참고한다(그림 모델에 넣지 않음). /tmp/epicrew-shots/<id>-board-N.jpg 로 받아 경로를 출력한다.
   룩 가이드 참고 이미지(cuts·frames·imgprompts, lookRefs): 작품에 적용한 룩의 참고 이미지. /tmp/epicrew-shots/<id>-look-N.jpg 로 받아
   경로를 출력하니 Read로 먼저 보고 색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고한다(내용·구도·인물 생김새·화면비·해상도는 따라 하지 않음). 룩 글은 prompt의 [룩 가이드]에 있다.
   ★ 룩 가이드는 두 묶음(2026-12-17 사용자 결정). 화면비·해상도는 작품 설정([화면비])을 따르고 룩에서 참고하지도 적지도 않는다.
@@ -434,6 +436,13 @@ def print_task(t):
     if refs:
         paths = [fetch_img(v, f"{t['id']}-look-{i + 1}.jpg") for i, v in enumerate(refs)]
         print(f"\n## 룩 가이드 참고 이미지 {len(refs)}장 — 먼저 Read 도구로 열어 볼 것(색감·조명·렌즈 느낌·질감·인물 표현 방식만 참고, 화면비·해상도는 참고하지 않음)\n" + "\n".join(paths))
+    brefs = t.get("boardRefs") or []
+    if brefs:
+        lines = []
+        for i, b in enumerate(brefs):
+            path = fetch_img(b.get("img"), f"{t['id']}-board-{i + 1}.jpg")
+            lines.append(f"- 이미지 {i + 1}: {path}  {b.get('s') or '(메모 없음)'}")
+        print(f"\n## 아이디어 보드 이미지 {len(brefs)}장 — 먼저 Read 도구로 열어 보고 글로 옮겨 참고할 것(그림 모델에 그대로 넣지 않음)\n" + "\n".join(lines))
     rimgs = t.get("refImgs") or []
     if rimgs:
         paths = [fetch_img(v, f"{t['id']}-ref-{i + 1}.jpg") for i, v in enumerate(rimgs)]
