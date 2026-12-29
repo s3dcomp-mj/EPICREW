@@ -19,6 +19,11 @@
   python3 tools/epicrew_cloud.py get <key>
   python3 tools/epicrew_cloud.py put <key> <file>
 
+시험판(/beta/) 할 일: 사용자가 "EPICREW 시험판 할 일 처리해줘 (…)"를 붙여넣으면 모든 명령에 --beta를 붙인다.
+  python3 tools/epicrew_cloud.py --beta tasks --full    (task · task-done · task-fail · project <id> 도 같음)
+  시험판은 "__beta2."로 시작하는 칸만 쓴다. --beta에서 project는 할 일을 전달할 때 올라온 작품 사본(읽기 전용)이고, save-project·put은 막혀 있다.
+  ★ --beta 할 일을 처리하면서 진짜 작품(--beta 없는 save-project·put)을 고치지 말 것.
+
 "Claude에게 맡기기" 할 일 (사용자가 앱 '할 일 목록'에서 전달하기를 누르고 대화창에 "EPICREW 할 일 처리해줘 (N개 …)"를 붙여넣었을 때):
   python3 tools/epicrew_cloud.py tasks                  # 대기 중인 할 일 목록, 처리 순서대로 (--all 이면 담기만 한 것·끝난 것도)
   python3 tools/epicrew_cloud.py tasks --full           # 대기 중인 할 일 전부를 내용까지 한 번에 출력 (여러 개를 한꺼번에 처리할 때)
@@ -98,6 +103,8 @@ TASK_PREFIX = "epicrew_task."
 CREDIT_PREFIX = "__credits."   # __credits.<작품 id>.<묶음>. "__"로 시작하는 키는 앱의 자동 동기화가 건드리지 않아 작품 저장과 부딪히지 않는다
 CREDIT_KINDS = ("image", "video", "audio")
 BUCKET = "epicrew"
+BETA_PREFIX = "__beta2."   # 시험판 칸. 진짜 앱은 "__"로 시작하는 칸을 동기화하지 않는다
+BETA = False
 CUT_KEYS = ("number", "shot", "camera", "description", "dialogue", "audio", "duration", "prompt")
 NOTE_CUT_FIELDS = ("imgPrompt", "prompt", "description", "shot", "camera", "dialogue", "audio", "duration")
 NOTE_CUTS_HINT = ("요청이 컷 내용을 만들거나 고치는 일(그림 프롬프트·영상 프롬프트·컷 설명·대사 등)이면 reply와 함께 "
@@ -150,12 +157,27 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def k_(key):
+    """--beta면 시험판 칸 이름으로 바꾼다."""
+    if not BETA:
+        return key
+    if key.startswith(PDATA_PREFIX):
+        return BETA_PREFIX + "project." + key[len(PDATA_PREFIX):]
+    if key.startswith("epicrew_media."):
+        return BETA_PREFIX + "media." + key[len("epicrew_media."):]
+    return BETA_PREFIX + key
+
+
 def get(key):
+    key = k_(key)
     rows = http("GET", f"/rest/v1/{TABLE}?select=value&key=eq.{urllib.parse.quote(key, safe='')}")
     return rows[0]["value"] if rows else None
 
 
 def put(key, value):
+    if BETA and not key.startswith(TASK_PREFIX):
+        sys.exit("시험판(--beta)에서는 할 일 결과만 쓸 수 있습니다.")
+    key = k_(key)
     http("POST", f"/rest/v1/{TABLE}?on_conflict=user_id,key",
          [{"user_id": UID, "key": key, "value": value, "updated_at": now_iso()}],
          {"Prefer": "resolution=merge-duplicates,return=minimal"})
@@ -191,7 +213,7 @@ def save_project(d):
 
 
 def list_tasks():
-    rows = http("GET", f"/rest/v1/{TABLE}?select=key,value&key=like.{urllib.parse.quote(TASK_PREFIX, safe='')}*")
+    rows = http("GET", f"/rest/v1/{TABLE}?select=key,value&key=like.{urllib.parse.quote(k_(TASK_PREFIX), safe='')}*")
     out = []
     for r in rows or []:
         try:
@@ -419,6 +441,9 @@ def fetch_asset(t, i, f):
 
 
 def print_task(t):
+    if BETA:   # 지침 속 도구 명령도 시험판 칸을 보게
+        for k in ("guide", "prompt", "output"):
+            t[k] = (t.get(k) or "").replace("epicrew_cloud.py project", "epicrew_cloud.py --beta project")
     print(f"# {t.get('title')}  (id {t['id']}, 종류 {t.get('kind')}, 상태 {t.get('status')})")
     if (t.get("memo") or "").strip() and t.get("kind") != "note":
         print("\n## 사용자 추가 요청(memo) — 지침보다 우선\n" + t["memo"].strip())
@@ -497,6 +522,9 @@ def show_credits(pid):
 
 
 def main(a):
+    global BETA
+    BETA = "--beta" in a
+    a = [x for x in a if x != "--beta"]
     if not a:
         sys.exit(__doc__)
     login()
@@ -506,6 +534,9 @@ def main(a):
         print(f"로그인 OK (user {UID[:8]}…), 저장된 키 {len(rows)}개")
         for r in rows:
             print(" ", r["updated_at"], r["key"])
+    elif cmd == "projects" and BETA:
+        for r in http("GET", f"/rest/v1/{TABLE}?select=key&key=like.{BETA_PREFIX}project.*") or []:
+            print(r["key"][len(BETA_PREFIX + "project."):])
     elif cmd == "projects":
         idx = json.loads(get(PIDX_KEY) or "null") or {"items": []}
         for it in idx["items"]:
