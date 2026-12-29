@@ -5,7 +5,7 @@
 html[data-theme=light]{--on:#cbcbc6;--cur:#b3b3ad;--fill:#dcdcd8;}
 body.line-on{--line-h:69px;}
 .ni{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
-#topbar,#p-tree,#p-scenes,.workspace>.gutter,#cutdim,#ai-gut,#aipanel .collabel,#sw .sb-controls,#sw .sb-top,#btn-analyze,#editor-toolbar,#p-scenario .phead,#ctask-pill,#sw-treegut,.ovl-treegut,#pp-resize{display:none!important;}
+#topbar,#p-tree,.workspace>.gutter[data-g="1"],#p-scenes .fold,#p-scenes .picon,#p-scenes .collabel,#scn-next,#cutdim,#ai-gut,#aipanel .collabel,#sw .sb-controls,#sw .sb-top,#btn-analyze,#p-scenario .phead,#ctask-pill,#sw-treegut,.ovl-treegut,#pp-resize{display:none!important;}
 body:not(.tl-full) #tl{display:block!important;visibility:hidden;pointer-events:none;left:-9999px;right:auto;width:900px;}
 
 /* 버튼: 흰 버튼(go)은 화면에 하나 */
@@ -56,7 +56,11 @@ body.vt-on #nhead:not([hidden]){display:flex;}
 #sw :is(.sw-body,.sb-panel){margin:0!important;border:0!important;border-radius:0!important;padding:0!important;background:none!important;}
 body[data-view=g3] #mpage{top:var(--top)!important;}
 #planpage .pp-panel{margin:0;border-radius:0;}
-#workspace{display:block!important;} #p-scenario{position:absolute!important;inset:0;width:auto!important;height:auto!important;margin:0!important;border:0!important;border-radius:0!important;background:var(--bg)!important;flex:none!important;}
+/* 스토리: 왼쪽 시나리오(글 도구 줄 포함), 오른쪽 장면 카드. 지금 앱과 같은 배치(2026-12-30 사용자 요청). 경계선을 끌면 폭이 바뀐다 */
+#workspace{display:flex!important;}
+#workspace>:is(#p-scenario,#p-scenes){flex-grow:1!important;flex-shrink:1!important;min-width:0;height:auto!important;margin:0!important;border:0!important;border-radius:0!important;background:var(--bg)!important;transition:none;}
+#workspace>.gutter[data-g="2"]{display:block!important;margin:0!important;} #workspace>.gutter[data-g="2"]::before{content:"";position:absolute;inset:0 auto 0 50%;width:1px;background:var(--line);}
+#p-scenario .editor-toolbar{border-top:1px solid var(--line);}
 #editor{padding:8px 24px 42vh!important;max-width:860px;}
 /* 오른쪽: 할 일. 닫으면 자리를 차지하지 않는다 */
 #aipanel{top:var(--top)!important;right:0!important;bottom:0!important;width:var(--aiw)!important;border-radius:0!important;border-left:1px solid var(--line);background:var(--panel)!important;}
@@ -124,6 +128,7 @@ body.tl-full :is(#ntop,#fside,#nhead,#nline){display:none!important;}
   #cutpanel .cp-b,.nbig,#cutpanel.two .cp-b{grid-template-columns:minmax(0,1fr)!important;gap:18px!important;} #cutpanel .cp-b,.npage,.vs-list,#sb-grid:not(.list){padding-left:14px!important;padding-right:14px!important;} #nline{padding:9px 14px;}
   body.todo-on #aipanel{top:auto!important;left:0!important;width:auto!important;height:62vh;border-left:0;border-top:1px solid var(--on);z-index:200;}
 }
+@media(max-width:900px){#p-scenes,.workspace>.gutter{display:none!important;}}
 @media(prefers-reduced-motion:reduce){.nspin{animation:none;}}
 .vs-im:has(.vd-none){border:1px dashed var(--on);background:none;} #nline-play .vd-none{display:grid;place-items:center;} #cutpanel.two .cam-row{margin-top:12px;}
 .sb-card.ct-mark{outline:0;animation:none;} .sb-card.ct-mark .sb-thumb{outline:2px dashed var(--claude-mark);outline-offset:-2px;} .sb-card.ct-mark.work .sb-thumb{outline-style:solid;}
@@ -132,3 +137,4 @@ body.tl-full :is(#ntop,#fside,#nhead,#nline){display:none!important;}
 .sb-card,.ncard{border:0!important;} #editor,#editor:focus{outline:0!important;border:0!important;} .editor-wrap{outline:0!important;border:0!important;box-shadow:none!important;}
 #lookpage [data-lktest]{background:var(--panel-2)!important;color:var(--text)!important;border:1px solid var(--line)!important;}
 .idx-trial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;padding:10px 20px;border-bottom:1px solid var(--line);color:var(--muted);font-size:14px;}
+#workspace>.panel.active-pane::after{display:none!important;}
