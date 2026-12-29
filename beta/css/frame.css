@@ -1,9 +1,9 @@
 /* ===== 새 틀: 순서 중심 전체 화면 (시험판) =====
-   네 자리는 어느 화면에서도 움직이지 않는다: 위 #ntop, 왼쪽 #fside, 가운데(#nhead + 화면 + #nline), 오른쪽 #aipanel(할 일, 평소 닫힘).
+   위 #ntop(작품 준비 | 장면마다), 왼쪽 #fside(장면 목록, 콘티·필름에서만. 나머지는 body.no-side), 가운데(#nhead + 화면 + #nline), 오른쪽 #aipanel(할 일, 평소 닫힘).
    화면(#sw·#mpage…)의 자리는 모두 여기서 정한다. style.css의 옛 자리 값은 쓰지 않는다. */
-:root{--L:232px;--top:56px;--head:76px;--line-h:0px;--on:#3b3b3b;--cur:#5a5a5a;--fill:#292929;}
+:root{--L:232px;--P:232px;--top:56px;--head:76px;--line-h:0px;--on:#3b3b3b;--cur:#5a5a5a;--fill:#292929;}
 html[data-theme=light]{--on:#cbcbc6;--cur:#b3b3ad;--fill:#dcdcd8;}
-body.line-on{--line-h:69px;}
+body.line-on{--line-h:69px;} body.no-side{--L:0px;} body.no-side #fside{display:none!important;}
 .ni{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
 #topbar,#p-tree,.workspace>.gutter[data-g="1"],#p-scenes .fold,#p-scenes .picon,#p-scenes .collabel,#scn-next,#cutdim,#ai-gut,#aipanel .collabel,#sw .sb-controls,#sw .sb-top,#btn-analyze,#p-scenario .phead,#ctask-pill,#sw-treegut,.ovl-treegut,#pp-resize{display:none!important;}
 body:not(.tl-full) #tl{display:block!important;visibility:hidden;pointer-events:none;left:-9999px;right:auto;width:900px;}
@@ -20,12 +20,13 @@ body:not(.tl-full) #tl{display:block!important;visibility:hidden;pointer-events:
 #ntop{position:fixed;inset:0 0 auto 0;height:var(--top);z-index:150;display:none;align-items:center;border-bottom:1px solid var(--line);background:var(--panel);}
 body.vt-on #ntop{display:flex;}
 #ntop button{font:inherit;font-size:14px;letter-spacing:inherit;color:var(--text);border:0;cursor:pointer;}
-#nproj{width:var(--L);height:100%;flex:none;padding:0 14px 0 18px;display:flex;align-items:center;gap:8px;background:none;text-align:left;}
+#nproj{width:var(--P);height:100%;flex:none;padding:0 14px 0 18px;display:flex;align-items:center;gap:8px;background:none;text-align:left;}
 #nproj span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;} #nproj small{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--muted);white-space:nowrap;}
 #nproj:hover,#nproj[aria-expanded=true]{background:var(--panel-2);}
 #vtabs{display:flex;padding-left:20px;flex:1;min-width:0;}
-#vtabs button{height:36px;flex:0 1 150px;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--text-2);background:var(--fill);margin-right:-8px;clip-path:polygon(0 0,calc(100% - 13px) 0,100% 50%,calc(100% - 13px) 100%,0 100%,13px 50%);padding:0 14px 0 20px;white-space:nowrap;}
-#vtabs button:first-child{clip-path:polygon(0 0,calc(100% - 13px) 0,100% 50%,calc(100% - 13px) 100%,0 100%);border-radius:8px 0 0 8px;padding-left:10px;}
+#vtabs button{height:36px;flex:0 1 auto;width:126px;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--text-2);background:var(--fill);margin-right:-8px;clip-path:polygon(0 0,calc(100% - 13px) 0,100% 50%,calc(100% - 13px) 100%,0 100%,13px 50%);padding:0 14px 0 20px;white-space:nowrap;}
+#vtabs>div{display:flex;align-items:center;min-width:0;flex:0 1 auto;} #vtabs>div+div{margin-left:26px;padding-left:18px;border-left:1px solid var(--on);} #vtabs i{font-style:normal;font-size:13px;color:var(--muted-2);white-space:nowrap;margin-right:12px;} #vtabs div:has([aria-current]) i{color:var(--text);}
+#vtabs button:first-of-type{clip-path:polygon(0 0,calc(100% - 13px) 0,100% 50%,calc(100% - 13px) 100%,0 100%);border-radius:8px 0 0 8px;padding-left:10px;}
 #vtabs button:hover{background:var(--on);} #vtabs button[aria-current]{background:var(--cur);color:var(--text);}
 #vtabs button:focus-visible{outline:0;text-decoration:underline;text-underline-offset:5px;}
 #vtabs svg{width:15px;height:15px;color:var(--muted);flex:none;}
@@ -119,7 +120,9 @@ body.tl-full :is(#ntop,#fside,#nhead,#nline){display:none!important;}
 #nline-play .npm{width:min(100%,calc((100vh - 230px) * 16 / 9));aspect-ratio:var(--frame-ar,16/9);max-height:72vh;} #nline-play .npm>*{width:100%;height:100%;object-fit:contain;display:block;} #nline-play p{margin:0;max-width:760px;text-align:center;} #nline-play .nbar{width:min(100%,900px);height:3px;background:rgba(255,255,255,.22);} #nline-play .nbar i{display:block;height:100%;background:white;} #nline-play .nb{position:absolute;right:20px;top:16px;background:rgba(255,255,255,.14);color:white;border-color:transparent;}
 #toast{top:auto!important;bottom:calc(var(--line-h) + 24px);}
 
-@media(max-width:1180px){:root{--L:190px;} #vtabs{padding-left:12px;} #cutpanel .cp-b,.nbig{grid-template-columns:minmax(0,1fr) 250px!important;}}
+.ntabs{display:flex;gap:4px;margin:0 0 4px -10px!important;} .ntabs button{height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:15px;letter-spacing:inherit;cursor:pointer;} .ntabs button:hover{color:var(--text);} .ntabs button[aria-current]{background:var(--fill);color:var(--text);} .ntabs small{font-size:13px;color:var(--muted);margin-left:6px;}
+
+@media(max-width:1180px){:root{--L:190px;--P:190px;} #vtabs i{display:none;} #vtabs{padding-left:12px;} #cutpanel .cp-b,.nbig{grid-template-columns:minmax(0,1fr) 250px!important;}}
 @media(max-width:900px){
   :root{--L:0px;--top:154px;--head:auto;} :root{--head:104px;}
   #ntop{height:96px;flex-wrap:wrap;} #nproj{width:auto;flex:1;height:48px;min-width:0;} #vtabs{order:3;flex:0 0 100%;padding:0 10px 8px;overflow-x:auto;box-sizing:border-box;} #vtabs button{flex:1 0 auto;padding:0 12px 0 18px;} #vtabs svg{display:none;} #ntodo{margin:0 10px;}
@@ -128,7 +131,7 @@ body.tl-full :is(#ntop,#fside,#nhead,#nline){display:none!important;}
   #cutpanel .cp-b,.nbig,#cutpanel.two .cp-b{grid-template-columns:minmax(0,1fr)!important;gap:18px!important;} #cutpanel .cp-b,.npage,.vs-list,#sb-grid:not(.list){padding-left:14px!important;padding-right:14px!important;} #nline{padding:9px 14px;}
   body.todo-on #aipanel{top:auto!important;left:0!important;width:auto!important;height:62vh;border-left:0;border-top:1px solid var(--on);z-index:200;}
 }
-@media(max-width:900px){#p-scenes,.workspace>.gutter{display:none!important;}}
+@media(max-width:900px){body.no-side{--top:96px;} #vtabs>div{flex:none;} #vtabs button{width:auto;} #vtabs>div+div{margin-left:14px;padding-left:12px;} .ntabs{overflow-x:auto;} .ntabs button{flex:none;} #p-scenes,#workspace>.gutter[data-g]{display:none!important;}}
 @media(prefers-reduced-motion:reduce){.nspin{animation:none;}}
 .vs-im:has(.vd-none){border:1px dashed var(--on);background:none;} #nline-play .vd-none{display:grid;place-items:center;} #cutpanel.two .cam-row{margin-top:12px;}
 .sb-card.ct-mark{outline:0;animation:none;} .sb-card.ct-mark .sb-thumb{outline:2px dashed var(--claude-mark);outline-offset:-2px;} .sb-card.ct-mark.work .sb-thumb{outline-style:solid;}
