@@ -1,8 +1,8 @@
 /* ===== 새 틀: 순서 중심 전체 화면 (시험판) =====
    위 #ntop(작품 준비 | 장면마다), 왼쪽 끝 #nrail(작품·앱 아이콘), 그 옆 #fside(장면 목록, 콘티·필름에서만. 나머지는 body.no-side), 가운데(#nhead + 화면 + #nline), 오른쪽 #aipanel(할 일, 평소 닫힘).
    화면(#sw·#mpage…)의 자리는 모두 여기서 정한다. style.css의 옛 자리 값은 쓰지 않는다. */
-:root{--R:56px;--S:232px;--L:calc(var(--R) + var(--S));--P:288px;--top:56px;--head:76px;--line-h:0px;--on:#3b3b3b;--cur:#5a5a5a;--fill:#292929;}
-html[data-theme=light]{--on:#cbcbc6;--cur:#b3b3ad;--fill:#dcdcd8;}
+:root{--todo:#1e1e1e;--todo-card:#2a2a2a;--todo-in:#141414;--R:56px;--S:232px;--L:calc(var(--R) + var(--S));--P:288px;--top:56px;--head:76px;--line-h:0px;--on:#3b3b3b;--cur:#5a5a5a;--fill:#292929;}
+html[data-theme=light]{--todo:#e4e4df;--todo-card:#f6f6f3;--todo-in:#d6d6d0;--on:#cbcbc6;--cur:#b3b3ad;--fill:#dcdcd8;}
 body.line-on{--line-h:69px;} body.no-side{--L:var(--R);} body.no-side #fside{display:none!important;}
 .ni{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
 #topbar,#p-tree,.workspace>.gutter[data-g="1"],#p-scenes .fold,#p-scenes .picon,#p-scenes .collabel,#scn-next,#cutdim,#aipanel .collabel,#sw .sb-controls,#sw .sb-top,#btn-analyze,#p-scenario .phead,#ctask-pill,#sw-treegut,.ovl-treegut,#pp-resize{display:none!important;}
@@ -67,7 +67,10 @@ body[data-view=g3] #mpage{top:var(--top)!important;}
 #p-scenario .editor-toolbar{padding-left:24px;border-top:1px solid var(--line);}
 #editor{padding:8px clamp(56px,7.5cqw,120px) 42vh!important;}
 /* 오른쪽: 할 일. 닫으면 자리를 차지하지 않는다 */
-#aipanel{top:var(--top)!important;right:0!important;bottom:0!important;width:var(--aiw)!important;border-radius:0!important;border-left:1px solid var(--line);background:var(--panel)!important;}
+#aipanel{top:var(--top)!important;right:0!important;bottom:0!important;width:var(--aiw)!important;border-radius:0!important;border-left:1px solid var(--on);background:var(--todo)!important;}
+/* 할 일 목록은 왼쪽·가운데와 밝기를 달리해 다른 영역임을 보인다. 접기 버튼은 제목 왼쪽(2026-12-30 사용자 요청) */
+#aipanel #ai-fold{order:-1;margin:0 4px 0 0;}
+#aipanel .td-tabs{background:var(--todo-in);} #aipanel .td-add{background:var(--todo-in);border-color:var(--on);} #aipanel :is(.td-list,.td-sent)>.td-item,#aipanel .td-item:not(.td-ends *){background:var(--todo-card);border-color:var(--on);}
 #aipanel.collapsed{display:none!important;}
 /* 왼쪽 경계선을 끌면 폭이 바뀐다(두 번 누르면 처음 폭) */
 #ai-gut{left:-5px;width:10px;} #ai-gut::after{background:var(--on);} #ai-gut:hover::before,#ai-gut.active::before{content:"";position:absolute;inset:0 auto 0 4px;width:2px;background:var(--cur);} #ai-gut:is(:hover,.active)::after{background:var(--text-2);height:44px;}
@@ -146,3 +149,4 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 #lookpage [data-lktest]{background:var(--panel-2)!important;color:var(--text)!important;border:1px solid var(--line)!important;}
 .idx-trial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;padding:10px 20px;border-bottom:1px solid var(--line);color:var(--muted);font-size:14px;}
 #workspace>.panel.active-pane::after{display:none!important;}
+html[data-theme=light] #aipanel .td-tabs button.on{background:var(--todo-card);} html[data-theme=light] .sb-card.ct-mark{outline:0!important;}
