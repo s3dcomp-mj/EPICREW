@@ -1358,7 +1358,7 @@
     else if(pg==="work"){   // 작품 이름 메뉴에서 여는 화면들
       const n=id=>projectFiles.items.filter(x=>(x.folder||null)===id).length;
       const sub=(par,d)=>d>8?"":projectFiles.folders.filter(f=>(f.parent||null)===par).map(f=>row('data-gofolder="'+fpA(f.id)+'" style="padding-left:'+(24+d*14)+'px"',key==="files"&&fpFolder===f.id,"",f.name||"폴더",n(f.id)||"")+sub(f.id,d+1)).join("");
-      h=row('data-asmenu="home"',key==="home","","대시보드","")+row('data-gofolder=""',key==="files"&&!fpFolder,"","스토리지",projectFiles.items.length||"")+(key==="files"?sub(null,0):"")+row('data-gotrash="1"',key==="trash","","휴지통",(trash.length+projectFiles.trash.length)||""); }
+      if(key==="files"&&projectFiles.folders.length)h=row('data-gofolder=""',!fpFolder,"","모든 파일",projectFiles.items.length||"")+sub(null,0); }   // 대시보드·휴지통은 목록이 없다. 스토리지는 폴더가 있을 때만
     else {   // 콘티·필름: 이 화의 장면. 오른쪽 표시 = 이 단계에서 어디까지 했는지
       const d=curId===activeId?active():scenarios.find(x=>x.id===curId), list=curId===activeId?scenes:(d&&d.scenes)||[], at=atScene[curId], cbs=curId===activeId?cutsByScene:(d&&d.cutsByScene)||{};
       h=list.map(x=>{ const arr=cbs[x.id]||[], t=stripSlug(x.title); let m="";
@@ -6314,7 +6314,7 @@
   const AI_W_DEFAULT=330;
   // 오른쪽 패널 폭
   // 왼쪽 메뉴 오른쪽 끝(px). 패널 폭 계산에 씀.
-  function aiLeftEdge(){ const f=document.getElementById("fside"); return f?Math.round(f.getBoundingClientRect().right):232; }
+  function aiLeftEdge(){ const e=id=>{ const f=document.getElementById(id); return f?Math.round(f.getBoundingClientRect().right):0; }; return Math.max(e("fside"),e("nrail")); }
   // 끌어서 정할 수 있는 폭: 패널 최소 260, 가운데 작업 화면은 늘 560 이상 남긴다.
   function aiClampW(w){ return Math.round(Math.max(260,Math.min((window.innerWidth||1280)-aiLeftEdge()-560,w))); }
   // 실제로 보이는 폭: 창이 좁거나 왼쪽 목록이 있으면 저장한 폭은 그대로 두고 화면에서만 줄인다.
@@ -8754,7 +8754,7 @@
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
     if(h+t+j!==flowHTML||!el.firstChild){ flowHTML=h+t+j; el.innerHTML=h; $("#nproj").innerHTML=t; $("#ntodo").innerHTML=j; }
     $("#ntodo").setAttribute("aria-expanded",!aiPanel.collapsed);
-    document.body.dataset.view=g3?"g3":key; const ns=/^(idea|plan|story|char|loc|prop|looks)$/.test(key); if(ns!==document.body.classList.contains("no-side")){ document.body.classList.toggle("no-side",ns); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
+    document.body.dataset.view=g3?"g3":key; $("#nrail").querySelectorAll("button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.w===key)); const ns=/^(idea|plan|story|char|loc|prop|looks|home|trash)$/.test(key)||key==="files"&&!projectFiles.folders.length; if(ns!==document.body.classList.contains("no-side")){ document.body.classList.toggle("no-side",ns); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
     renderHead(); renderLine();
   }
 
@@ -8825,9 +8825,10 @@
   function workMenu(on){
     const m=$("#nmenu"), b=$("#nproj"); m.classList.toggle("show",on); b.setAttribute("aria-expanded",!!on); if(!on)return;
     const it=(k,i,t)=>'<button data-w="'+k+'">'+NI(i)+'<span>'+t+'</span></button>', light=window.EpiTheme&&EpiTheme.get()==="light", u=unitGroupLabel();
+    // 대시보드~화면 모드는 왼쪽 아이콘 줄(#nrail)에 있다. 아이콘 줄이 없는 좁은 화면에서만 여기에 보인다(.nw)
     m.innerHTML=scenarios.map(d=>'<div class="nep">'+(renamingDocId===d.id?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(d)))+'">':'<button data-epgo="'+fpA(d.id)+'">'+(d.id===activeId?NI("ok"):'<i></i>')+'<span>'+esc(epLabel(d)||unitNoLabel(epNo(d)))+'</span></button>')+
-        '<button class="nepm" data-docmenu="'+fpA(d.id)+'" aria-label="'+fpA(epLabel(d))+' 메뉴" title="이름·순서·삭제">⋯</button></div>').join("")+'<button data-w="add"><i>＋</i><span>새 '+esc(u)+'</span></button><hr>'+
-      it("home","dash","대시보드")+it("files","file","스토리지")+it("trash","bin","휴지통")+'<hr>'+it("list","home","다른 작품 열기")+it("set","set","설정")+it("look","look",light?"다크 모드로":"라이트 모드로")+
+        '<button class="nepm" data-docmenu="'+fpA(d.id)+'" aria-label="'+fpA(epLabel(d))+' 메뉴" title="이름·순서·삭제">⋯</button></div>').join("")+'<button data-w="add"><i>＋</i><span>새 '+esc(u)+'</span></button><div class="nw"><hr>'+
+      it("home","dash","대시보드")+it("files","file","스토리지")+it("trash","bin","휴지통")+'<hr>'+it("list","home","다른 작품 열기")+it("set","set","설정")+it("look","look",light?"다크 모드로":"라이트 모드로")+'</div>'+
       (window.EPI_TRIAL?'<hr><p>시험판이에요. 지금 쓰는 앱의 작품은 바뀌지 않아요.</p>'+it("copy","copy","작품 다시 가져오기")+it("real","ex","지금 쓰는 앱으로"):"");
   }
   if(window.EPI_TRIAL){ const d=document.createElement("div"); d.className="idx-trial"; d.innerHTML='<span>시험판이에요. 지금 쓰는 앱의 작품을 복사해 왔고, 여기서 바꿔도 원래 작품은 그대로예요.</span><button class="nb sm">작품 다시 가져오기</button><button class="nb sm">지금 쓰는 앱으로</button>';
@@ -8837,12 +8838,18 @@
     const mo=e.target.closest("[data-docmenu]"), g=e.target.closest("[data-epgo]"), w=e.target.closest("[data-w]");
     if(mo){ e.stopPropagation(); openDocMenu(mo,mo.dataset.docmenu); return; }
     if(g){ workMenu(false); if(g.dataset.epgo!==activeId)goDoc(g.dataset.epgo); return; }
-    if(!w)return; workMenu(false); const k=w.dataset.w;
+    if(!w)return; workMenu(false); workGo(w.dataset.w);
+  });
+  function workGo(k){
     if(k==="add"){ flowLeave(); addScenario(); navSync(); }
     else if(k==="home")goAssetMenu("home"); else if(k==="files"){ fpFolder=null; openFilePage(); } else if(k==="trash")openTrashPage();
     else if(k==="list")goIndex(); else if(k==="set")openSettings(); else if(k==="look")EpiTheme.set(EpiTheme.get()==="light"?"dark":"light");
     else if(k==="copy")trialRecopy(); else if(k==="real")location.href="../";
-  });
+  }
+  // 왼쪽 아이콘 줄: 단계와 상관없이 늘 같은 자리(2026-12-30 사용자 요청). 위 = 이 작품의 화면, 아래 = 앱
+  $("#nrail").innerHTML=[["home","dash","대시보드"],["files","file","스토리지"],["trash","bin","휴지통"],0,["list","home","다른 작품 열기"],["set","set","설정"],["look","look","다크·라이트 바꾸기"]].map(x=>x?'<button data-w="'+x[0]+'" aria-label="'+x[2]+'">'+NI(x[1])+'</button>':"<hr>").join("");
+  $("#nrail").addEventListener("click",e=>{ const w=e.target.closest("[data-w]"); if(w){ hideTip(); workMenu(false); workGo(w.dataset.w); } });
+  $("#nrail").querySelectorAll("button").forEach(b=>{ b.addEventListener("mouseenter",()=>showTip(b,b.getAttribute("aria-label"))); b.addEventListener("mouseleave",hideTip); });
   document.addEventListener("mousedown",e=>{ if(!e.target.closest("#nmenu,#nproj,#docmenu"))workMenu(false); if(!e.target.closest("#npop,[aria-haspopup]"))$("#npop").classList.remove("show"); });
   document.addEventListener("keydown",e=>{ if(e.key!=="Escape")return; if($("#nline-play").firstChild){ linePlay(); e.stopPropagation(); return; } workMenu(false); $("#npop").classList.remove("show"); if(cp&&!$("#lightbox").classList.contains("show"))cpClose(); },true);
   async function trialRecopy(){
