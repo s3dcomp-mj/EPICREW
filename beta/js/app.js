@@ -6312,27 +6312,17 @@
   function chatSave(d){ try{ d.panel=d.panel.slice(-300); d.ideas=d.ideas.slice(-50); Store.setItem(CHAT_KEY,JSON.stringify(d)); }catch(_){} }
   const AI_LS="epicrew_aipanel2";
   const AI_W_DEFAULT=330;
-  // 오른쪽 패널 폭: 사실상 제한 없음. 화면이 깨지지 않을 만큼만 지킴(패널 최소 200px, 왼쪽 작업 화면 최소 240px).
+  // 오른쪽 패널 폭
   // 왼쪽 메뉴 오른쪽 끝(px). 패널 폭 계산에 씀.
   function aiLeftEdge(){ const f=document.getElementById("fside"); return f?Math.round(f.getBoundingClientRect().right):232; }
-  // 끌어서 정할 수 있는 폭: 패널 최소 200, 메뉴 오른쪽 작업 화면 최소 240.
-  function aiClampW(w){ const max=Math.max(200,(window.innerWidth||1280)-aiLeftEdge()-240); return Math.round(Math.max(200,Math.min(max,w))); }
-  // 실제로 보이는 폭: 창이 좁아지면 저장한 폭은 그대로 두고 화면에서만 줄인다(창을 다시 키우면 원래 폭으로).
-  // 먼저 작업 화면을 480px(사용자가 끌어서 더 좁게 정했으면 그 폭)까지 지키며 패널을 300px까지 줄이고, 더 좁으면 둘 다 줄인다.
-  function aiShownW(){
-    if(aiPanel.collapsed||innerWidth<=900)return 0;   // 닫히면 자리를 차지하지 않는다. 좁은 화면에서는 아래에서 올라온다
-    const W=window.innerWidth||1280, left=aiLeftEdge(), w=aiPanel.w;
-    const keep=Math.max(240,Math.min(480,typeof aiPanel.lc==="number"?aiPanel.lc:480));
-    let x=w; const comfort=W-left-keep;
-    if(x>comfort)x=Math.max(Math.min(w,300),comfort);
-    x=Math.min(x,W-left-240);
-    return Math.round(Math.max(200,x));
-  }
+  // 끌어서 정할 수 있는 폭: 패널 최소 260, 가운데 작업 화면은 늘 560 이상 남긴다.
+  function aiClampW(w){ return Math.round(Math.max(260,Math.min((window.innerWidth||1280)-aiLeftEdge()-560,w))); }
+  // 실제로 보이는 폭: 창이 좁거나 왼쪽 목록이 있으면 저장한 폭은 그대로 두고 화면에서만 줄인다.
+  function aiShownW(){ return aiPanel.collapsed||innerWidth<=900?0:aiClampW(aiPanel.w); }   // 닫히면 자리를 차지하지 않는다. 좁은 화면에서는 아래에서 올라온다
   let aiPanel={w:AI_W_DEFAULT,collapsed:true,model:"",wv:2};
   let aiGateRefresh=null;
   try{ const d=JSON.parse(Store.getItem(AI_LS)||"null"); if(d&&typeof d==="object"){
     if(typeof d.w==="number")aiPanel.w=(d.wv===2)?d.w:Math.max(AI_W_DEFAULT,d.w);   // 예전 기본 폭(320)은 한 번만 새 기본 폭으로
-    if(typeof d.lc==="number")aiPanel.lc=d.lc;
     aiPanel.collapsed=!!d.collapsed; if(typeof d.model==="string")aiPanel.model=aiNormModel(d.model); } }catch(_){}
   function aiSave(){ try{Store.setItem(AI_LS,JSON.stringify(aiPanel));}catch(_){} }
   function aiCtxLabel(){
@@ -6367,7 +6357,8 @@
     
     const gut=$("#ai-gut"); let drag=null;
     if(gut)gut.addEventListener("mousedown",e=>{ if(aiPanel.collapsed)return; drag={sx:e.clientX,w:aiShownW()}; gut.classList.add("active"); document.body.style.userSelect="none"; e.preventDefault(); });
-    window.addEventListener("mousemove",e=>{ if(!drag)return; aiPanel.w=aiClampW(drag.w+(drag.sx-e.clientX)); aiPanel.lc=(window.innerWidth||1280)-aiLeftEdge()-aiPanel.w; applyAiPanel(); });
+    if(gut)gut.addEventListener("dblclick",()=>{ aiPanel.w=AI_W_DEFAULT; aiSave(); applyAiPanel(); });
+    window.addEventListener("mousemove",e=>{ if(!drag)return; aiPanel.w=aiClampW(drag.w+(drag.sx-e.clientX)); applyAiPanel(); });
     window.addEventListener("mouseup",()=>{ if(drag){drag=null; gut.classList.remove("active"); document.body.style.userSelect=""; aiSave();} });
     let aiLastShown=-1;
     window.addEventListener("resize",()=>{ const w=aiShownW(); if(w!==aiLastShown){ aiLastShown=w; applyAiPanel(); } });
@@ -8763,7 +8754,8 @@
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
     if(h+t+j!==flowHTML||!el.firstChild){ flowHTML=h+t+j; el.innerHTML=h; $("#nproj").innerHTML=t; $("#ntodo").innerHTML=j; }
     $("#ntodo").setAttribute("aria-expanded",!aiPanel.collapsed);
-    document.body.dataset.view=g3?"g3":key; document.body.classList.toggle("no-side",/^(idea|plan|story|char|loc|prop|looks)$/.test(key)); renderHead(); renderLine();
+    document.body.dataset.view=g3?"g3":key; const ns=/^(idea|plan|story|char|loc|prop|looks)$/.test(key); if(ns!==document.body.classList.contains("no-side")){ document.body.classList.toggle("no-side",ns); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
+    renderHead(); renderLine();
   }
 
   /* ----- 가운데 맨 위 줄 -----
