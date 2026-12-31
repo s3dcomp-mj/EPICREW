@@ -1975,7 +1975,7 @@
      오른쪽 AI 패널의 '할 일 목록' 탭에 Claude에게 시킬 일을 모아 두었다가 '전달하기'로 한꺼번에 보낸다.
      할 일은 사용자 클라우드(epicrew_kv, 키 epicrew_task.<id>)에 저장된다. 상태 흐름:
        draft(목록에 담김) → pending(전달함, Claude 대기) → done(Claude가 결과 씀) → applied(앱이 작품에 넣음) | failed
-     전달하기를 누르면 문구("EPICREW 할 일 처리해줘 (N개 …)")가 복사되고, 사용자가 Claude 프로젝트 대화에 붙여넣으면
+     전달하기를 누르면 문구("EPICREW 할 일 처리해줘 (N개 …)")가 복사되고, 사용자가 'Claude에서 열기'로 연 새 대화에서 보내거나 쓰던 대화에 붙여넣으면
      Claude가 tools/epicrew_cloud.py로 대기 중인 할 일을 모두 읽어 결과(result)를 쓰고 status를 "done"으로 바꾼다.
      앱은 결과를 받아 작품에 넣는다(Claude는 작품 데이터를 직접 고치지 않음 → 앱에서 고치던 내용과 부딪히지 않음).
      할 일 형식: {v:1,id,kind,status,order,createdAt,sentAt,projectId,projectTitle,docId,docLabel,sceneId,sceneNumber,sceneTitle,
@@ -2049,6 +2049,13 @@
     r.vids.forEach(x=>{ x.data=""; });   // 파일은 따로 저장했으니 할 일 기록에서는 비운다
     if(mpView==="video")renderVideo();
     return "영상 "+n+"개"+lockHeldMsg(held);
+  }
+  // 문구가 채워진 Claude 새 대화 주소(공식 "Pre-fill sessions" 주소 형식). 사용자가 보내기를 눌러야 시작된다.
+  // 새 대화는 프로젝트의 기억을 모를 수 있어 처리 방법이 적힌 파일을 함께 알려 준다.
+  const CLAUDE_REPO="s3dcomp-mj/EPICREW", CLAUDE_ENV="Default";
+  function claudeLink(phrase){
+    const how="처리 방법은 저장소의 tools/epicrew_cloud.py 맨 위 설명을 따라 줘."+(window.EPI_TRIAL?" 시험판이라 모든 명령에 --beta를 붙여야 해.":"")+" 코드는 고치지 말고, 끝나면 한국어로 짧게 알려 줘.";
+    return "https://claude.ai/code?prompt="+encodeURIComponent(phrase+"\n\n"+how)+"&repositories="+encodeURIComponent(CLAUDE_REPO)+"&environment="+encodeURIComponent(CLAUDE_ENV);
   }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
   const CT_TABS=[["plan","보낼 일"],["work","하는 중"],["me","확인"],["end","끝난 일"]];   // "확인할 일" 탭은 있을 때만 보인다
@@ -2929,8 +2936,9 @@
     { const bn=$("#td-board"); if(bn)bn.hidden=!drafts.some(t=>boardFor(t).length); }
     const sent=$("#td-sent");
     if(sent){ sent.hidden=!ctLastSent;
-      if(ctLastSent)sent.innerHTML='<span>'+ctLastSent.n+'개를 전달했어요. '+(ctLastSent.copied?'Claude 대화창에 붙여넣기(Ctrl+V) 하세요.':'아래 문구를 Claude 대화창에 보내세요.')+'</span>'+
-        '<button class="ctk-copy" id="td-copy" title="'+esc(ctLastSent.phrase)+'">'+(ctLastSent.copied?"다시 복사":"문구 복사")+'</button>'+(ctLastSent.copied?'':'<code>'+esc(ctLastSent.phrase)+'</code>'); }
+      if(ctLastSent)sent.innerHTML='<span>'+ctLastSent.n+'개를 전달했어요. Claude를 열고 보내기만 누르세요.</span>'+
+        '<a class="td-open" href="'+esc(claudeLink(ctLastSent.phrase))+'" target="_blank" rel="noopener">Claude에서 열기</a>'+
+        '<button class="ctk-copy" id="td-copy" title="쓰던 대화에 붙여넣을 때: '+esc(ctLastSent.phrase)+'">문구 복사</button>'; }
     const box=$("#td-list"); if(!box)return;
     if(box.contains(document.activeElement)&&document.activeElement.classList.contains("td-memo"))return;   // 입력 중엔 다시 그리지 않음
     ctFilterOpts();
