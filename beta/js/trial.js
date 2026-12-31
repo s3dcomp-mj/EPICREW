@@ -28,7 +28,7 @@
         cfg: function () { return { url: "", key: "", email: "", loggedIn: true, enabled: false, custom: false }; },
         state: function () { return {}; }, status: function () { return { state: "off", msg: "" }; },
         // 전달하기에 필요한 로그인. 진짜 앱의 로그인과 따로라서 서로 로그아웃시키지 않는다.
-        rpc: real.rpc, canSend: on, email: function () { return real.cfg().email; },
+        canSend: on, email: function () { return real.cfg().email; },
         signIn: function (email, pw) { return real.signIn("", "", email, pw); },
         signOut: real.signOut, sync: none, firstSync: none, setEnabled: function () {}, forget: function () {},
         onStatus: function () {}, keepLocal: function () {}, markAppStarted: function () {}, applyRemote: none, startup: none,
