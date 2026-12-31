@@ -1221,6 +1221,7 @@
   const PROJECT_SCHEMA=2;
   function projectPayload(){ return {schema:PROJECT_SCHEMA,scenarios,activeId,trash,projectTitle,projectMeta,projectCast,projectLocs}; }
   function persistLocal(){
+    dashSoon();
     if(!projReady||!curProjectId)return;
     try{ saveActiveFromUI();
       const str=JSON.stringify(Store.slim(projectPayload()));   // 큰 그림은 따로 떼어 두고 표시만 남긴다(store.js slim)
@@ -1366,7 +1367,7 @@
         return row('data-goscene="'+fpA(x.id)+'"',x.id===at,scNo(x.number),t.split("/")[0].trim()||t,m,t); }).join("")||'<p>장면이 여기에 모여요</p>'; }
     if(treeBody.dataset.pg!==pg){ treeBody.dataset.pg=pg; treeBody.scrollTop=0; } if(renderTree.h!==h||!treeBody.firstChild){ renderTree.h=h; treeBody.innerHTML=h; }
     { const k=curId+"/"+atScene[curId]; if(pg==="scenes"&&panelScene.k!==k){ panelScene.k=k; panelShow(treeBody.querySelector(".nrow.on")); } }
-    $("#fside").hidden=false; libRender(); binRender(); renderFlow();
+    $("#fside").hidden=false; libRender(); binRender(); dashRender(); renderFlow();
     if(renamingDocId){
       workMenu(true,epMany());   // 화 이름은 화 고르기 목록에서 고친다
       const inp=$("#nmenu .docname-edit");
@@ -4380,7 +4381,7 @@
     renderPlanLook();
     { const pf=$("#pp-format"); if(pf&&document.activeElement!==pf){ pf.innerHTML=formatOptionsHTML(fmtKey()); } const tr=$("#pp-format-tree"); if(tr)tr.textContent=fmtKey()?FORMATS[fmtKey()].tree:"유형을 고르면 구조가 맞춰져요"; }
     renderPlanAssets();
-    document.querySelectorAll("#planpage .pp-scope").forEach(e=>e.textContent=fmt().unit==="화"?"시리즈":"작품");
+    document.querySelectorAll(".pp-container .pp-scope").forEach(e=>e.textContent=fmt().unit==="화"?"시리즈":"작품");
     ppGrowLogline();
     ppEyebrow();
     renderDash();
@@ -4503,7 +4504,10 @@
     if(!tree){pp.style.left="0px";return;}
     pp.style.left=Math.max(0,sideW()+Math.round(tree.getBoundingClientRect().right))+"px";
   }
+  // 넓은 화면은 떠 있는 대시보드 창(#dash, dashShow), 좁은 화면은 예전 큰 화면
   function openPlanPage(){
+    if(innerWidth>900){ if(!$("#index").classList.contains("hidden"))enterWorkspace(); dashShow(true); return; }
+    $("#planpage .pp-panel").append($(".pp-container"));
     mpClose();
     if($("#castpage")&&$("#castpage").classList.contains("show"))closeCastPage();if($("#locpage")&&$("#locpage").classList.contains("show"))closeLocPage();if($("#trashpage")&&$("#trashpage").classList.contains("show"))closeTrashPage();if($("#filepage")&&$("#filepage").classList.contains("show"))closeFilePage();if($("#lookpage")&&$("#lookpage").classList.contains("show"))closeLookPage();
     if($("#sw").classList.contains("show"))closeSceneWorkspace();
@@ -4532,14 +4536,14 @@
       cf.value="";
     });
     const bind=(id,fn)=>{const el=$(id); if(el)el.addEventListener("input",e=>{fn(e.target.value); persistLocal();});};
-    bind("#pp-title-in",v=>{projectTitle=v.trim()||"제목 없음"; setTopTitle();});
+    bind("#pp-title-in",v=>{projectTitle=v.trim()||"제목 없음"; setTopTitle(); renderFlow();});
     bind("#pp-logline",v=>{projectMeta.logline=v; ppGrowLogline();});
     bind("#pp-genre",v=>{projectMeta.genre=v; ppEyebrow();});
     bind("#pp-runtime",v=>{projectMeta.runtime=v; ppEyebrow();});
     { const pa=$("#pp-aspect"); if(pa)pa.addEventListener("change",()=>{ projectMeta.aspect=pa.value; ppEyebrow(); persistLocal(); afterFormatChange(); toast("화면비: "+pa.value+" — 앞으로 만드는 프레임에 적용돼요."); }); }
     bind("#pp-res",v=>{projectMeta.resolution=v;});
     { const pf=$("#pp-format"); if(pf)pf.addEventListener("change",()=>{ setProjectFormat(pf.value); persistLocal(); afterFormatChange(); toast(fmtKey()?("작품 유형: "+fmt().label):"작품 유형을 비웠습니다."); }); }
-    $("#planpage").addEventListener("click",dashClick);
+    $(".pp-container").addEventListener("click",dashClick);
   }
   // 기획 화면: 시리즈 공용 어셋(인물·장소) 한눈에 보기 + 각 인물이 등장하는 에피소드
   function dashDocs(){ return scenarios.filter(d=>(d.text||"").trim()||(d.scenes||[]).length); }
@@ -4551,7 +4555,7 @@
         '<span class="db-t">'+esc(x.name||"이름 없음")+'</span>'+(sub?'<span class="db-s">'+esc(sub)+'</span>':'')+'</'+tag+'>'; };
     const sec=(kind,list,match)=>'<div class="db-h">'+asWord(kind)+' <span>'+list.length+'</span></div><div class="db-grid">'+
       (list.map(x=>card(x,eps(sc=>match(sceneAssets(sc),x)))).join("")||'<div class="db-none">아직 없어요.</div>')+'</div>';
-    el.innerHTML=sec("char",projectCast.chars,(a,x)=>a.chars.includes(x))+sec("loc",projectLocs.locs,(a,x)=>a.loc===x);
+    dashPut(el,sec("char",projectCast.chars,(a,x)=>a.chars.includes(x))+sec("loc",projectLocs.locs,(a,x)=>a.loc===x));
   }
   /* ===== 대시보드 (2026-12-23 사용자 요청) =====
      작품 요약(개수·예상 길이) | 크레딧 → 장면별 진행 → 인물·장소·룩.
@@ -4559,6 +4563,7 @@
      보기만 하는 화면이다: 다른 화면으로 가는 링크는 두지 않는다(같은 날 사용자 결정). 누를 수 있는 것은 작품 정보, 화 고르기, 인물·장소 그림 크게 보기뿐.
      숫자는 저장하지 않고 열 때마다 작품 내용에서 센다. 꺼 둔 컷(c.off)은 세지 않는다. */
   var dashDoc="", dashSig="";
+  function dashPut(el,h){ if(el.dashH!==h)el.innerHTML=el.dashH=h; }   // 창을 열어 둔 채 다른 화면을 고쳐도 그림이 깜빡이지 않게
   function dashScene(d,sc){
     const all=(d.id===activeId?cutsByScene:d.cutsByScene||{})[sc.id]||[], cuts=all.filter(c=>!c.off), done=new Set();
     ((sc.vg&&sc.vg.nodes)||[]).forEach(n=>{ const v=(n.vids||[]).length?vgCur(n):null; if(v)(v.cuts||n.cuts||[]).forEach(k=>done.add(k)); });
@@ -4567,7 +4572,7 @@
   }
   function dashSecTxt(n){ n=Math.round(n); const h=Math.floor(n/3600), m=Math.floor(n%3600/60), s=n%60; return [h?h+"시간":"",m?m+"분":"",s&&!h||!n?s+"초":""].filter(Boolean).join(" "); }
   function dashTaskSig(){ return ctasks.map(t=>t.id+t.status).join(); }
-  function dashTasksChanged(){ if(pgShown("planpage")&&dashSig!==dashTaskSig())renderPlanPage(); }
+  function dashTasksChanged(){ if(dashShown()&&dashSig!==dashTaskSig())renderPlanPage(); }
   function dashPic(svg){ return svg?'<img loading="lazy" draggable="false" src="'+frameDataURI(svg)+'" alt="">':'<i>그림 없음</i>'; }
   /* 크레딧: Claude가 그림·영상을 만들며 쓴 Higgsfield 크레딧. Claude가 tools/epicrew_cloud.py로 클라우드 __credits.<작품 id>.<묶음> 에 적고,
      앱은 읽기만 한다("__" 키는 자동 동기화 대상이 아니라 작품 저장과 부딪히지 않는다). 줄 = {id,n,kind:"image"|"video"|"audio",ts,docId?,sceneId?,approx?} */
@@ -4577,7 +4582,7 @@
     if(ctOn()&&Date.now()-c.at>20000){ c.at=Date.now();
       Cloud.kvList("__credits."+pid+".").then(list=>{ const by={}, was=JSON.stringify(c.rows);
         list.forEach(r=>{ try{ JSON.parse(r.value).forEach(x=>{ if(x&&x.id&&x.n>0)by[x.id]=x; }); }catch(_){} });   // 같은 생성은 한 번만 센다
-        c.rows=Object.values(by); if(pid===curProjectId&&pgShown("planpage")&&JSON.stringify(c.rows)!==was)renderDash(); }).catch(()=>{}); }
+        c.rows=Object.values(by); if(pid===curProjectId&&dashShown()&&JSON.stringify(c.rows)!==was)renderDash(); }).catch(()=>{}); }
     return c.rows;
   }
   // 기획의 "크레딧 예산과 목표 날짜" 값. 기획에서 항목을 빼 두었으면(planShow.budget=false) 없는 것으로 본다
@@ -4600,23 +4605,23 @@
     const cuts=sum("cuts"), guess=sum("guess");
     // 작품 이름 줄
     const k=keyImageOf({scenarios,projectMeta});
-    $("#pp-poster").innerHTML=k&&k.url?'<img src="'+fpA(k.url)+'" alt="">':k?dashPic(k.svg):'<i>포스터 없음</i>';
+    dashPut($("#pp-poster"),k&&k.url?'<img src="'+fpA(k.url)+'" alt="">':k?dashPic(k.svg):'<i>포스터 없음</i>');
     // 요약
     const st=(l,v,t)=>'<div class="db-stat"'+(t?' title="'+fpA(t)+'"':'')+'><b>'+v+'</b><span>'+l+'</span></div>';
-    $("#db-stats").innerHTML=st("시나리오",docs.length)+st("장면",rows.length)+st(cw,cuts)+
+    dashPut($("#db-stats"),st("시나리오",docs.length)+st("장면",rows.length)+st(cw,cuts)+
       (noVid?"":st("예상 길이",cuts?dashSecTxt(sum("sec")):"-",guess?"길이를 정하지 않은 "+cw+" "+guess+"개는 "+CUT_DEF_DUR+"초로 계산했어요":cw+" 길이를 모두 더한 시간이에요"))+
-      st("인물",projectCast.chars.length)+st("장소",projectLocs.locs.length);
+      st("인물",projectCast.chars.length)+st("장소",projectLocs.locs.length));
     const cr=dashCredits(), bud=Number(dashPlan("creditBudget"))||0, cb=$("#db-credit"); cb.hidden=!cr.length&&!(bud>0); cb.innerHTML=cb.hidden?"":dashCreditHTML(cr,bud>0?bud:0);
     const crOf=r=>cr.reduce((n,x)=>n+(x.sceneId===r.sc.id&&(!x.docId||x.docId===r.d.id)?x.n:0),0);
     // 장면별 진행. 시나리오가 여럿이면 하나씩 골라 본다
     const show=docs.find(d=>d.id===dashDoc)||docs.find(d=>d.id===activeId)||docs[0], mine=rows.filter(r=>r.d===show);
     const box=$("#db-scenes"); box.hidden=!rows.length;
-    box.innerHTML='<div class="db-h">장면 <span>'+mine.length+'</span></div>'+(docs.length>1?'<div class="db-tabs">'+docs.map(d=>'<button class="'+(d===show?"on":"")+'" data-dbdoc="'+fpA(d.id)+'">'+esc(epLabel(d))+'</button>').join("")+'</div>':'')+
+    dashPut(box,'<div class="db-h">장면 <span>'+mine.length+'</span></div>'+(docs.length>1?'<div class="db-tabs">'+docs.map(d=>'<button class="'+(d===show?"on":"")+'" data-dbdoc="'+fpA(d.id)+'">'+esc(epLabel(d))+'</button>').join("")+'</div>':'')+
       (mine.length?'<div class="db-grid big">'+mine.map(r=>'<div class="db-card"><span class="db-pic">'+dashPic(r.img)+'</span><span class="db-t"><em>'+scNo(r.sc.number)+'</em>'+esc(stripSlug(r.sc.title))+'</span>'+
         '<span class="db-s">'+(r.cuts?cw+' '+r.cuts+(noVid?'':' · '+dashSecTxt(r.sec)):cw+' 없음')+(crOf(r)?' · 크레딧 '+dashNum(crOf(r)):'')+'</span>'+
         '<span class="db-mini"><span>그림 '+r.pic+'/'+r.cuts+'</span><span class="trk"><i style="width:'+(r.cuts?r.pic/r.cuts*100:0)+'%"></i></span></span>'+
         (noVid?'':'<span class="db-mini"><span>영상 '+r.vid+'/'+r.cuts+'</span><span class="trk"><i style="width:'+(r.cuts?r.vid/r.cuts*100:0)+'%"></i></span></span>')+'</div>').join("")+'</div>'
-      :'<div class="db-none">아직 장면이 없어요.</div>');
+      :'<div class="db-none">아직 장면이 없어요.</div>'));
   }
   function dashClick(e){
     const q=s=>e.target.closest(s); let b;
@@ -4647,7 +4652,7 @@
   // 유형이 바뀐 뒤 이름·단계가 달라지는 화면들을 다시 그린다.
   function afterFormatChange(){
     applyFrameAspect(); renderTree(); setTopTitle(); updateAiCtx(); ppEyebrow();
-    if($("#planpage").classList.contains("show")) renderPlanPage();
+    if(dashShown()) renderPlanPage();
     if($("#sw").classList.contains("show")){ renderSWStepper(); renderSBBoard(); }
   }
   const ASPECTS=["16:9","9:16 (세로)","2.39:1 (시네마스코프)","1.85:1","21:9","4:3","1:1","4:5 (세로)","세로 스크롤 (웹툰)"];
@@ -4658,7 +4663,7 @@
   }
   function afterProjectInfoChange(){
     persistLocal(); setTopTitle(); renderTree(); updateAiCtx(); applyFrameAspect();
-    if($("#planpage").classList.contains("show")) renderPlanPage();
+    if(dashShown()) renderPlanPage();
     if($("#sw").classList.contains("show")){ renderSWStepper(); renderSBBoard(); }
     if(!$("#index").classList.contains("hidden")) renderIndex();
   }
@@ -6571,7 +6576,7 @@
       setTopTitle(); renderTree();
       if($("#castpage")&&$("#castpage").classList.contains("show"))renderCastView();
       if($("#locpage")&&$("#locpage").classList.contains("show"))renderLocView();
-      if($("#planpage")&&$("#planpage").classList.contains("show"))renderPlanPage();
+      if(dashShown())renderPlanPage();
       if($("#index")&&!$("#index").classList.contains("hidden"))renderIndex();
       updateAiCtx();
     }
@@ -7443,20 +7448,21 @@
     });
   })();
   /* ===== 라이브러리: 떠 있는 파일 창 (2026-12-31 사용자 요청) =====
-     왼쪽 아이콘을 누르면 화면 위에 창으로 뜬다. 왼쪽 장면 목록과 가운데 화면은 그대로. 창은 위쪽을 잡아 옮기고 오른쪽 선·아래 선·모서리를 끌어 크기를 바꾼다.
+     왼쪽 아이콘을 누르면 화면 위에 창으로 뜬다. 왼쪽 장면 목록과 가운데 화면은 그대로. 창은 위쪽을 잡아 옮기고 네 변과 네 모서리를 끌어 크기를 바꾼다.
      그림·영상을 누르면 콘티의 그림 크게 보기와 같은 전체 화면(#lightbox, info.lib).
      끌어서 아이디어 보드·캐릭터 등 시트·컷·룩 가이드·필름·할 일 목록에 놓는다(libTarget). 자료는 fp*와 같은 projectFiles.
      좁은 화면(900px 이하)은 끌 수 없어 예전 큰 화면(#filepage)을 쓴다. 처음 그릴 때(renderTree)부터 불리므로 상태는 모두 var. */
-  var LIB_Z='<i class="lib-z r"></i><i class="lib-z b"></i><i class="lib-z rb"></i>', LIB_KEY="epicrew_lib.v1", lib=null, libHTML="", libTh=new Map(), libQ=[], libBusy=false, libEye=null, libHit=null, libPopT=0;
-  function libGet(){ if(!lib){ let d=null; try{ d=JSON.parse(Store.getItem(LIB_KEY)||"null"); }catch(_){} lib={on:!!(d&&d.on),open:new Set(d&&Array.isArray(d.open)?d.open:[]),box:d&&d.at||{},info:d&&d.info||{}}; } return lib; }
-  function libSave(){ try{ Store.setItem(LIB_KEY,JSON.stringify({on:lib.on,open:[...lib.open],at:lib.box,info:lib.info})); }catch(_){} }
+  var LIB_Z=["t","r","b","l","t l c","t r c","b l c","b r c"].map(k=>'<i class="lib-z '+k+'"></i>').join(""), LIB_KEY="epicrew_lib.v1", lib=null, libHTML="", libTh=new Map(), libQ=[], libBusy=false, libEye=null, libHit=null, libPopT=0;
+  function libGet(){ if(!lib){ let d=null; try{ d=JSON.parse(Store.getItem(LIB_KEY)||"null"); }catch(_){} lib={on:!!(d&&d.on),open:new Set(d&&Array.isArray(d.open)?d.open:[]),box:d&&d.at||{},info:d&&d.info||{},dash:d&&d.dash||{}}; } return lib; }
+  function libSave(){ try{ Store.setItem(LIB_KEY,JSON.stringify({on:lib.on,open:[...lib.open],at:lib.box,info:lib.info,dash:lib.dash})); }catch(_){} }
   function libOn(){ return innerWidth>900&&libGet().on; }
-  function libShow(on){ if(on)binOn=false; libGet().on=on; libSave(); libPop(null); if(on&&fpShown())flowGo("visual"); renderTree(); }
+  function libShow(on){ if(on)binOn=dashOn=false; libGet().on=on; libSave(); libPop(null); if(on&&fpShown())flowGo("visual"); renderTree(); }
   // 창 자리: 옮긴 적이 없으면 아이콘 줄 바로 옆(CSS). 창이 작아져도 화면 밖으로 나가지 않게
-  function libPlace(){ [$("#lib"),$("#bin"),$("#sinfo")].forEach(el=>{ if(!el.hidden)libPut(el); }); }
-  function libBox(el){ const L=libGet(); return el.id==="sinfo"?L.info:L.box; }   // 라이브러리와 휴지통은 자리를 함께 쓰고, 장면 정보는 따로
-  function libPut(el){ const b=libBox(el), st=el.style; st.maxHeight=b.h?"none":""; st.width=b.w?Math.min(b.w,innerWidth-24)+"px":""; st.height=b.h?Math.min(b.h,innerHeight-16)+"px":"";
-    st.left=b.x==null?"":Math.max(8,Math.min(b.x,innerWidth-el.offsetWidth-8))+"px"; st.top=b.y==null?"":Math.max(8,Math.min(b.y,innerHeight-el.offsetHeight-8))+"px"; }
+  function libPlace(){ [$("#lib"),$("#bin"),$("#sinfo"),$("#dash")].forEach(el=>{ if(!el.hidden)libPut(el); }); }
+  function libBox(el){ const L=libGet(); return el.id==="sinfo"?L.info:el.id==="dash"?L.dash:L.box; }   // 라이브러리와 휴지통은 자리를 함께 쓰고, 장면 정보와 대시보드는 따로
+  function libPut(el){ const b=libBox(el), st=el.style; st.maxHeight=b.h?"none":""; st.width=b.w?Math.min(b.w,innerWidth-16)+"px":""; st.height=b.h?Math.min(b.h,innerHeight-14)+"px":"";
+    st.left=b.x==null?"":Math.max(8,Math.min(b.x,innerWidth-el.offsetWidth-8))+"px"; st.top=b.y==null?"":Math.max(8,Math.min(b.y,innerHeight-el.offsetHeight-6))+"px"; }
+  function libGrow(el){ if(el.id==="sinfo")mpGrowAll(el.querySelectorAll("textarea")); else if(el.id==="dash")ppGrowLogline(); }   // 폭이 바뀌면 글칸 높이도 다시
   function libRows(par,d){
     const L=libGet(), pad='style="padding-left:'+(6+d*16)+'px"', padF='style="padding-left:'+(24+d*16)+'px"', nm=x=>fpRen===x.id?'<input class="fp-name-edit" value="'+fpA(x.name)+'" autocomplete="off" spellcheck="false" aria-label="새 이름">':'<span>'+esc(x.name)+'</span>', more='<button class="lib-m" data-lm aria-haspopup="true" aria-label="메뉴">⋯</button>';
     return (d>20?[]:fpSubFolders(par)).map(f=>{ const o=L.open.has(f.id), n=fpCount(f.id);
@@ -7481,7 +7487,15 @@
   /* ===== 휴지통: 라이브러리와 같은 자리에 뜨는 창 (2026-12-31 사용자 요청: 페이지 이동 없이) =====
      라이브러리와 자리·크기를 함께 쓰고, 한 번에 하나만 열린다. 복원하면 뒤에 보이는 화면도 바로 새로 그린다(binFresh). 좁은 화면은 예전 #trashpage. */
   var binOn=false, binSig="";
-  function binShow(on){ binOn=on; if(on){ libGet().on=false; libSave(); libPop(null); if(pgShown("trashpage"))flowGo("story"); } renderTree(); }
+  function binShow(on){ binOn=on; if(on){ dashOn=false; libGet().on=false; libSave(); libPop(null); if(pgShown("trashpage"))flowGo("story"); } renderTree(); }
+  /* ===== 대시보드: 라이브러리·휴지통처럼 뜨는 창 (2027-01-01 사용자 요청: 화면을 바꾸지 않고) =====
+     셋 중 하나만 열린다. 내용(.pp-container)은 하나뿐이라 열 때 이 창으로, 좁은 화면에서는 #planpage로 옮긴다. */
+  var dashOn=false, dashPid="", dashT=0;
+  function dashShown(){ return pgShown("planpage")||!!dashOn&&innerWidth>900; }
+  function dashShow(on){ dashOn=on; if(on){ binOn=false; libGet().on=false; libSave(); libPop(null); if(pgShown("planpage"))flowGo("story"); } renderTree(); }
+  function dashSoon(){ if(!dashOn)return; clearTimeout(dashT); dashT=setTimeout(()=>{ if(dashShown())renderPlanPage(); },500); }   // 다른 화면에서 고친 것도 숫자에 바로
+  function dashRender(){ const el=$("#dash"); if(!el)return; const on=!!dashOn&&innerWidth>900, was=el.hidden; el.hidden=!on; if(!on)return;
+    if(was){ el.querySelector(".lib-l").append($(".pp-container")); libPut(el); } if(was||dashPid!==curProjectId){ dashPid=curProjectId; renderPlanPage(); } else dashSoon(); }
   function binPic(t){ let h=""; const d=t.data||{}, first=l=>{ for(const c of l||[]){ const p=tpCutPic(c); if(p)return p; } return ""; };
     if(t.kind==="cut")h=tpCutPic(d); else if(t.kind==="cuts")h=first(t.data); else if(t.kind==="scene")h=first(d.cuts); else if(t.kind==="scenes")(d.scenes||[]).some(s=>h=first((d.cutsByScene||{})[s.id])); else if(t.kind!=="scenario")h=tpCardBody(t).pic;
     const x=document.createElement("template"); x.innerHTML=h||""; const e=x.content.querySelector("svg,img"); if(e&&e.tagName==="IMG"){ if(!e.getAttribute("src"))return ""; e.setAttribute("loading","lazy"); e.draggable=false; } return e?e.outerHTML:""; }
@@ -7509,7 +7523,7 @@
     if(/^(cut|cuts|scene|scenes)$/.test(kind))cpClose();
     if(mpView==="idea"){ if(kind==="idea")openBoard(); return; } if(mpView){ renderMp(); return; }
     if(pgShown("sw")){ if(scenes.some(s=>s.id===swSceneId))renderSBBoard(); else { closeSceneWorkspace(); navGo("board"); } }
-    else if(pgShown("castpage")&&castView==="assets")renderAssets($("#cst-view")); else if(pgShown("lookpage"))renderLookPage(); else if(pgShown("planpage"))renderDash();
+    else if(pgShown("castpage")&&castView==="assets")renderAssets($("#cst-view")); else if(pgShown("lookpage"))renderLookPage(); if(dashShown())renderPlanPage();
     navSync();
   }
   function binBack(t){ if(t.kind==="idea"&&mpView==="idea")EpiBoard.close(); restoreTrash(t); binFresh(t.kind); }   // 보드가 쥐고 있던 카드 목록이 되살린 카드를 덮어쓰지 않게 먼저 닫는다
@@ -7608,11 +7622,14 @@
     const bin=$("#bin"); bin.addEventListener("click",e=>{ const at=q=>e.target.closest(q), r=at("[data-bin]"), t=r&&tpAll().find(x=>x.tid===r.dataset.bin), m=at("[data-bm]");
       if(at("[data-bx]"))binShow(false); else if(at("[data-bempty]"))tpEmpty(); else if(!t)return; else if(at("[data-bback]"))binBack(t); else if(m)nMenu(m,[["영구 삭제",()=>tpPurge(t)]]);
       else if(at("[data-bsee]"))openLightbox(at("[data-bsee]").innerHTML); });
-    // 창 옮기기(위쪽)와 크기 바꾸기(오른쪽 선 r, 아래 선 b, 모서리 rb, 장면 정보는 왼쪽 선 l도)
-    [el,bin,$("#sinfo")].forEach(el=>el.addEventListener("pointerdown",e=>{ const z=e.target.closest(".lib-z"), h=!z&&e.target.closest(".lib-h"); if(e.button||!z&&!h||e.target.closest("button"))return; e.preventDefault(); libPop(null);
+    $("#dash [data-dashx]").addEventListener("click",()=>dashShow(false)); [$("#dash"),$("#sinfo")].forEach(x=>x.insertAdjacentHTML("beforeend",LIB_Z));
+    // 창 옮기기(위쪽)와 크기 바꾸기(네 변 t r b l, 모서리는 둘을 함께). 끄는 쪽만 움직이고 맞은편은 그대로 있는다
+    [el,bin,$("#sinfo"),$("#dash")].forEach(el=>el.addEventListener("pointerdown",e=>{ const z=e.target.closest(".lib-z"), h=!z&&e.target.closest(".lib-h"); if(e.button||!z&&!h||e.target.closest("button"))return; e.preventDefault(); libPop(null);
       const q=el.getBoundingClientRect(), b=libBox(el), x0=e.clientX, y0=e.clientY; el.setPointerCapture(e.pointerId); if(z)z.classList.add("active");
-      const mv=v=>{ const dx=v.clientX-x0, dy=v.clientY-y0; if(z){ const k=z.classList; if(k.contains("l")){ b.w=Math.max(240,q.width-dx); b.x=q.right-b.w; if(b.y==null)b.y=q.top; } else if(!k.contains("b")){ b.w=Math.max(240,q.width+dx); if(b.x==null&&el.id==="sinfo"){ b.x=q.left; b.y=q.top; } } if(!k.contains("r")&&!k.contains("l")){ b.h=Math.max(260,q.height+dy); if(b.x==null){ b.x=q.left; b.y=q.top; } } } else { b.x=q.left+dx; b.y=q.top+dy; } libPlace(); };
-      const up=()=>{ el.querySelectorAll(".lib-z.active").forEach(x=>x.classList.remove("active")); el.removeEventListener("pointermove",mv); el.removeEventListener("pointerup",up); el.removeEventListener("pointercancel",up); const p=el.getBoundingClientRect(); if(b.x!=null){ b.x=p.left; b.y=p.top; } libSave(); };
+      const mv=v=>{ const dx=v.clientX-x0, dy=v.clientY-y0; if(z){ const k=z.classList, on=c=>k.contains(c), lim=(v,a,c)=>Math.max(a,Math.min(c,v)), mh=Math.min(260,q.height);
+        if(on("l")){ b.x=lim(q.left+dx,8,q.right-240); b.w=q.right-b.x; } if(on("r")){ b.w=lim(q.right+dx,q.left+240,innerWidth-8)-q.left; if(b.x!=null||el.id==="sinfo")b.x=q.left; }
+        if(on("t")){ b.y=lim(q.top+dy,8,q.bottom-mh); b.h=q.bottom-b.y; } if(on("b")){ b.h=lim(q.bottom+dy,q.top+mh,innerHeight-6)-q.top; b.y=q.top; } } else { b.x=q.left+dx; b.y=q.top+dy; } libPlace(); if(z)libGrow(el); };
+      const up=()=>{ el.querySelectorAll(".lib-z.active").forEach(x=>x.classList.remove("active")); el.removeEventListener("pointermove",mv); el.removeEventListener("pointerup",up); el.removeEventListener("pointercancel",up); const p=el.getBoundingClientRect(); if(b.x!=null)b.x=p.left; if(b.y!=null)b.y=p.top; libSave(); };
       el.addEventListener("pointermove",mv); el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up); }));
     el.addEventListener("keydown",e=>{ if(!e.target.matches(".lib-r"))return; const id=e.target.dataset.lib, dir=fpIsFolder(id), o=[...el.querySelectorAll(".lib-r")], i=o.indexOf(e.target), k=e.key; let go=true;
       if(k==="ArrowDown"||k==="ArrowUp"){ const n=o[i+(k==="ArrowDown"?1:-1)]; if(n){ n.focus(); fpSel=new Set([anchor=n.dataset.lib]); libPaintSel(); } }
@@ -8134,6 +8151,7 @@
         else if(shown("#planpage")) r.pg="plan";
         else r.pg="ws";
         if(r.pg==="ws"&&mpView){ r.pg="mp"; r.v=mpView; r.sc=vdScene; }
+        if(dashOn)r.dash=1;
         if(tlFullOn&&r.pg==="sw")r.tlf=1;   // 타임라인 전체 보기
         sessionStorage.setItem(RK,JSON.stringify(r));
       }catch(_){}
@@ -8144,7 +8162,7 @@
     if(!r||!r.pg||r.pg==="home")return;
     try{
       if(r.p&&r.p!==curProjectId){ const idx=loadIdx(); if(!idx||!idx.items.some(x=>x.id===r.p))return; switchProject(r.p); }
-      if(r.pg==="plan"){ openPlanPage(); return; }
+      if(r.pg==="plan"){ if(innerWidth<=900){ openPlanPage(); return; } r.dash=1; }
       enterWorkspace(); bootDoc={p:r.p,id:r.doc}; atScene=r.at||{};
       if(r.doc&&r.doc!==activeId&&scenarios.some(s=>s.id===r.doc))switchScenario(r.doc);
       const a=active();
@@ -8156,6 +8174,7 @@
       else if(r.pg==="files"){ openFilePage(); if(r.f&&projectFiles.folders.some(x=>x.id===r.f)){ fpFolder=r.f; renderFilePage(); } }
       else if(r.pg==="sw"&&r.sc&&a&&a.scenes.some(x=>x.id===r.sc))mpRestore=()=>openSceneWorkspace(r.sc);   // 아래쪽 코드까지 다 준비된 뒤에
       else if(r.pg==="mp"&&["plan","video","board","idea"].includes(r.v))mpRestore=()=>{ vdScene=r.sc||null; openMp(r.v); };
+      if(r.dash)dashShow(true);
       updateAiCtx();
     }catch(e){ console.warn("[route] 화면 복원 실패",e); try{goIndex();}catch(_){} }
   })();
@@ -8957,7 +8976,7 @@
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
     if(h+t+j!==flowHTML||!el.firstChild){ flowHTML=h+t+j; el.innerHTML=h; $("#nproj").innerHTML=t; $("#ntodo").innerHTML=j; }
     $("#ntodo").setAttribute("aria-expanded",!aiPanel.collapsed);
-    document.body.dataset.view=g3?"g3":key; $("#nrail").querySelectorAll("button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.w===key||b.dataset.w==="files"&&libOn()||b.dataset.w==="trash"&&!!binOn&&innerWidth>900)); const ns=/^(idea|plan|story|char|loc|prop|looks|home|trash)$/.test(key)||key==="files"&&!projectFiles.folders.length; if(ns!==document.body.classList.contains("no-side")){ document.body.classList.toggle("no-side",ns); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
+    document.body.dataset.view=g3?"g3":key; $("#nrail").querySelectorAll("button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.w===key||b.dataset.w==="files"&&libOn()||b.dataset.w==="home"&&dashShown()||b.dataset.w==="trash"&&!!binOn&&innerWidth>900)); const ns=/^(idea|plan|story|char|loc|prop|looks|home|trash)$/.test(key)||key==="files"&&!projectFiles.folders.length; if(ns!==document.body.classList.contains("no-side")){ document.body.classList.toggle("no-side",ns); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
     renderHead(); renderLine();
   }
 
@@ -9049,7 +9068,7 @@
   });
   function workGo(k){
     if(k==="add"){ flowLeave(); addScenario(); navSync(); }
-    else if(k==="home")goAssetMenu("home"); else if(k==="files"){ if(innerWidth>900)libShow(!libOn()); else { fpFolder=null; openFilePage(); } } else if(k==="trash"){ if(innerWidth>900)binShow(!binOn); else openTrashPage(); }
+    else if(k==="home"){ if(innerWidth>900)dashShow(!dashOn); else goAssetMenu("home"); } else if(k==="files"){ if(innerWidth>900)libShow(!libOn()); else { fpFolder=null; openFilePage(); } } else if(k==="trash"){ if(innerWidth>900)binShow(!binOn); else openTrashPage(); }
     else if(k==="list")goIndex(); else if(k==="set")openSettings(); else if(k==="look")EpiTheme.set(EpiTheme.get()==="light"?"dark":"light");
     else if(k==="copy")trialRecopy(); else if(k==="real")location.href="../";
   }

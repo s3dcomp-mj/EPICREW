@@ -197,10 +197,19 @@ body.no-side .fwin{top:calc(var(--top) + var(--head) + 4px);bottom:76px;}   /* �
 .fwin{--fw:#0a0a0a;background:color-mix(in srgb,var(--fw) 85%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);} html[data-theme=light] .fwin{--fw:var(--panel-2);} .fwin>*{transition:opacity .15s;}
 @media(hover:hover){.fwin:not(:hover,:has(input:focus,textarea:focus,.lib-z.active))>*{opacity:.7;}}
 html[data-theme=light] .fwin{box-shadow:0 14px 40px rgba(0,0,0,.2);} body.lib-away #lib{opacity:.18;pointer-events:none;}
-/* 창 크기: 오른쪽 선·아래 선·모서리. 올리거나 끄는 동안 다른 조절선처럼 흰색 */
-.lib-z{position:absolute;right:0;bottom:0;touch-action:none;} .lib-z.r{top:44px;width:7px;cursor:ew-resize;} .lib-z.l{top:44px;left:0;right:auto;width:7px;cursor:ew-resize;} .lib-z.l::before{top:-44px;bottom:0;left:0;width:2px;} .lib-z.l::after{top:calc(50% - 22px);left:0;width:4px;height:44px;border-radius:3px;} .lib-z.b{left:0;height:7px;cursor:ns-resize;} .lib-z.rb{width:18px;height:18px;cursor:nwse-resize;}
-.lib-z::before,.lib-z::after{content:"";position:absolute;} .lib-z.r::before{top:-44px;bottom:0;right:0;width:2px;} .lib-z.b::before{inset:auto 0 0 0;height:2px;} .lib-z.r::after{top:calc(50% - 22px);right:0;width:4px;height:44px;border-radius:3px;} .lib-z.b::after{left:calc(50% - 22px);bottom:0;height:4px;width:44px;border-radius:3px;}
-.lib-z:not(.rb):is(:hover,.active)::before,.lib-z:not(.rb):is(:hover,.active)::after{background:var(--text);} .lib-z.rb::after{right:5px;bottom:5px;width:7px;height:7px;border:solid var(--muted-2);border-width:0 2px 2px 0;} .lib-z.rb:is(:hover,.active)::after{border-color:var(--text);}
+/* 창 크기: 네 변과 네 모서리(.c). 올리거나 끄는 동안 다른 조절선처럼 흰색 */
+.lib-z{position:absolute;touch-action:none;} .lib-z::before,.lib-z::after{content:"";position:absolute;}
+.lib-z:is(.l,.r):not(.c){top:0;bottom:0;width:8px;cursor:ew-resize;} .lib-z:is(.t,.b):not(.c){left:0;right:0;height:8px;cursor:ns-resize;} .lib-z.t{top:0;} .lib-z.b{bottom:0;} .lib-z.l{left:0;} .lib-z.r{right:0;}
+.lib-z:is(.l,.r):not(.c)::before{top:0;bottom:0;width:2px;} .lib-z:is(.l,.r):not(.c)::after{top:calc(50% - 22px);width:4px;height:44px;border-radius:3px;} .lib-z:is(.t,.b):not(.c)::before{left:0;right:0;height:2px;} .lib-z:is(.t,.b):not(.c)::after{left:calc(50% - 22px);height:4px;width:44px;border-radius:3px;}
+.lib-z.t:not(.c)::before,.lib-z.t:not(.c)::after{top:0;} .lib-z.b:not(.c)::before,.lib-z.b:not(.c)::after{bottom:0;} .lib-z.l:not(.c)::before,.lib-z.l:not(.c)::after{left:0;} .lib-z.r:not(.c)::before,.lib-z.r:not(.c)::after{right:0;}
+.lib-z:not(.c):is(:hover,.active)::before,.lib-z:not(.c):is(:hover,.active)::after{background:var(--text);}
+.lib-z.c{width:20px;height:20px;cursor:nwse-resize;} .lib-z.c:is(.t.r,.b.l){cursor:nesw-resize;} .lib-z.c.t.r{width:14px;height:14px;}
+.lib-z.c::before{inset:0;border:0 solid transparent;} .lib-z.c.t::before{border-top-width:3px;} .lib-z.c.b::before{border-bottom-width:3px;} .lib-z.c.l::before{border-left-width:3px;} .lib-z.c.r::before{border-right-width:3px;}
+.lib-z.c.t.l::before{border-top-left-radius:11px;} .lib-z.c.t.r::before{border-top-right-radius:11px;} .lib-z.c.b.l::before{border-bottom-left-radius:11px;} .lib-z.c.b.r::before{border-bottom-right-radius:11px;} .lib-z.c:is(:hover,.active)::before{border-color:var(--text);}
+.lib-z.c.b.r::after{right:6px;bottom:6px;width:7px;height:7px;border:solid var(--muted-2);border-width:0 2px 2px 0;} .lib-z.c.b.r:is(:hover,.active)::after{display:none;}
+@container (max-width:480px){ .db-stats .db-stat b{font-size:21px;} .db-head{flex-wrap:wrap;gap:12px;} .db-head .db-pic{width:100%;} .db-head-t{flex:1 1 100%;} .db-info{order:3;} .db-stats{grid-template-columns:repeat(2,minmax(0,1fr));} .db-stats .db-stat{border-left-color:var(--line);} .db-stats .db-stat:nth-child(odd){border-left-color:transparent;} }
+/* 대시보드 창: 그림 카드가 있어 라이브러리보다 넓게 뜬다 */
+#dash{width:min(780px,calc(100vw - var(--R) - 24px));} #dash .lib-l{padding:0;} #dash .pp-container{padding:10px 20px 40px;} html[data-theme=light] #dash :is(.db-stats,.db-credit,.db-pic){background:var(--bg);}
 .lib-l{margin-right:6px;}
 .lib-h{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;} .lib-h h2{flex:1;margin:0;font-size:15px;font-weight:400;color:var(--text);}
 .lib-x,.lib-m{border:0;background:none;border-radius:7px;color:var(--muted);font:inherit;font-size:14px;letter-spacing:inherit;cursor:pointer;} .lib-x:hover,.lib-m:hover{color:var(--text);}
