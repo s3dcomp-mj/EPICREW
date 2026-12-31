@@ -2050,7 +2050,7 @@
     return "영상 "+n+"개"+lockHeldMsg(held);
   }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
-  const CT_TABS=[["plan","보낼 일"],["work","하는 중"],["me","확인할 일"],["end","끝난 일"]];   // "확인할 일" 탭은 있을 때만 보인다
+  const CT_TABS=[["plan","보낼 일"],["work","하는 중"],["me","확인"],["end","끝난 일"]];   // "확인할 일" 탭은 있을 때만 보인다
   let ctTab="plan", ctTabN=0; const ctOpen=new Set();   // 지금 보는 탭 / 그 탭의 개수 / 답을 펼쳐 둔 할 일
   let ctFilter="";   // 할 일 거르기: ""=전체, "p:작품id", "k:종류"
   function ctOn(){ return !!(window.Cloud&&Cloud.isOn()); }
@@ -2162,13 +2162,17 @@
     saveActiveFromUI(); persistLocal();
     const t={kind:"note",...noteContext(),memo:txt,guide:NOTE_GUIDE,output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\", \"cuts\": [ {\"cut\": 번호, \"imgPrompt\": …} ](컷을 바꿀 때만)}"};
     t.title=txt.replace(/\s+/g," ").slice(0,40)+(txt.length>40?"…":""); t.prompt=notePrompt(t);
-    if(await ctAdd(t)) inp.value="";
+    if(await ctAdd(t)){ inp.value=""; ctSendBtn(); }
   }
+  // 적는 칸의 단추: 글을 적는 동안만 "담기"가 보이고, 흰 단추는 담은 일과 지금 적은 글을 한꺼번에 보낸다
+  function ctSendBtn(){ const sb=$("#td-send"), w=!!$("#td-input").value.trim(), n=ctDrafts().length+(w?1:0); $("#td-addbtn").hidden=!w; sb.disabled=!n; sb.firstElementChild.textContent=n?"전달하기 "+n:"전달하기"; }
+  $("#td-input").addEventListener("input",ctSendBtn);
   $("#td-addbtn").addEventListener("click",addNote);
   $("#td-input").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); addNote(); } });
   // 전달하기: 담아 둔 일을 모두 'Claude 대기'로 바꾸고 문구를 한 번에 복사한다.
   async function sendTodos(){
     if(Cloud.trial&&!Cloud.canSend()){ toast("Claude에게 전달하려면 한 번만 로그인해 주세요."); if(window.EPIData&&EPIData.openTab)EPIData.openTab("cloud"); return; }
+    if($("#td-input").value.trim()){ await addNote(); if($("#td-input").value.trim())return; }   // 적어 둔 글도 함께 보낸다
     await vgFlush();   // 영상 칸을 막 고쳤으면 할 일 내용부터 맞춘다
     const list=ctDrafts(); if(!list.length)return;
     const empty=list.find(t=>t.kind==="note"&&!(t.memo||"").trim());
@@ -2920,7 +2924,7 @@
     const drafts=ctDrafts(), pend=ctasks.filter(t=>t.status==="pending"), rest=ctasks.filter(t=>t.status!=="draft"&&t.status!=="pending").sort((a,b)=>(b.doneAt||b.createdAt||0)-(a.doneAt||a.createdAt||0));
     const n=$("#ai-todo-n"); if(n){ const c=drafts.length+pend.length; n.hidden=!c; n.textContent=c; }
     const pill=$("#ctask-pill"); if(pill){ pill.hidden=!pend.length; $("#ctask-pill-t").textContent="Claude 작업 대기 "+pend.length+"개"; }
-    const sb=$("#td-send"); if(sb){ sb.disabled=!drafts.length; sb.textContent=drafts.length?"전달하기 ("+drafts.length+"개)":"전달하기"; }
+    ctSendBtn();
     { const bn=$("#td-board"); if(bn)bn.hidden=!drafts.some(t=>boardFor(t).length); }
     const sent=$("#td-sent");
     if(sent){ sent.hidden=!ctLastSent;
@@ -2935,15 +2939,16 @@
     if(ctTab==="work"&&ctTabN>0&&!work.length)ctTab=fme.length?"me":fe.length?"end":"plan";
     if(ctTab==="me"&&!fme.length)ctTab="plan";
     ctTabN=by[ctTab].length;
-    $("#td-tabs").innerHTML=CT_TABS.filter(([k])=>k!=="me"||fme.length).map(([k,n])=>'<button role="tab" data-tdtab="'+k+'" aria-selected="'+(k===ctTab)+'" class="'+k+(k===ctTab?" on":"")+'">'+n+(by[k].length?'<span>'+by[k].length+'</span>':'')+'</button>').join("");
-    $("#ai-pane-todo").dataset.tab=ctTab;
+    $("#td-tabs").innerHTML=CT_TABS.filter(([k])=>k!=="me"||fme.length).map(([k,n])=>'<button role="tab" data-tdtab="'+k+'" aria-selected="'+(k===ctTab)+'" class="'+k+(k===ctTab?" on":"")+'">'+n+(by[k].length&&k!=='end'?'<span>'+by[k].length+'</span>':'')+'</button>').join("");
+    $("#ai-pane-todo").dataset.tab=ctTab; { const b=$("#td-tabs"), o=b.querySelector(".on"); if(o&&b.scrollWidth>b.clientWidth)b.scrollLeft=o.offsetLeft-b.offsetLeft-20; }
     const list=by[ctTab];
     let h=ctTab==="plan"?list.map(t=>ctItemHTML(t,drafts.indexOf(t),drafts.length)).join("")
       :ctTab==="end"?(fe.length?'<div class="td-ends">'+fe.slice(0,50).map(t=>ctItemHTML(t)).join("")+'</div><button class="td-clear" id="td-clear">모두 지우기</button>':"")
       :list.map(t=>ctItemHTML(t)).join("");
-    if(!h&&ctFilter&&ctasks.length)h='<div class="td-empty">이 조건에 맞는 할 일이 없어요.</div>';
-    box.innerHTML=h||'<div class="td-empty">'+(ctTab==="work"?'Claude가 하고 있는 일이 없어요.':ctTab==="end"?'아직 끝난 일이 없어요.':
-      '<div class="td-empty-t">Claude에게 맡길 일을 모아 두세요</div>장면·컷 카드를 여기로 끌어 놓거나 아래에 적어서 담아요.<br>다 모으면 <b>전달하기</b>로 한 번에 보내요.')+'</div>';
+    if(!h&&ctFilter&&ctasks.length)h='<div class="td-empty"><h2>이 조건에 맞는<br>할 일이 없어요</h2></div>';
+    const ic1={shot:'<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="3"/>',file:'<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17z"/>',pen:'<path d="m4 20 1-4L16.5 4.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8 19z"/>'}, er=(k,ic,t,r)=>'<button class="td-go" data-tdgo="'+k+'"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true">'+ic1[ic]+'</svg><span>'+t+'</span>'+(r?'<em>'+r+'</em>':'')+'</button>';
+    box.innerHTML=h||'<div class="td-empty">'+(ctTab==="work"?'<h2>지금 하고 있는<br>일이 없어요</h2>':ctTab==="end"?'<h2>아직 끝난<br>일이 없어요</h2>':
+      '<h2>Claude에게<br>무엇을 맡길까요?</h2><p>장면이나 컷을 여기로 끌어 놓아도 담겨요.</p>'+er("shot","shot","화면에서 골라 담기","Alt+C")+(innerWidth>900?er("lib","file","라이브러리에서 가져오기"):"")+er("write","pen","적어서 맡기기"))+'</div>';
   }
   /* ===== 맡긴 부분 표시 =====
      할 일 목록에 담긴(점선) 일과 Claude에게 전달한(실선) 일이 고칠 곳(장면·컷·어셋·이야기)에 색 테두리를 두른다.
@@ -3290,6 +3295,7 @@
     if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.code==="KeyC"&&!e.repeat){ e.preventDefault(); shotStart(); }
   },true);
   $("#td-shot").addEventListener("click",shotStart);
+  $("#td-list").addEventListener("click",e=>{ const b=e.target.closest("[data-tdgo]"); if(!b)return; const k=b.dataset.tdgo; if(k==="shot")shotStart(); else if(k==="lib")libShow(true); else $("#td-input").focus(); });
   $("#td-list").addEventListener("click",e=>{
     if(e.target.closest("button,textarea,input,a"))return;
     const it=e.target.closest(".td-item"); if(!it)return;
@@ -6313,8 +6319,8 @@
   // 오른쪽 패널 폭
   // 왼쪽 메뉴 오른쪽 끝(px). 패널 폭 계산에 씀.
   function aiLeftEdge(){ const e=id=>{ const f=document.getElementById(id); return f?Math.round(f.getBoundingClientRect().right):0; }; return Math.max(e("fside"),e("nrail")); }
-  // 끌어서 정할 수 있는 폭: 패널 최소 260, 가운데 작업 화면은 늘 560 이상 남긴다.
-  function aiClampW(w){ return Math.round(Math.max(260,Math.min((window.innerWidth||1280)-aiLeftEdge()-560,w))); }
+  // 끌어서 정할 수 있는 폭: 패널 최소 300, 가운데 작업 화면은 늘 560 이상 남긴다.
+  function aiClampW(w){ return Math.round(Math.max(300,Math.min((window.innerWidth||1280)-aiLeftEdge()-560,w))); }
   // 실제로 보이는 폭: 창이 좁거나 왼쪽 목록이 있으면 저장한 폭은 그대로 두고 화면에서만 줄인다.
   function aiShownW(){ return aiPanel.collapsed||innerWidth<=900?0:aiClampW(aiPanel.w); }   // 닫히면 자리를 차지하지 않는다. 좁은 화면에서는 아래에서 올라온다
   let aiPanel={w:AI_W_DEFAULT,collapsed:true,model:"",wv:2};
@@ -9051,7 +9057,7 @@
   (function(){
     const g=$("#side-gut"), KEY="epicrew_side.v1", DEF=232; if(!g)return; let w=+Store.getItem(KEY)||DEF, d=null;
     const clamp=(v,ai)=>Math.round(Math.max(180,Math.min(480,innerWidth-56-560-ai,v))), put=v=>{ document.documentElement.style.setProperty("--S",v+"px"); applyAiPanel(); };
-    const fit=()=>{ if(w===DEF){ if(document.documentElement.style.getPropertyValue("--S")){ document.documentElement.style.removeProperty("--S"); applyAiPanel(); } } else put(clamp(w,aiPanel.collapsed?0:260)); }, set=v=>{ w=v; put(v); }, save=()=>{ try{ Store.setItem(KEY,String(w)); }catch(_){} }, now=()=>$("#fside").offsetWidth;
+    const fit=()=>{ if(w===DEF){ if(document.documentElement.style.getPropertyValue("--S")){ document.documentElement.style.removeProperty("--S"); applyAiPanel(); } } else put(clamp(w,aiPanel.collapsed?0:300)); }, set=v=>{ w=v; put(v); }, save=()=>{ try{ Store.setItem(KEY,String(w)); }catch(_){} }, now=()=>$("#fside").offsetWidth;
     g.addEventListener("pointerdown",e=>{ if(e.button)return; e.preventDefault(); g.setPointerCapture(e.pointerId); d={x:e.clientX,w:now()}; g.classList.add("active"); document.body.classList.add("col-drag"); });
     g.addEventListener("pointermove",e=>{ if(d)set(clamp(d.w+e.clientX-d.x,aiShownW())); });
     const end=()=>{ if(!d)return; d=null; g.classList.remove("active"); document.body.classList.remove("col-drag"); save(); }; g.addEventListener("pointerup",end); g.addEventListener("pointercancel",end);
