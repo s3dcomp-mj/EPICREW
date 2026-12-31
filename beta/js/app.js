@@ -1368,7 +1368,7 @@
     { const k=curId+"/"+atScene[curId]; if(pg==="scenes"&&panelScene.k!==k){ panelScene.k=k; panelShow(treeBody.querySelector(".nrow.on")); } }
     $("#fside").hidden=false; libRender(); binRender(); renderFlow();
     if(renamingDocId){
-      workMenu(true);   // 화 이름은 작품 이름 메뉴에서 고친다
+      workMenu(true,epMany());   // 화 이름은 화 고르기 목록에서 고친다
       const inp=$("#nmenu .docname-edit");
       const scd=scenarios.find(s=>s.id===renamingDocId);
       if(inp&&scd){
@@ -8961,7 +8961,8 @@
     // 두 묶음: 작품에 한 번 하는 일 | 장면마다 하는 일. 왼쪽 장면 목록은 둘째 묶음에서만 나온다(2026-12-30 사용자 결정)
     const tip={idea:"글과 사진, 영상을 붙여 두는 보드예요. AI가 늘 참고해요",story:"시나리오를 쓰고 장면으로 나눠요",visual:"인물·장소·소품의 모습과 룩을 정해요",board:"장면을 "+cutWord()+"으로 나누고 그림을 만들어요",video:cutWord()+"을 영상으로 만들고 이어 봐요"};
     const fb=l=>l.filter(f=>f[0]!=="video"||!fmt().noVideo).map(([k,l])=>'<button data-flow="'+k+'"'+(view===k?' aria-current="step"':"")+' data-tip="'+tip[k]+'" aria-description="'+tip[k]+'">'+l+'</button>').join(""), h='<div role="group" aria-label="작품 준비"><i>작품 준비</i>'+fb(FLOW.slice(0,3))+'</div><div role="group" aria-label="장면마다"><i>장면마다</i>'+fb(FLOW.slice(3))+'</div>';
-    const t='<span>'+esc((projectTitle||"").trim()||"제목 없는 작품")+'</span>'+(scenarios.length>1||fmt().unit==="화"?'<small>'+esc(epLabel(a))+'</small>':"")+NI("down");
+    const t='<span>'+esc((projectTitle||"").trim()||"제목 없는 작품")+'</span>'+NI("down"), ep=$("#nepk"), epH=epMany()&&/^(board|video)$/.test(key)?epPick():"";
+    ep.hidden=!epH; if(ep.innerHTML!==epH&&ep.dataset.h!==epH){ ep.dataset.h=epH; ep.innerHTML=epH; }
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
     if(h+t+j!==flowHTML||!el.firstChild){ flowHTML=h+t+j; el.innerHTML=h; $("#nproj").innerHTML=t; $("#ntodo").innerHTML=j; }
     $("#ntodo").setAttribute("aria-expanded",!aiPanel.collapsed);
@@ -8983,7 +8984,7 @@
     if(key==="trash")return {t:"휴지통",d:"지운 것을 되살릴 수 있어요"};
     if(key==="story"){
       const ts=flowTasks(t=>(t.kind==="scenes"||t.kind==="draft")&&(!t.docId||t.docId===activeId)), has=!!(editor.value||"").trim();
-      return {t:"시나리오",d:scenes.length?"":has?"아직 장면으로 나누지 않은 글이에요":"글을 쓰면 장면이 저절로 나뉘어요",p:scenes.length?["비주얼로 →",()=>flowGo("visual")]:has?[AI_+"장면으로 나누기",()=>btnAnalyze.click()]:null,wait:scenes.length?"":headWait(ts)}; }
+      return {t:"시나리오",ep:epMany(),d:scenes.length?"":has?"아직 장면으로 나누지 않은 글이에요":"글을 쓰면 장면이 저절로 나뉘어요",p:scenes.length?["비주얼로 →",()=>flowGo("visual")]:has?[AI_+"장면으로 나누기",()=>btnAnalyze.click()]:null,wait:scenes.length?"":headWait(ts)}; }
     if(/^(char|loc|prop|looks)$/.test(key)){
       if(key!=="looks"&&aeCur&&aeOk(aeCur)){ const x=assetFind(aeCur.kind,aeCur.id);
         return {t:x.name||asWord(aeCur.kind),d:(x.prompt||"").split("\n")[0]||"어떤 모습인지 적어 주세요",x:[["목록으로",aeBack]],p:[AI_+"시트 "+(x.img?"다시 ":"")+"만들기",()=>delegateAssetImg(aeCur.kind,x)],wait:headWait(flowTasks(t=>t.kind==="assetimg"&&t.assetId===x.id))}; }
@@ -9017,7 +9018,7 @@
   function renderHead(){
     const el=$("#nhead"); if(!el)return; const o=headInfo(); el.hidden=!o; if(!o){ headHTML=""; return; }
     headAct=o; const soft=ctDrafts().length&&!aiPanel.collapsed;
-    const key=menuKey(), h='<div>'+(o.tabs?'<h1 class="ntabs">'+o.tabs.map(([k,l,n])=>'<button data-ht="'+k+'"'+(k===key?' aria-current="true"':"")+'>'+l+(n?'<small>'+n+'</small>':"")+'</button>').join("")+'</h1>':'<h1>'+esc(o.t)+'</h1>')+(o.d?'<p title="'+fpA(o.d)+'">'+esc(o.d)+'</p>':"")+'</div>'+(o.x||[]).map((b,i)=>'<button class="nb bare'+(b[2]==="on"?" on":"")+'" data-hx="'+i+'"'+(b[2]==="off"?" disabled":"")+(b[2]==="menu"?' aria-haspopup="true"':"")+'>'+esc(b[0])+(b[2]==="menu"?NI("down"):"")+'</button>').join("")+
+    const key=menuKey(), h='<div>'+(o.tabs?'<h1 class="ntabs">'+o.tabs.map(([k,l,n])=>'<button data-ht="'+k+'"'+(k===key?' aria-current="true"':"")+'>'+l+(n?'<small>'+n+'</small>':"")+'</button>').join("")+'</h1>':'<h1>'+(o.ep?'<button class="nepk" data-eppick aria-haspopup="true" aria-label="'+fpA(unitGroupLabel())+' 고르기">'+epPick()+'</button>':esc(o.t))+'</h1>')+(o.d?'<p title="'+fpA(o.d)+'">'+esc(o.d)+'</p>':"")+'</div>'+(o.x||[]).map((b,i)=>'<button class="nb bare'+(b[2]==="on"?" on":"")+'" data-hx="'+i+'"'+(b[2]==="off"?" disabled":"")+(b[2]==="menu"?' aria-haspopup="true"':"")+'>'+esc(b[0])+(b[2]==="menu"?NI("down"):"")+'</button>').join("")+
       (o.wait?'<button class="nb" disabled>'+o.wait+'</button>':o.p?'<button class="nb'+(soft?"":" go")+'" data-hp="1">'+esc(o.p[0])+'</button>':"");
     if(h!==headHTML||!el.firstChild){ headHTML=h; el.innerHTML=h; }
   }
@@ -9032,19 +9033,26 @@
     const r=btn.getBoundingClientRect(); m.style.top=(r.bottom+6+m.offsetHeight>innerHeight-8?Math.max(8,r.top-6-m.offsetHeight):r.bottom+6)+"px"; m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+"px";
     m.onclick=e=>{ const b=e.target.closest("[data-i]"); if(!b)return; m.classList.remove("show"); list[+b.dataset.i][1](); };
   }
-  // 작품 이름 메뉴: 화 고르기, 작품에 딸린 화면, 설정
-  function workMenu(on){
-    const m=$("#nmenu"), b=$("#nproj"); m.classList.toggle("show",on); b.setAttribute("aria-expanded",!!on); if(!on)return;
+  /* 왼쪽 위 = 작품 제목만. 화(에피소드)는 화마다 다른 화면에서만 고른다: 콘티·필름은 장면 목록 맨 위(#nepk), 스토리는 가운데 맨 위 이름 자리(2026-12-31 사용자: 함께 있으니 복잡해 보인다).
+     화가 하나뿐인 작품은 고를 것이 없어 이름을 숨기고, 새 화 만들기는 작품 제목 메뉴에 둔다. */
+  function epMany(){ return scenarios.length>1||fmt().unit==="화"; }
+  function epPick(){ return '<span>'+esc(epLabel(active()))+'</span>'+NI("down"); }
+  // 펼침 목록 하나를 두 곳에서 쓴다. ep = 화 고르기, 아니면 작품 제목 메뉴
+  function workMenu(on,ep){
+    const m=$("#nmenu"), pk=[...document.querySelectorAll("[data-eppick]")].find(x=>x.offsetWidth), b=ep&&pk||$("#nproj"); m.classList.toggle("show",on); m.dataset.ep=on&&ep?"1":""; document.querySelectorAll("#nproj,[data-eppick]").forEach(x=>x.setAttribute("aria-expanded",!!on&&x===b)); if(!on)return;
+    { const r=b.getBoundingClientRect(), q=ep&&pk; m.style.left=q?Math.max(8,Math.min(r.left,innerWidth-268))+"px":""; m.style.top=q?r.bottom+4+"px":""; m.style.maxHeight=q?innerHeight-r.bottom-14+"px":""; }
     const it=(k,i,t)=>'<button data-w="'+k+'">'+NI(i)+'<span>'+t+'</span></button>', light=window.EpiTheme&&EpiTheme.get()==="light", u=unitGroupLabel();
     // 대시보드~화면 모드는 왼쪽 아이콘 줄(#nrail)에 있다. 아이콘 줄이 없는 좁은 화면에서만 여기에 보인다(.nw)
-    m.innerHTML=scenarios.map(d=>'<div class="nep">'+(renamingDocId===d.id?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(d)))+'">':'<button data-epgo="'+fpA(d.id)+'">'+(d.id===activeId?NI("ok"):'<i></i>')+'<span>'+esc(epLabel(d)||unitNoLabel(epNo(d)))+'</span></button>')+
-        '<button class="nepm" data-docmenu="'+fpA(d.id)+'" aria-label="'+fpA(epLabel(d))+' 메뉴" title="이름·순서·삭제">⋯</button></div>').join("")+'<button data-w="add"><i>＋</i><span>새 '+esc(u)+'</span></button><div class="nw"><hr>'+
-      it("home","dash","대시보드")+it("files","file","라이브러리")+it("trash","bin","휴지통")+'<hr>'+it("list","home","다른 작품 열기")+it("set","set","설정")+it("look","look",light?"다크 모드로":"라이트 모드로")+'</div>'+
+    const eps=scenarios.map(d=>'<div class="nep">'+(renamingDocId===d.id?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(d)))+'">':'<button data-epgo="'+fpA(d.id)+'">'+(d.id===activeId?NI("ok"):'<i></i>')+'<span>'+esc(epLabel(d)||unitNoLabel(epNo(d)))+'</span></button>')+
+        '<button class="nepm" data-docmenu="'+fpA(d.id)+'" aria-label="'+fpA(epLabel(d))+' 메뉴" title="이름·순서·삭제">⋯</button></div>').join("")+'<button data-w="add"><i>＋</i><span>새 '+esc(u)+'</span></button>'; if(ep){ m.innerHTML=eps; return; }
+    m.innerHTML=(epMany()?"":eps+'<hr>')+'<div class="nw">'+
+      it("home","dash","대시보드")+it("files","file","라이브러리")+it("trash","bin","휴지통")+'<hr></div>'+it("list","home","다른 작품 열기")+'<div class="nw">'+it("set","set","설정")+it("look","look",light?"다크 모드로":"라이트 모드로")+'</div>'+
       (window.EPI_TRIAL?'<hr><p>시험판이에요. 지금 쓰는 앱의 작품은 바뀌지 않아요.</p>'+it("copy","copy","작품 다시 가져오기")+it("real","ex","지금 쓰는 앱으로"):"");
   }
   if(window.EPI_TRIAL){ const d=document.createElement("div"); d.className="idx-trial"; d.innerHTML='<span>시험판이에요. 지금 쓰는 앱의 작품을 복사해 왔고, 여기서 바꿔도 원래 작품은 그대로예요.</span><button class="nb sm">작품 다시 가져오기</button><button class="nb sm">지금 쓰는 앱으로</button>';
     const b=d.querySelectorAll("button"); b[0].onclick=trialRecopy; b[1].onclick=()=>{ location.href="../"; }; $("#index").prepend(d); }
-  $("#nproj").addEventListener("click",()=>workMenu(!$("#nmenu").classList.contains("show")));
+  $("#nproj").addEventListener("click",()=>workMenu(!$("#nmenu").classList.contains("show")||!!$("#nmenu").dataset.ep));
+  document.addEventListener("click",e=>{ if(e.target.closest("[data-eppick]"))workMenu(!$("#nmenu").classList.contains("show")||!$("#nmenu").dataset.ep,true); });
   $("#nmenu").addEventListener("click",e=>{
     const mo=e.target.closest("[data-docmenu]"), g=e.target.closest("[data-epgo]"), w=e.target.closest("[data-w]");
     if(mo){ e.stopPropagation(); openDocMenu(mo,mo.dataset.docmenu); return; }
@@ -9061,7 +9069,7 @@
   $("#nrail").innerHTML=[["home","dash","대시보드"],["files","file","라이브러리"],["trash","bin","휴지통"],0,["list","home","다른 작품 열기"],["set","set","설정"],["look","look","다크·라이트 바꾸기"]].map(x=>x?'<button data-w="'+x[0]+'" aria-label="'+x[2]+'">'+NI(x[1])+'</button>':"<hr>").join("");
   $("#nrail").addEventListener("click",e=>{ const w=e.target.closest("[data-w]"); if(w){ hideTip(); workMenu(false); workGo(w.dataset.w); } });
   $("#nrail").querySelectorAll("button").forEach(b=>{ b.addEventListener("mouseenter",()=>showTip(b,b.getAttribute("aria-label"))); b.addEventListener("mouseleave",hideTip); });
-  document.addEventListener("mousedown",e=>{ if(!e.target.closest("#nmenu,#nproj,#docmenu"))workMenu(false); if(!e.target.closest("#npop,[aria-haspopup]"))$("#npop").classList.remove("show"); });
+  document.addEventListener("mousedown",e=>{ if(!e.target.closest("#nmenu,#nproj,[data-eppick],#docmenu"))workMenu(false); if(!e.target.closest("#npop,[aria-haspopup]"))$("#npop").classList.remove("show"); });
   document.addEventListener("keydown",e=>{ if(e.key!=="Escape")return; if($("#nline-play").firstChild){ linePlay(); e.stopPropagation(); return; } workMenu(false); $("#npop").classList.remove("show"); if(cp&&!$("#lightbox").classList.contains("show"))cpClose(); },true);
   async function trialRecopy(){
     if(!(await confirmDialog("지금 쓰는 앱의 작품을 다시 가져올까요?\n시험판에서 바꾼 내용은 사라져요. 지금 쓰는 앱은 그대로예요.","다시 가져오기")))return;
