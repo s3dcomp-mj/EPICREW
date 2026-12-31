@@ -1366,7 +1366,7 @@
         return row('data-goscene="'+fpA(x.id)+'"',x.id===at,scNo(x.number),t.split("/")[0].trim()||t,m,t); }).join("")||'<p>장면이 여기에 모여요</p>'; }
     if(treeBody.dataset.pg!==pg){ treeBody.dataset.pg=pg; treeBody.scrollTop=0; } if(renderTree.h!==h||!treeBody.firstChild){ renderTree.h=h; treeBody.innerHTML=h; }
     { const k=curId+"/"+atScene[curId]; if(pg==="scenes"&&panelScene.k!==k){ panelScene.k=k; panelShow(treeBody.querySelector(".nrow.on")); } }
-    $("#fside").hidden=false; libRender(); renderFlow();
+    $("#fside").hidden=false; libRender(); binRender(); renderFlow();
     if(renamingDocId){
       workMenu(true);   // 화 이름은 작품 이름 메뉴에서 고친다
       const inp=$("#nmenu .docname-edit");
@@ -1491,7 +1491,9 @@
       from:epLabel(doc),data:{scenes:old,cutsByScene:doc.cutsByScene||{}}});
   }
   /* ===== 휴지통 ===== */
+  // 넓은 화면은 떠 있는 휴지통 창(#bin), 좁은 화면은 예전 큰 화면
   function openTrashPage(){
+    if(innerWidth>900){ binShow(true); return; }
     mpClose();
     if($("#sw")&&$("#sw").classList.contains("show"))closeSceneWorkspace();
     if($("#planpage")&&$("#planpage").classList.contains("show"))closePlanPage();
@@ -1617,12 +1619,21 @@
   }
   // 휴지통 화면 = 이 작품 휴지통 + 라이브러리 휴지통(모든 작품 공용)
   function tpAll(){ return trash.concat(projectFiles.trash); }
+  function tpKind(t){ return ({scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"라이브러리 파일",afolder:"라이브러리 폴더",look:"룩",aver:"시트 그림",idea:"아이디어"})[t.kind]||"항목"; }
+  async function tpPurge(t){
+    if(!(await confirmDialog("‘"+(scLabelText(t.label)||"이 항목")+"’을(를) 영구 삭제할까요? 되돌릴 수 없어요.")))return;
+    if(t.kind==="afile"||t.kind==="afolder"){ projectFiles.trash=projectFiles.trash.filter(x=>x.tid!==t.tid); fpSave(); } else { trash=trash.filter(x=>x.tid!==t.tid);persistLocal(); }
+    fpSweep([t]); renderTrashPage(); renderTree(); if(t.kind==="idea")binFresh("idea"); toast("영구 삭제했습니다.");
+  }
+  async function tpEmpty(){
+    if(!tpAll().length||!(await confirmDialog("휴지통을 비우면 모든 항목이 영구 삭제됩니다. 계속하시겠습니까?")))return;
+    const old=tpAll(); trash=[]; projectFiles.trash=[]; persistLocal(); fpSave(); fpSweep(old); renderTrashPage(); renderTree(); if(old.some(t=>t.kind==="idea"))binFresh("idea"); toast("휴지통을 비웠습니다.");
+  }
   function renderTrashPage(){
     const v=$("#tp-view"); if(!v)return;
     const all=tpAll();
     const cnt=$("#tp-count"); if(cnt)cnt.textContent=all.length;
     if(!all.length){ v.innerHTML='<div class="trash-empty" style="padding:60px 20px;">휴지통이 비어 있습니다.<br>지운 장면·컷과 라이브러리 파일은 여기로 옮겨져요. ‘복원’을 누르면 원래 자리로 돌아갑니다.</div>'; return; }
-    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"라이브러리 파일",afolder:"라이브러리 폴더",look:"룩",aver:"시트 그림",idea:"아이디어"};
     const sorted=all.sort((a,b)=>(b.ts||0)-(a.ts||0));
     let h='<div class="tp-wrap"><div class="tp-inner">', lastDate=null;
     sorted.forEach(t=>{
@@ -1630,7 +1641,7 @@
       if(dl!==lastDate){ h+='<div class="tp-date">'+dl+'</div>'; lastDate=dl; }
       let b; try{ b=tpCardBody(t); }catch(_){ b={pic:"",main:'<div class="tp-desc">'+esc(scLabelText(t.label)||"(제목 없음)")+'</div>'}; }
       h+='<div class="tp-card" data-t="'+t.tid+'">'+(b.pic||'')+
-         '<div class="tp-main"><div class="tp-top"><span class="kind '+t.kind+'">'+(kn[t.kind]||"항목")+'</span><span class="tp-when">'+esc(tpWhen(t.ts))+'</span></div>'+b.main+'</div>'+
+         '<div class="tp-main"><div class="tp-top"><span class="kind '+t.kind+'">'+tpKind(t)+'</span><span class="tp-when">'+esc(tpWhen(t.ts))+'</span></div>'+b.main+'</div>'+
          '<div class="tp-acts"><button class="act restore" data-act="restore" data-t="'+t.tid+'">복원</button>'+
          '<button class="act purge" data-act="purge" data-t="'+t.tid+'">영구삭제</button></div></div>';
     });
@@ -1639,10 +1650,7 @@
     v.querySelectorAll("[data-tplight]").forEach(el=>el.addEventListener("click",()=>{ const sv=el.querySelector("svg,img"); if(sv)openLightbox(sv.outerHTML); }));
     v.querySelectorAll(".act").forEach(b=>b.addEventListener("click",async()=>{
       const t=tpAll().find(x=>x.tid===b.dataset.t); if(!t)return;
-      if(b.dataset.act==="purge"){
-        if(!(await confirmDialog("‘"+(scLabelText(t.label)||"이 항목")+"’을(를) 영구 삭제할까요? 되돌릴 수 없어요.")))return;
-        if(t.kind==="afile"||t.kind==="afolder"){ projectFiles.trash=projectFiles.trash.filter(x=>x.tid!==t.tid); fpSave(); } else { trash=trash.filter(x=>x.tid!==t.tid);persistLocal(); } fpSweep([t]);renderTrashPage();renderTree();toast("영구 삭제했습니다.");}
-      else restoreTrash(t);
+      if(b.dataset.act==="purge")tpPurge(t); else restoreTrash(t);
     }));
   }
   // 휴지통에서 되살리기: 지울 때 기억한 자리(pos)로 돌려놓는다. 자리 정보가 없는 예전 항목은 맨 뒤로.
@@ -1709,7 +1717,7 @@
     return false;
   }
   { const c=$("#tp-close"); if(c)c.addEventListener("click",closeTrashPage);
-    const cl=$("#tp-clear"); if(cl)cl.addEventListener("click",async()=>{ if(!tpAll().length)return; if(!(await confirmDialog("휴지통을 비우면 모든 항목이 영구 삭제됩니다. 계속하시겠습니까?")))return; const old=tpAll(); trash=[]; projectFiles.trash=[]; persistLocal(); fpSave(); fpSweep(old); renderTrashPage(); renderTree(); toast("휴지통을 비웠습니다."); }); }
+    const cl=$("#tp-clear"); if(cl)cl.addEventListener("click",tpEmpty); }
   // 다크 / 라이트 모드 전환 (js/theme.js): 왼쪽 줄 맨 아래 단추
   function syncThemeUI(){
     const t=window.EpiTheme?EpiTheme.get():"dark";
@@ -7071,7 +7079,7 @@
   function fpShown(){ const p=$("#filepage"); return !!(p&&p.classList.contains("show")); }
   /* --- 그리기 --- */
   function fpVisibleIds(){ return fpSubFolders(fpFolder).map(x=>x.id).concat(fpFiles(fpFolder).map(x=>x.id)); }
-  function renderFilePage(){ panelSoon(); if(!fpShown()){ libRender(); return; }   // 큰 화면이 아니라 왼쪽 라이브러리에서 고친 것
+  function renderFilePage(){ panelSoon(); if(!fpShown()){ libRender(); binRender(); return; }   // 큰 화면이 아니라 왼쪽 라이브러리에서 고친 것
     const v=$("#fp-view"), cr=$("#fp-crumb"); if(!v||!cr)return;
     if(fpFolder&&!projectFiles.folders.some(f=>f.id===fpFolder))fpFolder=null;
     const view=fpView&&projectFiles.items.find(x=>x.id===fpView);
@@ -7452,9 +7460,10 @@
   function libGet(){ if(!lib){ let d=null; try{ d=JSON.parse(Store.getItem(LIB_KEY)||"null"); }catch(_){} lib={on:!!(d&&d.on),open:new Set(d&&Array.isArray(d.open)?d.open:[]),box:d&&d.at||{}}; } return lib; }
   function libSave(){ try{ Store.setItem(LIB_KEY,JSON.stringify({on:lib.on,open:[...lib.open],at:lib.box})); }catch(_){} }
   function libOn(){ return innerWidth>900&&libGet().on; }
-  function libShow(on){ libGet().on=on; libSave(); libPop(null); if(on&&fpShown())flowGo("visual"); renderTree(); }
+  function libShow(on){ if(on)binOn=false; libGet().on=on; libSave(); libPop(null); if(on&&fpShown())flowGo("visual"); renderTree(); }
   // 창 자리: 옮긴 적이 없으면 아이콘 줄 바로 옆(CSS). 창이 작아져도 화면 밖으로 나가지 않게
-  function libPlace(){ const el=$("#lib"), b=libGet().box, st=el.style; st.width=b.w?Math.min(b.w,innerWidth-24)+"px":""; st.height=b.h?Math.min(b.h,innerHeight-16)+"px":"";
+  function libPlace(){ [$("#lib"),$("#bin")].forEach(el=>{ if(!el.hidden)libPut(el); }); }
+  function libPut(el){ const b=libGet().box, st=el.style; st.width=b.w?Math.min(b.w,innerWidth-24)+"px":""; st.height=b.h?Math.min(b.h,innerHeight-16)+"px":"";
     st.left=b.x==null?"":Math.max(8,Math.min(b.x,innerWidth-el.offsetWidth-8))+"px"; st.top=b.y==null?"":Math.max(8,Math.min(b.y,innerHeight-el.offsetHeight-8))+"px"; }
   function libRows(par,d){
     const L=libGet(), pad='style="padding-left:'+(6+d*16)+'px"', padF='style="padding-left:'+(24+d*16)+'px"', nm=x=>fpRen===x.id?'<input class="fp-name-edit" value="'+fpA(x.name)+'" autocomplete="off" spellcheck="false" aria-label="새 이름">':'<span>'+esc(x.name)+'</span>', more='<button class="lib-m" data-lm aria-haspopup="true" aria-label="메뉴">⋯</button>';
@@ -7477,6 +7486,41 @@
     libPaintSel();
     const inp=L.querySelector(".fp-name-edit"); if(inp){ fpBindRename(inp); inp.scrollIntoView({block:"nearest"}); } else if(fid){ const r=libRow(fid); if(r)r.focus({preventScroll:true}); }
   }
+  /* ===== 휴지통: 라이브러리와 같은 자리에 뜨는 창 (2026-12-31 사용자 요청: 페이지 이동 없이) =====
+     라이브러리와 자리·크기를 함께 쓰고, 한 번에 하나만 열린다. 복원하면 뒤에 보이는 화면도 바로 새로 그린다(binFresh). 좁은 화면은 예전 #trashpage. */
+  var binOn=false, binSig="";
+  function binShow(on){ binOn=on; if(on){ libGet().on=false; libSave(); libPop(null); if(pgShown("trashpage"))flowGo("story"); } renderTree(); }
+  function binPic(t){ let h=""; const d=t.data||{}, first=l=>{ for(const c of l||[]){ const p=tpCutPic(c); if(p)return p; } return ""; };
+    if(t.kind==="cut")h=tpCutPic(d); else if(t.kind==="cuts")h=first(t.data); else if(t.kind==="scene")h=first(d.cuts); else if(t.kind==="scenes")(d.scenes||[]).some(s=>h=first((d.cutsByScene||{})[s.id])); else if(t.kind!=="scenario")h=tpCardBody(t).pic;
+    const x=document.createElement("template"); x.innerHTML=h||""; const e=x.content.querySelector("svg,img"); if(e&&e.tagName==="IMG"){ if(!e.getAttribute("src"))return ""; e.setAttribute("loading","lazy"); e.draggable=false; } return e?e.outerHTML:""; }
+  // [이름, 덧붙이는 말]
+  function binText(t){ const d=t.data||{}, no=(/S#(\d+)/.exec(t.from||"")||[])[1], sc=no?scNo(no):"", swap="지금 것과 바뀌어요";
+    if(t.kind==="cut")return [cutNo(d.number||"")+" "+(d.description||d.prompt||"설명 없음"),sc];
+    if(t.kind==="cuts")return [(sc?sc+" ":"")+"다시 만들기 전 "+cutWord()+" "+(t.data||[]).length+"개",swap];
+    if(t.kind==="scenes")return ["다시 나누기 전 장면 "+(d.scenes||[]).length+"개",swap];
+    if(t.kind==="scene")return [scNo((d.scene||{}).number||"")+" "+stripSlug((d.scene||{}).title||""),cutWord()+" "+(d.cuts||[]).length+"개"];
+    if(t.kind==="afolder")return [t.label,"파일 "+(d.items||[]).length+"개"];
+    return [scLabelText(t.label)||"(제목 없음)",""]; }
+  function binRender(){
+    const el=$("#bin"); if(!el||!bootInitDone)return; const on=!!binOn&&innerWidth>900; el.hidden=!on; if(!on){ if(binSig)el.innerHTML=binSig=""; return; }
+    const all=tpAll().sort((a,b)=>(b.ts||0)-(a.ts||0)), sig=curProjectId+"|"+tpDateLabel(Date.now())+"|"+all.map(t=>t.tid).join(); if(sig===binSig)return; binSig=sig; let day="";
+    const row=t=>{ let pic="", x=[scLabelText(t.label)||"(제목 없음)",""]; try{ pic=binPic(t); x=binText(t); }catch(_){}
+      const dt=new Date(t.ts||0), dl=tpDateLabel(t.ts), hd=dl!==day?'<p class="bin-d">'+(day=dl).replace(/^(오늘|어제) · .*/,"$1")+'</p>':"", hm=t.ts?String(dt.getHours()).padStart(2,"0")+":"+String(dt.getMinutes()).padStart(2,"0"):"", ph=t.kind==="afolder"?FP_ICON_FOLDER:t.kind==="afile"?esc((fpExt(t.label)||"파일").toUpperCase()):"글";
+      return hd+'<div class="bin-r" data-bin="'+fpA(t.tid)+'">'+(pic?'<button class="lib-t" data-bsee aria-label="크게 보기">'+pic+'</button>':'<i class="lib-t">'+ph+'</i>')+'<div><b>'+esc(x[0])+'</b><small>'+esc([/^(cuts|scenes)$/.test(t.kind)?"":tpKind(t).replace("라이브러리 ",""),x[1]||hm].filter(Boolean).join(" · "))+'</small><span><button data-bback>복원</button><button data-bm aria-haspopup="true" aria-label="메뉴">⋯</button></span></div></div>'; };
+    const old=el.querySelector(".lib-l"), top=old?old.scrollTop:0;
+    el.innerHTML='<div class="lib-h"><h2>휴지통</h2>'+(all.length?'<button class="lib-m bin-0" data-bempty>비우기</button>':"")+'<button class="lib-x" data-bx aria-label="휴지통 닫기"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>'+
+      '<div class="lib-l">'+(all.map(row).join("")||'<p class="lib-0">비어 있어요. 지운 것은 여기로 옮겨지고, 언제든 되살릴 수 있어요.</p>')+'</div><i class="lib-z"></i>';
+    libPut(el); el.querySelector(".lib-l").scrollTop=top;
+  }
+  // 되살린 것이 뒤에 보이는 화면에도 바로 나타나게
+  function binFresh(kind){
+    if(/^(cut|cuts|scene|scenes)$/.test(kind))cpClose();
+    if(mpView==="idea"){ if(kind==="idea")openBoard(); return; } if(mpView){ renderMp(); return; }
+    if(pgShown("sw")){ if(scenes.some(s=>s.id===swSceneId))renderSBBoard(); else { closeSceneWorkspace(); navGo("board"); } }
+    else if(pgShown("castpage")&&castView==="assets")renderAssets($("#cst-view")); else if(pgShown("lookpage"))renderLookPage(); else if(pgShown("planpage"))renderDash();
+    navSync();
+  }
+  function binBack(t){ if(t.kind==="idea"&&mpView==="idea")EpiBoard.close(); restoreTrash(t); binFresh(t.kind); }   // 보드가 쥐고 있던 카드 목록이 되살린 카드를 덮어쓰지 않게 먼저 닫는다
   function libRow(id){ return [...document.querySelectorAll("#lib .lib-r")].find(r=>r.dataset.lib===id); }
   function libPic(t){ const u=libTh.get(t.dataset.mid); if(u)t.innerHTML='<img src="'+u+'" alt="" draggable="false">'; return !!u; }
   function libPaintSel(){ document.querySelectorAll("#lib .lib-r").forEach(r=>{ const k=fpSel.has(r.dataset.lib); r.classList.toggle("on",k); r.setAttribute("aria-selected",k); }); }
@@ -7569,12 +7613,15 @@
       libPaintSel();
       if(!dir&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&/^(img|video|audio)$/.test(fpKind(fpGet(id))))libBig(fpGet(id));
     });
+    const bin=$("#bin"); bin.addEventListener("click",e=>{ const at=q=>e.target.closest(q), r=at("[data-bin]"), t=r&&tpAll().find(x=>x.tid===r.dataset.bin), m=at("[data-bm]");
+      if(at("[data-bx]"))binShow(false); else if(at("[data-bempty]"))tpEmpty(); else if(!t)return; else if(at("[data-bback]"))binBack(t); else if(m)nMenu(m,[["영구 삭제",()=>tpPurge(t)]]);
+      else if(at("[data-bsee]"))openLightbox(at("[data-bsee]").innerHTML); });
     // 창 옮기기(위쪽)와 크기 바꾸기(오른쪽 아래)
-    el.addEventListener("pointerdown",e=>{ const z=e.target.closest(".lib-z"), h=!z&&e.target.closest(".lib-h"); if(e.button||!z&&!h||e.target.closest("button"))return; e.preventDefault(); libPop(null);
+    [el,bin].forEach(el=>el.addEventListener("pointerdown",e=>{ const z=e.target.closest(".lib-z"), h=!z&&e.target.closest(".lib-h"); if(e.button||!z&&!h||e.target.closest("button"))return; e.preventDefault(); libPop(null);
       const q=el.getBoundingClientRect(), b=libGet().box, x0=e.clientX, y0=e.clientY; el.setPointerCapture(e.pointerId);
       const mv=v=>{ const dx=v.clientX-x0, dy=v.clientY-y0; if(z){ b.w=Math.max(240,q.width+dx); b.h=Math.max(260,q.height+dy); if(b.x==null){ b.x=q.left; b.y=q.top; } } else { b.x=q.left+dx; b.y=q.top+dy; } libPlace(); };
       const up=()=>{ el.removeEventListener("pointermove",mv); el.removeEventListener("pointerup",up); el.removeEventListener("pointercancel",up); const p=el.getBoundingClientRect(); if(b.x!=null){ b.x=p.left; b.y=p.top; } libSave(); };
-      el.addEventListener("pointermove",mv); el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up); });
+      el.addEventListener("pointermove",mv); el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up); }));
     el.addEventListener("keydown",e=>{ if(!e.target.matches(".lib-r"))return; const id=e.target.dataset.lib, dir=fpIsFolder(id), o=[...el.querySelectorAll(".lib-r")], i=o.indexOf(e.target), k=e.key; let go=true;
       if(k==="ArrowDown"||k==="ArrowUp"){ const n=o[i+(k==="ArrowDown"?1:-1)]; if(n){ n.focus(); fpSel=new Set([anchor=n.dataset.lib]); libPaintSel(); } }
       else if(k==="ArrowRight"&&dir)libToggle(id,true); else if(k==="ArrowLeft"&&dir)libToggle(id,false);
@@ -7603,7 +7650,7 @@
     window.addEventListener("drop",async e=>{ if(!mine(e)||!e.target.closest||e.target.closest("#aipanel,#lib,#filepage"))return; e.preventDefault(); e.stopPropagation();
       const t=libTarget(e.target), xy={x:e.clientX,y:e.clientY}; ctDragReset(); if(!t)return; if(t.no){ toast(t.no+".",true); return; }
       const fs=await fpAsFiles(t.ids); if(fs.length)await t.go(fs,xy); },true);
-    let wide=innerWidth>900; window.addEventListener("resize",()=>{ const w=innerWidth>900; if(w!==wide){ wide=w; renderTree(); } if(libOn())libPlace(); });
+    let wide=innerWidth>900; window.addEventListener("resize",()=>{ const w=innerWidth>900; if(w!==wide){ wide=w; renderTree(); } libPlace(); });
   })();
   /* ===== 룩 가이드 (2026-12-16) =====
      그림·영상을 만들 때 작품 전체에 공통으로 붙는 '룩'을 등록해 두는 곳. 작품마다 따로(작품 데이터 안).
@@ -8115,7 +8162,7 @@
       else if(r.pg==="trash")openTrashPage();
       else if(r.pg==="looks")openLookPage(r.l);
       else if(r.pg==="files"){ openFilePage(); if(r.f&&projectFiles.folders.some(x=>x.id===r.f)){ fpFolder=r.f; renderFilePage(); } }
-      else if(r.pg==="sw"&&r.sc&&a&&a.scenes.some(x=>x.id===r.sc))openSceneWorkspace(r.sc);
+      else if(r.pg==="sw"&&r.sc&&a&&a.scenes.some(x=>x.id===r.sc))mpRestore=()=>openSceneWorkspace(r.sc);   // 아래쪽 코드까지 다 준비된 뒤에
       else if(r.pg==="mp"&&["plan","video","board","idea"].includes(r.v))mpRestore=()=>{ vdScene=r.sc||null; openMp(r.v); };
       updateAiCtx();
     }catch(e){ console.warn("[route] 화면 복원 실패",e); try{goIndex();}catch(_){} }
@@ -8918,7 +8965,7 @@
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
     if(h+t+j!==flowHTML||!el.firstChild){ flowHTML=h+t+j; el.innerHTML=h; $("#nproj").innerHTML=t; $("#ntodo").innerHTML=j; }
     $("#ntodo").setAttribute("aria-expanded",!aiPanel.collapsed);
-    document.body.dataset.view=g3?"g3":key; $("#nrail").querySelectorAll("button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.w===key||b.dataset.w==="files"&&libOn())); const ns=/^(idea|plan|story|char|loc|prop|looks|home|trash)$/.test(key)||key==="files"&&!projectFiles.folders.length; if(ns!==document.body.classList.contains("no-side")){ document.body.classList.toggle("no-side",ns); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
+    document.body.dataset.view=g3?"g3":key; $("#nrail").querySelectorAll("button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.w===key||b.dataset.w==="files"&&libOn()||b.dataset.w==="trash"&&!!binOn&&innerWidth>900)); const ns=/^(idea|plan|story|char|loc|prop|looks|home|trash)$/.test(key)||key==="files"&&!projectFiles.folders.length; if(ns!==document.body.classList.contains("no-side")){ document.body.classList.toggle("no-side",ns); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
     renderHead(); renderLine();
   }
 
@@ -9006,7 +9053,7 @@
   });
   function workGo(k){
     if(k==="add"){ flowLeave(); addScenario(); navSync(); }
-    else if(k==="home")goAssetMenu("home"); else if(k==="files"){ if(innerWidth>900)libShow(!libOn()); else { fpFolder=null; openFilePage(); } } else if(k==="trash")openTrashPage();
+    else if(k==="home")goAssetMenu("home"); else if(k==="files"){ if(innerWidth>900)libShow(!libOn()); else { fpFolder=null; openFilePage(); } } else if(k==="trash"){ if(innerWidth>900)binShow(!binOn); else openTrashPage(); }
     else if(k==="list")goIndex(); else if(k==="set")openSettings(); else if(k==="look")EpiTheme.set(EpiTheme.get()==="light"?"dark":"light");
     else if(k==="copy")trialRecopy(); else if(k==="real")location.href="../";
   }
@@ -9280,8 +9327,8 @@
         showBusy("영상 올리는 중…"); const o=URL.createObjectURL(f); try{ const s=await vidShot(o,[0],960), d=await upReadURL(f.type===type?f:new Blob([f],{type})), mid=nid("m"); Store.setItem(FP_MEDIA+mid,d);
           if(Store.getItem(FP_MEDIA+mid)!==d){ Store.removeItem(FP_MEDIA+mid); throw new Error("저장 공간이 부족해서 넣지 못했어요"); } return {mid,w:s.w,pic:s.img}; } finally{ URL.revokeObjectURL(o); hideBusy(); } },
       real:mid=>Lazy.real(fpURL(mid)), big:c=>openLightbox('<video class="lb-av" src="'+fpURL(c.mid)+'" controls autoplay></video>'),
-      trash:cards=>{ const tid=nid("t"); trash.unshift({tid,kind:"idea",label:String(cards[0].s||cards[0].url||(cards[0].t==="vid"?"영상":"이미지")).slice(0,40)+(cards.length>1?" 외 "+(cards.length-1)+"개":""),ts:Date.now(),from:"아이디어 보드",data:{cards}}); return tid; },
-      untrash:tid=>{ trash=trash.filter(t=>t.tid!==tid); },
+      trash:cards=>{ const tid=nid("t"); trash.unshift({tid,kind:"idea",label:String(cards[0].s||cards[0].url||(cards[0].t==="vid"?"영상":"이미지")).slice(0,40)+(cards.length>1?" 외 "+(cards.length-1)+"개":""),ts:Date.now(),from:"아이디어 보드",data:{cards}}); binRender(); return tid; },
+      untrash:tid=>{ trash=trash.filter(t=>t.tid!==tid); binRender(); },
       sweep:mids=>{ persistLocal(); fpSweep([{kind:"idea",data:{cards:mids.map(mid=>({mid}))}}]); } });
   }
   function mpGrow(t){ t.style.height="auto"; t.style.height=(t.scrollHeight+2)+"px"; }
