@@ -34,9 +34,7 @@
   /* ----- 백업 ----- */
   function renderBackup() {
     saveNow();
-    var b = Store.exportBackup({ includeSecrets: false }), n = 0;
-    for (var k in b.data) n += b.data[k].length;
-    var sz = $("#bk-size"); if (sz) sz.textContent = "약 " + fmtSize(n) + " · 데이터 묶음 " + Object.keys(b.data).length + "개";
+    var b = Store.backupInfo(), sz = $("#bk-size"); if (sz) sz.textContent = "약 " + fmtSize(b.size) + " · 데이터 묶음 " + b.count + "개";
     var box = $("#bk-snaps"); if (!box) return;
     Store.listSnapshots().then(function (list) {
       if (!list.length) { box.innerHTML = '<div class="set-empty">아직 스냅샷이 없습니다.</div>'; return; }
@@ -57,9 +55,12 @@
   function exportNow() {
     saveNow();
     var inc = !!($("#bk-secrets") && $("#bk-secrets").checked);
-    download(backupName(), JSON.stringify(Store.exportBackup({ includeSecrets: inc })));
-    toast("백업 파일을 내려받았습니다.");
-    try { Store.rawSet("__lastBackupAt", String(Date.now())); Store.flush(); } catch (_) {}
+    toast("백업 파일을 만드는 중이에요…");
+    Store.exportBackup({ includeSecrets: inc }).then(function (b) {
+      download(backupName(), JSON.stringify(b));
+      toast("백업 파일을 내려받았습니다.");
+      try { Store.rawSet("__lastBackupAt", String(Date.now())); Store.flush(); } catch (_) {}
+    }).catch(function (e) { toast("백업 파일을 만들지 못했습니다: " + e.message, true); });
   }
   function importFile(file) {
     var r = new FileReader();

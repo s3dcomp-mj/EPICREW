@@ -2841,3 +2841,5 @@ html[data-theme=light] .scene .no{background:#dcdcd7;border-color:#c9c9c4;}
 .ib-note{color:var(--muted);border-top:1px solid var(--line);margin:18px 0 0;padding-top:12px;}
 @container(max-width:620px){.ib-zoom{bottom:auto;top:10px;left:10px;}}
 .sb-si-line .as-chip{white-space:nowrap;}
+/* 컷 그림(svg)을 따로 떼어 둔 것(store.js slim). 화면에 바로 그리던 때와 똑같이, 자르지 않고 다 보이게 */
+img.up-img.sv{object-fit:contain;} .rp-svgimg img.up-img.sv{object-fit:cover;} .lb-stage img.up-img.sv{width:100%;}
