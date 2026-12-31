@@ -14,7 +14,6 @@
   let projectFiles={folders:[],items:[],trash:[]}, fpFolder=null, fpView=null, fpRen=null, fpSel=new Set(), fpAnchor=null;   // 라이브러리(폴더·파일 보관함, 모든 작품 공용)
   // 룩 가이드(아래 '룩 가이드' 블록) — 작품을 불러올 때부터 쓰므로 위에 둔다
   const FP_MEDIA="epicrew_media.", FP_MAX=50*1024*1024;
-  const fpURLs={};
   const FP_KEY="epicrew_assets.v1"; projectFiles=fpLoad();   // 라이브러리 목록(공용)
   let lkView=null, lkTimer=0, lkBefore=null;
   const LK_MAX_REFS=12, LK_AI_REFS=4, LK_AI_PX=768;
@@ -1224,7 +1223,7 @@
   function persistLocal(){
     if(!projReady||!curProjectId)return;
     try{ saveActiveFromUI();
-      const str=JSON.stringify(projectPayload());
+      const str=JSON.stringify(Store.slim(projectPayload()));   // 큰 그림은 따로 떼어 두고 표시만 남긴다(store.js slim)
       if(str===lastSavedStr)return;
       Store.setItem(PDATA_PREFIX+curProjectId, str); lastSavedStr=str; tlSoon();
       const idx=loadIdx()||{active:curProjectId,items:[]};
@@ -2188,9 +2187,9 @@
     for(const pid of new Set(list.map(t=>t.projectId).filter(Boolean))){
       let d=null; if(pid===curProjectId)d=projectPayload(); else try{ d=JSON.parse(Store.getItem(PDATA_PREFIX+pid)||"null"); }catch(_){}
       if(!d)continue;
-      await Cloud.putCopy("project."+pid,JSON.stringify({...d,trash:[]},(k,v)=>k==="vers"?undefined:typeof v!=="string"?v:k==="svg"&&v.length>300?"(그림 있음)":k!=="img"&&v.startsWith("data:")?"(파일)":v));
+      await Cloud.putCopy("project."+pid,await Store.expand(JSON.stringify({...d,trash:[]},(k,v)=>k==="vers"?undefined:typeof v!=="string"?v:k==="svg"&&(v.length>300||Lazy.is(v))?"(그림 있음)":k!=="img"&&v.startsWith("data:")?"(파일)":v)));
     }
-    for(const t of list)for(const f of t.files||[]){ const m=Store.getItem(FP_MEDIA+f.mid); if(m)await Cloud.putCopy("media."+f.mid,m); }
+    for(const t of list)for(const f of t.files||[]){ const m=await Store.load(FP_MEDIA+f.mid); if(m)await Cloud.putCopy("media."+f.mid,m); }
   }
   // 전달할 때 그 이야기(문서)의 잠긴 컷 목록을 할 일에 함께 담는다 → Claude가 바꾸기 전에 사용자에게 한 번 더 확인
   function ctStampLocks(t){
@@ -3199,9 +3198,9 @@
   async function shotPrep(doc){
     doc.querySelectorAll(".key-in").forEach(i=>{ i.value="●".repeat(i.value.length); });   // API 키는 그림에 글자로 찍히지 않게 가린다
     // 크기가 적히지 않은 SVG 그림(컷 그림)은 일부만 확대돼 찍힌다 → 보통 그림으로
-    await Promise.all([...doc.querySelectorAll('img[src^="data:image/svg"]')].map(async im=>{
+    await Promise.all([...doc.querySelectorAll('img[src^="data:image/svg"],img.sv')].map(async im=>{
       try{
-        const o=new Image(); o.src=im.src; await o.decode(); if(!o.naturalWidth)return;
+        const o=new Image(); o.src=await Lazy.real(im.src); await o.decode(); if(!o.naturalWidth)return;
         const k=1280/Math.max(o.naturalWidth,o.naturalHeight), c=document.createElement("canvas");
         c.width=Math.max(1,Math.round(o.naturalWidth*k)); c.height=Math.max(1,Math.round(o.naturalHeight*k));
         c.getContext("2d").drawImage(o,0,0,c.width,c.height);
@@ -5284,7 +5283,7 @@
       output:"JSON 객체 {\"img\": \"data:image/jpeg;base64,…\", \"prompt\": \"실제로 쓴 영어 프롬프트\", \"site\": \"만든 곳·모델(예: Higgsfield seedream)\"} — 여러 장이면 {\"imgs\": [ {…}, {…} ]}"});
   }
   function aeSmall(src,max){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ let w=im.width,h=im.height; const s=Math.min(1,max/Math.max(w,h)); w=Math.round(w*s); h=Math.round(h*s);
-    const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(im,0,0,w,h); res(cv.toDataURL("image/jpeg",0.85)); }; im.onerror=rej; im.src=src; }); }
+    const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(im,0,0,w,h); res(cv.toDataURL("image/jpeg",0.85)); }; im.onerror=rej; Lazy.real(src).then(u=>{ im.src=u; }); }); }
   function applyAssetImgTask(t){
     const r=t.result||{}, list=(Array.isArray(r.imgs)?r.imgs:[r]).filter(z=>z&&/^data:image\//.test(String(z.img||"")));
     if(!list.length)throw new Error("Claude가 보낸 그림이 없어요.");
@@ -5915,7 +5914,7 @@
   function upSrcLabel(v){ const s=(v&&v.src&&v.src.site)||""; return s||"올린 그림"; }
   function upFmtBytes(n){ return n>=1048576?(n/1048576).toFixed(n>=10485760?0:1)+"MB":Math.max(1,Math.round(n/1024))+"KB"; }
   function upReadURL(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsDataURL(file); }); }
-  function upLoadImg(url){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error("열 수 없는 그림")); im.src=url; }); }
+  function upLoadImg(url){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error("열 수 없는 그림")); Lazy.real(url).then(u=>{ im.src=u; }); }); }
   function upURLBytes(u){ const i=u.indexOf(","); return Math.round((u.length-i-1)*3/4); }
   async function upPrepare(file){
     const it={name:file.name||"그림",bytes0:file.size,prompt:"",cutIdx:0};
@@ -6151,11 +6150,12 @@
   function lbDate(ts){ if(!ts||ts<946684800000)return ""; const d=new Date(ts); if(isNaN(d))return ""; const p=n=>String(n).padStart(2,"0");
     return d.getFullYear()+"."+p(d.getMonth()+1)+"."+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes()); }
   function lbBytes(ver){ const s=ver&&ver.src; if(s&&s.bytes)return s.bytes;
+    const z=/epicrew_pic\.[0-9a-z]+-(\d+)-/.exec(String(ver&&ver.svg||"")); if(z)return +z[1];
     const m=String(ver&&ver.svg||"").match(/src="data:[^;"]+;base64,([^"]+)"/); if(m)return Math.round(m[1].length*3/4);
     try{ return new Blob([String(ver&&ver.svg||"")]).size; }catch(_){ return 0; } }
   function renderLbInfo(side,info){ if(info.lib){ libInfo(side,info); return; }
     const v=info.ver||{}, c=info.cut||{}, s=v.src||{};
-    const isUp=v.by==="upload", isImg=/<img\b/i.test(String(v.svg||""));
+    const isUp=v.by==="upload", pk=/epicrew_pic\.[0-9a-z-]+-([a-z0-9]+)"/.exec(String(v.svg||"")), isImg=/<img\b/i.test(String(v.svg||""))&&!(pk&&pk[1]==="svg");
     const where=isUp?(s.site||"직접 올린 그림"):(v.by==="claude"?"Claude (할 일 목록)":"Claude (API)");
     const model=v.model||s.model||"";
     const verPrompt=String(v.prompt||"").trim(), cutPrompt=String(c.imgPrompt||"").trim();
@@ -6173,7 +6173,7 @@
         row("화면비","",'lbi-ratio')+
         row("파일 크기",bytes?upFmtBytes(bytes):"")+
         (isUp&&s.file?row("파일 이름",s.file):"")+
-        row("형식",isImg?((String(v.svg).match(/data:image\/(\w+)/)||[])[1]||"이미지").toUpperCase():"SVG (스케치)")+
+        row("형식",isImg?(pk?pk[1]:(String(v.svg).match(/data:image\/(\w+)/)||[])[1]||"이미지").toUpperCase():"SVG (스케치)")+
       '</div>'+
       '<div class="lbi-ph"><span>프롬프트</span>'+(prompt?'<button class="lbi-copy" id="lbi-copy">복사</button>':'')+'</div>'+
       (prompt?'<div class="lbi-note">'+(verPrompt?"이 그림을 만들 때 쓴 프롬프트":"이 그림엔 기록된 프롬프트가 없어 컷의 프롬프트를 보여 줘요")+'</div><div class="lbi-prompt">'+apHTML(prompt)+'</div>'
@@ -6183,7 +6183,7 @@
     const setRes=(w,h,note)=>{ const r=$("#lbi-res"), a=$("#lbi-ratio"); if(r)r.textContent=(w&&h)?(w+" × "+h+(note||"")):"—"; if(a)a.textContent=(w&&h)?lbRatio(w,h):"—"; };
     if(s.w&&s.h){ setRes(s.w,s.h); return; }
     const st=$("#lb-stage"), im=st&&st.querySelector("img"), sv=st&&st.querySelector("svg");
-    if(im){ const done=()=>setRes(im.naturalWidth,im.naturalHeight); if(im.complete&&im.naturalWidth)done(); else im.addEventListener("load",done,{once:true}); }
+    if(im)Lazy.size(im,(w,h)=>setRes(w,h,isImg?"":" (벡터)"));
     else if(sv){ const vb=sv.viewBox&&sv.viewBox.baseVal; if(vb&&vb.width)setRes(Math.round(vb.width),Math.round(vb.height)," (벡터)"); else setRes(0,0); }
     else setRes(0,0);
   }
@@ -6876,7 +6876,7 @@
        선택된 것의 이름을 한 번 더 클릭하거나 F2 = 이름 바꾸기, Delete = 지우기, 카드를 끌어 폴더·경로에 놓기 = 옮기기,
        오른쪽 할 일 목록에 놓기 = 그 파일을 첨부한 요청(note, target "files"). 크게 보기에서 ←/→ = 이전·다음 파일.
      - 화면은 팝업이 아니라 본문 자리(#filepage)에 열린다. 할 일 목록을 가리지 않는다. */
-  // FP_MEDIA·FP_MAX·fpURLs·FP_KEY는 맨 위(룩 가이드도 씀)
+  // FP_MEDIA·FP_MAX·FP_KEY는 맨 위(룩 가이드도 씀)
   function fpNorm(d){
     d=(d&&typeof d==="object")?d:{};
     const folders=(Array.isArray(d.folders)?d.folders:[]).filter(x=>x&&x.id).map(x=>({id:x.id,name:String(x.name||"폴더"),parent:x.parent||null,ts:x.ts||0}));
@@ -6924,13 +6924,8 @@
     if(t==="application/pdf")return "pdf";
     if(t.indexOf("text/")===0||t==="application/json")return "text";
     return "other"; }
-  function fpURL(mid){
-    if(fpURLs[mid])return fpURLs[mid];
-    const d=Store.getItem(FP_MEDIA+mid)||""; const i=d.indexOf(","); if(!d||i<0)return "";
-    try{ const type=d.slice(5,i).split(";")[0]||"application/octet-stream", bin=atob(d.slice(i+1)), a=new Uint8Array(bin.length);
-      for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);
-      return (fpURLs[mid]=URL.createObjectURL(new Blob([a],{type}))); }catch(_){ return ""; }
-  }
+  // 화면에 넣을 주소. 아직 읽지 않은 파일이면 표시만 주고, 화면에 보일 때 js/lazy.js가 원본으로 바꾼다. 내용이 바로 필요하면 await Lazy.real(fpURL(mid)).
+  function fpURL(mid){ return mid?Lazy.url(FP_MEDIA+mid):""; }
   function fpSubFolders(p){ return projectFiles.folders.filter(f=>(f.parent||null)===(p||null)).sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true})); }
   function fpFiles(p){ return projectFiles.items.filter(f=>(f.folder||null)===(p||null)).sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true})); }
   function fpDesc(id){ const out=[id]; for(let i=0;i<out.length;i++)projectFiles.folders.forEach(f=>{ if(f.parent===out[i])out.push(f.id); }); return out; }
@@ -7043,7 +7038,7 @@
     const out=[];
     for(const id of ids){ const x=projectFiles.items.find(i=>i.id===id); if(!x)continue;
       const u=fpURL(x.mid); if(!u){ toast("‘"+x.name+"’ 파일 내용을 찾지 못했어요. 라이브러리에서 다시 올려 주세요.",true); continue; }
-      try{ const b=await (await fetch(u)).blob(); out.push(new File([b],x.name,{type:x.type||b.type,lastModified:x.ts||Date.now()})); }
+      try{ const b=await (await fetch(await Lazy.real(u))).blob(); out.push(new File([b],x.name,{type:x.type||b.type,lastModified:x.ts||Date.now()})); }
       catch(_){ toast("‘"+x.name+"’ 파일을 열지 못했어요.",true); } }
     return out;
   }
@@ -7130,8 +7125,8 @@
     else if(k==="video")stage='<video src="'+u+'" controls></video>';
     else if(k==="audio")stage='<audio src="'+u+'" controls></audio>';
     else if(k==="pdf")stage='<iframe src="'+u+'" title="'+fpA(x.name)+'"></iframe>';
-    else if(k==="text"){ let t=""; try{ const d=Store.getItem(FP_MEDIA+x.mid)||""; const b=atob(d.slice(d.indexOf(",")+1).slice(0,400000)); t=new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))); }catch(_){}
-      stage='<pre class="fp-text">'+esc(t)+'</pre>'; }
+    else if(k==="text"){ Store.load(FP_MEDIA+x.mid).then(d=>{ d=d||""; const b=atob(d.slice(d.indexOf(",")+1).slice(0,400000)), el=[...document.querySelectorAll(".fp-text")].find(e=>e.dataset.mid===x.mid); if(el)el.textContent=new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))); }).catch(()=>{});
+      stage='<pre class="fp-text" data-mid="'+fpA(x.mid)+'"></pre>'; }
     else stage='<div class="fp-nopv"><span class="fp-ext big">'+esc((fpExt(x.name)||"파일").toUpperCase())+'</span>이 파일은 여기서 미리 볼 수 없어요. ‘내려받기’로 열어 보세요.</div>';
     const sib=fpFiles(x.folder), i=sib.findIndex(z=>z.id===x.id);
     const when=x.ts?new Date(x.ts):null, date=when?when.getFullYear()+'.'+String(when.getMonth()+1).padStart(2,"0")+'.'+String(when.getDate()).padStart(2,"0"):"";
@@ -7287,7 +7282,7 @@
       if(t.kind==="look")["refs","tests"].forEach(k=>((t.data.look||{})[k]||[]).forEach(z=>mids.push(z.mid))); });
     if(!mids.length)return;
     const str=JSON.stringify(projectPayload())+JSON.stringify(projectFiles);
-    mids.forEach(m=>{ if(m&&str.indexOf('"mid":"'+m+'"')<0){ Store.removeItem(FP_MEDIA+m); if(fpURLs[m]){ URL.revokeObjectURL(fpURLs[m]); delete fpURLs[m]; } } });
+    mids.forEach(m=>{ if(m&&str.indexOf('"mid":"'+m+'"')<0){ Store.removeItem(FP_MEDIA+m); Lazy.drop(FP_MEDIA+m); } });
   }
   function fpTrashBody(t){
     const parts=String(t.from||"라이브러리").replace(/^스토리지/,"라이브러리").split(" › ");
@@ -7489,7 +7484,7 @@
   async function libPump(){
     if(libBusy)return; libBusy=true;
     while(libQ.length){ const mid=libQ.shift(), x=projectFiles.items.find(i=>i.mid===mid), k=x&&fpKind(x); if(libTh.has(mid)||k!=="img"&&k!=="video")continue;
-      const u=fpURL(mid); if(!u)continue; let out="";
+      const u=await Lazy.real(fpURL(mid)); if(!u)continue; let out="";
       const draw=(im,w,h)=>{ const c=document.createElement("canvas"), z=Math.min(1,Math.max(128/w,88/h)); c.width=Math.max(1,Math.round(w*z)); c.height=Math.max(1,Math.round(h*z)); const g=c.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/webp",.82); };
       try{
         if(k==="img"){ const im=new Image(); im.src=u; await im.decode(); out=draw(im,im.naturalWidth||128,im.naturalHeight||88); }
@@ -7527,9 +7522,9 @@
     side.innerHTML='<div class="lbi-title">'+esc(x.name)+'</div><div class="lbi-sec">'+row("폴더",["라이브러리"].concat(fpPath(x.folder).map(f=>f.name)).join(" › "))+row("올린 날짜",lbDate(x.ts))+(k==="audio"?"":row("해상도","","lbi-res")+row("화면비","","lbi-ratio"))+row("파일 크기",fpSize(x.size))+row("형식",(fpExt(x.name)||k).toUpperCase())+'</div><button class="nb sm" data-lbdl>내려받기</button>';
     side.querySelector("[data-lbdl]").onclick=()=>libSaveAs(x); fpSel=new Set([x.id]); libPaintSel();
     const m=$("#lb-stage").querySelector("img,video"), put=()=>{ const w=m.naturalWidth||m.videoWidth, h=m.naturalHeight||m.videoHeight; if(!m.isConnected||!w)return; $("#lbi-res").textContent=w+" × "+h; $("#lbi-ratio").textContent=lbRatio(w,h); };
-    if(m){ put(); m.addEventListener(m.tagName==="IMG"?"load":"loadedmetadata",put,{once:true}); }
+    if(m&&m.tagName==="IMG")Lazy.size(m,put); else if(m){ put(); m.addEventListener("loadedmetadata",put); }
   }
-  function libSaveAs(x){ const u=fpURL(x.mid); if(!u)return; const a=document.createElement("a"); a.href=u; a.download=x.name; a.click(); }
+  async function libSaveAs(x){ const u=await Lazy.real(fpURL(x.mid)); if(!u)return; const a=document.createElement("a"); a.href=u; a.download=x.name; a.click(); }
   function libRename(id){ fpRen=id; libRender(); }
   function libCanMove(ids,to){ to=to||null; return ids.some(id=>{ const x=fpGet(id); return x&&(fpIsFolder(id)?x.parent||null:x.folder||null)!==to&&!(to&&fpIsFolder(id)&&fpDesc(id).includes(to)); }); }
   /* 끌던 라이브러리 파일을 놓을 수 있는 곳. {el 표시할 칸, t 안내, go(파일들) 넣기} / 종류가 안 맞으면 no */
@@ -7684,7 +7679,7 @@
       im.onload=()=>{ try{ const k=Math.min(1,LK_AI_PX/Math.max(im.naturalWidth||1,im.naturalHeight||1)), w=Math.max(1,Math.round(im.naturalWidth*k)), h=Math.max(1,Math.round(im.naturalHeight*k));
         const cv=document.createElement("canvas"); cv.width=w; cv.height=h; const g=cv.getContext("2d"); g.fillStyle="#000"; g.fillRect(0,0,w,h); g.drawImage(im,0,0,w,h);
         res(lkAiCache[mid]=cv.toDataURL("image/jpeg",0.85)); }catch(_){ res(""); } };
-      im.onerror=()=>res(""); im.src=u; });
+      im.onerror=()=>res(""); Lazy.real(u).then(z=>{ im.src=z; }); });
   }
   async function lookRefsForAI(){ const l=curLook(); if(!l||!(l.refs||[]).length)return [];
     const out=[]; for(const r of l.refs.slice(0,LK_AI_REFS)){ const d=await lkSmall(r.mid); if(d)out.push(d); } return out; }
@@ -7766,13 +7761,14 @@
         '<div class="fp-meta"><span class="fp-name" title="'+fpA(l.name)+'">'+esc(l.name||"룩")+'</span><span class="fp-sub lk-from" title="'+fpA(g.title)+'">'+esc(g.title)+'</span><span class="fp-sub lk-desc">'+(d?esc(d):'설명 없음')+'</span></div></div>'; }));
     return h?'<div class="lk-others"><div class="lk-others-t">다른 작품에서 만든 룩 <span>누르면 이 작품에 복사돼요. 고쳐도 원래 작품의 룩은 그대로예요.</span></div><div class="fp-grid lk-grid">'+h+'</div></div>':'';
   }
-  function lkCopyFrom(pid,id){
-    const g=lkOtherLooks().find(x=>x.pid===pid), o=g&&g.looks.find(x=>x.id===id); if(!o)return;
+  async function lkCopyFrom(pid,id){
+    const g=lkOtherLooks().find(x=>x.pid===pid), o=g&&g.looks.find(x=>x.id===id), at=curProjectId; if(!o||lkCopyFrom.busy)return;
+    lkCopyFrom.busy=true; const got={}; try{ for(const r of (Array.isArray(o.refs)?o.refs:[]).slice(0,LK_MAX_REFS))if(r&&r.mid)got[r.mid]=await Store.load(FP_MEDIA+r.mid); }finally{ lkCopyFrom.busy=false; } if(at!==curProjectId)return;
     const before=lookSig(), l={id:nid("lk"),name:String(o.name||"룩").slice(0,80),desc:"",avoid:String(o.avoid||""),refs:[],ts:Date.now()};
     lkSetParts(l,(o.parts&&typeof o.parts==="object")?o.parts:lkPartsFromDesc(o.desc));
     if(String(o.en||"").trim()){ l.en=String(o.en); l.enSig=String(o.enSig||""); }   // 영문 고정 문장은 그때의 지문 그대로(원래 '한글 바뀜' 상태도 같이 옮김)
     let miss=0;
-    (Array.isArray(o.refs)?o.refs:[]).slice(0,LK_MAX_REFS).forEach(r=>{ const data=r&&r.mid?String(Store.getItem(FP_MEDIA+r.mid)||""):""; if(!data){ miss++; return; }
+    (Array.isArray(o.refs)?o.refs:[]).slice(0,LK_MAX_REFS).forEach(r=>{ const data=r&&r.mid?String(got[r.mid]||""):""; if(!data){ miss++; return; }
       const mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data){ miss++; return; }
       l.refs.push({id:nid("lr"),mid,name:String(r.name||"image"),type:String(r.type||data.slice(5,data.indexOf(";"))),size:r.size||Math.round((data.length-data.indexOf(",")-1)*0.75)}); });
     projectMeta.looks.push(l); if(!projectMeta.lookId)projectMeta.lookId=l.id;
@@ -7782,7 +7778,7 @@
   /* --- 색상표: 참고 이미지마다 대표 색 띠 ---
      그림에서 그때그때 뽑는다(js/palette.js). 작품 데이터에는 저장하지 않고, 화면이 열려 있는 동안만 기억한다. */
   const lkPals={};
-  async function lkPalOf(mid){ if(lkPals[mid])return lkPals[mid]; const u=fpURL(mid); if(!u||!window.EpiPalette)return null;
+  async function lkPalOf(mid){ if(lkPals[mid])return lkPals[mid]; const u=await Lazy.real(fpURL(mid)); if(!u||!window.EpiPalette)return null;
     const p=await EpiPalette.read(u); if(p)lkPals[mid]=p; return p; }
   function lkPalHTML(p){ return p?p.colors.map(c=>'<i style="background:'+c.hex+'" title="'+c.hex+'"></i>').join(""):""; }
   async function lkPalPaint(){
@@ -8012,10 +8008,10 @@
         '<div class="tp-meta">'+esc(String(l.desc||"").trim().slice(0,120)||"설명 없음")+(String(l.avoid||"").trim()?' · 피할 것: '+esc(String(l.avoid).trim().slice(0,60)):'')+((l.refs||[]).length?' · 참고 이미지 '+l.refs.length+'장':'')+'</div>' };
   }
   // 파일로 내보내기·가져오기: {kind:"epicrew-look",version:1,name,desc,parts:{light,camera,color,texture,people,tone,dof,etc},avoid,en(영문 고정 문장),refs:[{name,type,data}]} (parts 없는 옛 파일은 desc를 '그 밖에'로)  (avoid가 없는 옛 파일도 그대로 읽힘)
-  function lkExport(id){
+  async function lkExport(id){
     const l=projectMeta.looks.find(x=>x.id===id); if(!l)return; lkFlush();
     const obj={kind:"epicrew-look",version:1,app:"EPICREW",name:l.name,desc:l.desc,parts:lkParts(l),avoid:l.avoid||"",en:String(l.en||""),
-      refs:(l.refs||[]).map(r=>({name:r.name,type:r.type,data:Store.getItem(FP_MEDIA+r.mid)||""})).filter(r=>r.data)};
+      refs:(await Promise.all((l.refs||[]).map(async r=>({name:r.name,type:r.type,data:await Store.load(FP_MEDIA+r.mid)||""})))).filter(r=>r.data)};
     const blob=new Blob([JSON.stringify(obj)],{type:"application/json"}), a=document.createElement("a");
     const d=new Date(), ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
     a.href=URL.createObjectURL(blob); a.download="epicrew-look-"+ymd+".json"; document.body.appendChild(a); a.click();
@@ -8232,7 +8228,7 @@
   }
   // 자동 맞춤이 켜져 있으면 스토리보드 변화를 잠깐마다 살펴 바로 반영(저장 없이 바뀌는 컷 길이·순서도 따라가게)
   function tlWatchSig(a){
-    const pk=p=>p?((p.versions||[]).length+"."+((repVer(p)||{}).svg||"").length):"";
+    const pk=p=>p?((p.versions||[]).length+"."+((repVer(p)||{}).svg||"").length+((repVer(p)||{}).svg||"").slice(-60)):"";
     return a.scenes.map(sc=>sc.id+"("+(a.cutsByScene[sc.id]||[]).map(c=>(c.tid||"")+":"+(c.off?"x":"")+(c.duration||"")+":"+
       (c.description||"").length+":"+(c.dialogue||"").length+":"+pk(c.pipe&&c.pipe.image)+":"+pk(c.pipe&&c.pipe.storyboard)).join(",")+")").join("|")+
       "#"+a.timeline.map(it=>it.id).join(",");
@@ -8338,8 +8334,8 @@
   /* ----- 소리 파형: 파일을 한 번 풀어 0.01초마다 가장 큰 소리 크기를 기억해 두고(메모리만), 소리 클립 안에 그린다 ----- */
   var tlPeaks={}, tlPeakBusy={}, tlACtx=null, TL_PEAK_HZ=100;
   function tlPeakLoad(mid){
-    if(tlPeaks[mid]||tlPeakBusy[mid])return; const url=tlSndURL(mid); if(!url)return; tlPeakBusy[mid]=1;
-    (async()=>{ try{
+    if(tlPeaks[mid]||tlPeakBusy[mid]||!Store.has(TL_MEDIA_PREFIX+mid))return; tlPeakBusy[mid]=1;
+    (async()=>{ try{ const url=await tlSndLoad(mid); if(!url)return;
       const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; if(!tlACtx)tlACtx=new AC();
       const buf=await (await fetch(url)).arrayBuffer();
       const ab=await new Promise((res,rej)=>{ const p=tlACtx.decodeAudioData(buf,res,rej); if(p&&p.then)p.then(res,rej); });
@@ -8451,15 +8447,9 @@
   }
   /* ----- 소리 줄 ----- */
   function tlMediaIdsIn(str){ const out=[], re=/"mid":"([^"\\]+)"/g; let m; while((m=re.exec(String(str||""))))out.push(m[1]); return out; }
-  // 저장된 data:audio → 재생용 blob 주소(한 번만 만든다). 파일이 없으면 ""
-  function tlSndURL(mid){
-    if(tlMediaURL[mid]!=null)return tlMediaURL[mid];
-    const d=Store.getItem(TL_MEDIA_PREFIX+mid)||""; let url="";
-    const m=/^data:([^;,]+);base64,/.exec(d);
-    if(m){ try{ const bin=atob(d.slice(m[0].length)), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-      url=URL.createObjectURL(new Blob([u8],{type:m[1]})); }catch(e){ console.warn("[타임라인] 소리 읽기 실패",e); } }
-    if(url)tlMediaURL[mid]=url; return url;
-  }
+  // 재생용 blob 주소. 타임라인에 소리가 보이면 파형을 그리느라 먼저 읽힌다. 아직이면 ""를 주고 읽기 시작한다(재생 중이면 읽히는 대로 이어서 난다).
+  function tlSndLoad(mid){ return tlMediaURL[mid]?Promise.resolve(tlMediaURL[mid]):Lazy.real(Lazy.url(TL_MEDIA_PREFIX+mid)).then(u=>{ if(u&&!tlMediaURL[mid])tlMediaURL[mid]=u; return tlMediaURL[mid]||""; }); }
+  function tlSndURL(mid){ if(!tlMediaURL[mid])tlSndLoad(mid); return tlMediaURL[mid]||""; }
   function tlSndEl(x){
     let el=tlAud[x.id]; if(el&&el._mid===x.mid)return el;
     if(el){ try{ el.pause(); }catch(_){} }
@@ -8502,7 +8492,7 @@
     let h='';
     if(!list.length) h='<div class="tl-snd-empty">♪ 노래·대사 같은 소리 파일을 여기로 끌어다 놓으세요</div>';
     list.forEach((x,i)=>{
-      const miss=!Store.getItem(TL_MEDIA_PREFIX+x.mid), li=x.lane|0;
+      const miss=!Store.has(TL_MEDIA_PREFIX+x.mid), li=x.lane|0;
       h+='<div class="tl-sc'+(i%2?" alt":"")+(miss?" miss":"")+(tlSndSel===x.id?" sel":"")+'" data-snd="'+esc(x.id)+'" style="left:'+((+x.start||0)*pps)+'px;width:'+Math.max(6,(+x.dur||0)*pps)+'px;top:'+rt(Math.min(li,n-1))+'px;height:'+g.ah[Math.min(li,n-1)]+'px" title="'+esc(x.name||"소리")+' · '+tlFmt(+x.start||0)+'부터 '+(Math.round((+x.dur||0)*10)/10)+'초'+(miss?" (파일을 찾을 수 없어요)":"")+'">'+
         '<em>♪</em><span>'+esc(x.name||"소리")+(miss?" (파일 없음)":"")+'</span>'+
         '<button class="tl-x" data-sndx="'+esc(x.id)+'" title="소리 빼기">×</button></div>';
@@ -8556,7 +8546,7 @@
     // 다른 곳(다른 이야기·휴지통)에서 같은 파일을 쓰지 않으면 파일도 지운다
     if(!tlMediaIdsIn(JSON.stringify(projectPayload())).includes(x.mid)){
       Store.removeItem(TL_MEDIA_PREFIX+x.mid);
-      if(tlMediaURL[x.mid]){ URL.revokeObjectURL(tlMediaURL[x.mid]); delete tlMediaURL[x.mid]; }
+      if(tlMediaURL[x.mid]){ URL.revokeObjectURL(tlMediaURL[x.mid]); delete tlMediaURL[x.mid]; } Lazy.drop(TL_MEDIA_PREFIX+x.mid);
     }
     tlRender();
   }
@@ -9049,7 +9039,7 @@
       vgOrder(vgGet(sc,a),a).filter(n=>vgInFin(n,a)).forEach(n=>{ const cs=vgCuts(n,a), v=vgCur(n), url=v?fpURL(v.mid):""; if(url)L.push({url,c:cs[0],sc,d:vgSec(cs)}); else cs.forEach(c=>L.push({c,sc,d:vdDur(c)})); }); });
     if(!L.length)return; document.querySelectorAll("video").forEach(v=>v.pause()); const tot=L.reduce((s,k)=>s+k.d,0); let gone=0; O.hidden=false;
     O.innerHTML='<div class="npm"></div><p></p><div class="nbar"><i></i></div><button class="nb" data-stop="1">닫기</button>'; const run=linePlay.run={}, bar=O.querySelector(".nbar i");
-    const step=i=>{ if(linePlay.run!==run||!O.firstChild)return; const k=L[i]; if(!k){ O.innerHTML=""; O.hidden=true; return; }
+    const step=async i=>{ if(linePlay.run!==run||!O.firstChild)return; const k=L[i]; if(k&&k.url){ k.url=await Lazy.real(k.url); if(linePlay.run!==run||!O.firstChild)return; } if(L[i+1]&&L[i+1].url)Lazy.real(L[i+1].url); if(!k){ O.innerHTML=""; O.hidden=true; return; }
       const next=()=>{ gone+=k.d; step(i+1); }, wait=()=>{ lineT=setTimeout(next,k.d*1000); };
       O.querySelector(".npm").innerHTML=k.url?'<video src="'+k.url+'" autoplay playsinline></video>':vdPicHTML(k.c); O.querySelector("p").textContent=scNo(k.sc.number)+" "+cutNo(k.c.number)+(k.url?"":" · "+(k.c.description||""));
       bar.style.transition="none"; bar.style.width=gone/tot*100+"%"; bar.offsetWidth; bar.style.transition="width "+k.d+"s linear"; bar.style.width=(gone+k.d)/tot*100+"%";
@@ -9384,12 +9374,12 @@
       if(fpExt(f.name)!=="glb"){ toast("블렌더 파일은 .glb만 넣을 수 있어요. 블렌더에서 ‘파일 › 내보내기 › glTF 2.0’으로 저장해 주세요.",true); return res(null); }
       if(f.size>FP_MAX){ toast("‘"+f.name+"’은 50MB보다 커요. 그림(텍스처) 크기를 줄여서 다시 내보내 주세요.",true); return res(null); }
       try{ showBusy("블렌더 파일을 여는 중…"); const data=await upReadURL(new Blob([f],{type:"model/gltf-binary"})); if(g3!==m)return res(null);
-        const have=new Set(); scenarios.forEach(d=>Object.values(d.cutsByScene||{}).forEach(a=>(a||[]).forEach(c=>g3Sets(c.pv&&c.pv.data).forEach(i=>have.add(i.mid))))); let mid=[...have].find(k=>Store.getItem(FP_MEDIA+k)===data);
+        const have=new Set(); scenarios.forEach(d=>Object.values(d.cutsByScene||{}).forEach(a=>(a||[]).forEach(c=>g3Sets(c.pv&&c.pv.data).forEach(i=>have.add(i.mid))))); let mid=""; for(const k of have)if(await Store.load(FP_MEDIA+k)===data){ mid=k; break; } if(g3!==m)return res(null);
         if(!mid){ mid=nid("m"); Store.setItem(FP_MEDIA+mid,data); if(Store.getItem(FP_MEDIA+mid)!==data)throw new Error("저장 공간이 부족해서 이 파일을 저장하지 못했어요."); }
         m.sets.add(mid); res({mid,name:f.name}); }
       catch(e){ toast((e&&e.message)||"파일을 읽지 못했어요.",true); res(null); } finally{ hideBusy(); } };
     pickFiles(fi); }); }
-  async function g3Load(mid){ const u=fpURL(mid); if(!u)throw new Error("파일이 아직 이 기기에 없어요. 동기화가 끝난 뒤 다시 열어 주세요."); return (await fetch(u)).arrayBuffer(); }
+  async function g3Load(mid){ const u=fpURL(mid); if(!u)throw new Error("파일이 아직 이 기기에 없어요. 동기화가 끝난 뒤 다시 열어 주세요."); return (await fetch(await Lazy.real(u))).arrayBuffer(); }
   // board = 스토리보드에서 열었을 때 그 장면 id(닫으면 스토리보드로 돌아간다)
   async function g3Open(cid,board){
     const sid=board||vdScene, pid=curProjectId; if(!(await g3Lib()))return;
@@ -9408,7 +9398,7 @@
   async function g3Match(src,men,all,sc,say,said){
     if(!window.PvMatch){ await loadScript("js/match.js"); if(!window.PvMatch)throw new Error("인터넷 연결을 확인하고 다시 눌러 주세요."); }
     if(!g3Match.on)say("준비하는 중… (처음 한 번)"); const M=await PvMatch.load(); g3Match.on=true; say("맞추는 중…");
-    const pic=async u=>{ const i=new Image(); i.src=u; await i.decode(); return i; }, ratio=frameAspect(sc).r, named=men.map(m=>m.name).filter(Boolean), pool=[...new Set(named.concat(all))];
+    const pic=async u=>{ const i=new Image(); i.src=await Lazy.real(u); await i.decode(); return i; }, ratio=frameAspect(sc).r, named=men.map(m=>m.name).filter(Boolean), pool=[...new Set(named.concat(all))];
     const im=await pic(src), P=await M.people(im,{ratio,max:Math.max(1,pool.length||6)}); if(!P.length)throw new Error("그림에서 사람을 찾지 못했어요. 사람이 보이는 그림에서만 맞출 수 있어요.");
     let cand=said&&said.length&&P.length<=said.length?said:P.length<=new Set(named).size?[...new Set(named)]:pool, who=null;
     if(cand.length>1){ const looks=[]; for(const n of cand){ const a=assetMatch(assetList("char"),n), u=a&&a.img; let l=null; if(u){ l=g3Looks.get(u); if(l===undefined){ try{ const q=(await M.people(await pic(u),{max:3})).map(p=>p.look).filter(Boolean); l=q.length?[0,1,2].map(k=>q.map(v=>v[k]).sort((a,b)=>a-b)[q.length>>1]):null; }catch(e){ l=null; } g3Looks.set(u,l); } } looks.push(l); } who=PvMatch.names(P,looks); }
@@ -9673,7 +9663,7 @@
     for(const o of apUsed(sc,n.text))await add(o.x.img,o.k+" "+o.n+" 시트");
     const g3l=vgCams(n,list), g3t=[]; for(const c of g3l)g3t.push(await g3Lines(c,add,()=>refs.length));
     const eg=one&&hasP(list[0])?n.end:null, em=eg&&!eg.mid&&(eg.text||"").trim(); let et="";   // 끝 그림: 있으면 함께 보내고, 글만 있으면 Claude가 먼저 만든다
-    if(eg&&eg.mid)await add(Store.getItem(FP_MEDIA+eg.mid),"끝 그림(영상의 마지막 화면)"); const en=eg&&eg.mid?refs.length:0;
+    if(eg&&eg.mid)await add(fpURL(eg.mid),"끝 그림(영상의 마지막 화면)"); const en=eg&&eg.mid?refs.length:0;
     if(en||em)et="\n\n[끝 그림] "+(en?"영상의 첫 프레임 = 참고 그림 1, 마지막 프레임 = 참고 그림 "+en+".":"아직 그림이 없다. 영상을 만들기 전에 끝 그림부터 만든다: "+VE_MAKE+" 첫 프레임 = 참고 그림 1, 마지막 프레임 = 만든 끝 그림. 만든 끝 그림은 결과의 end에도 넣는다.")+
       ((eg.text||"").trim()?"\n마지막 모습: "+eg.text.trim():"")+"\n시작·끝 프레임을 따로 받는 영상 모델(start_image·end_image)로 만들고, 프롬프트에는 그 사이의 동작을 적는다(one continuous take, no cuts). 다 만들면 마지막 화면이 끝 그림과 맞는지, 중간에 배경이 튀지 않는지 확인한다. 모델이 시작·끝 프레임과 시트를 함께 받지 못하면 시트는 빼도 된다."+
       (g3l.length?" 모델이 3D 가이드 영상과 끝 그림을 함께 받지 못하면 끝 그림은 참고 그림으로 넣고, 그렇게 했다고 reply에 적는다.":"");
@@ -9725,7 +9715,7 @@
     document.querySelectorAll(".vs video").forEach(v=>v.pause());
     const run=vdPlay={t:0}; p.hidden=false;
     p.innerHTML='<div class="vd-pm"></div><span class="vd-pl"></span><button class="vd-px" data-vplay="1">✕ 닫기</button>';
-    const step=i=>{ if(vdPlay!==run)return; const k=list[i]; if(!k){ vdStop(); return; }
+    const step=async i=>{ if(vdPlay!==run)return; const k=list[i]; if(k&&k.url){ k.url=await Lazy.real(k.url); if(vdPlay!==run)return; } if(list[i+1]&&list[i+1].url)Lazy.real(list[i+1].url); if(!k){ vdStop(); return; }
       const wait=()=>{ run.t=setTimeout(()=>step(i+1),k.d*1000); };
       p.firstChild.innerHTML=k.url?'<video src="'+k.url+'" autoplay playsinline></video>':vdPicHTML(k.c); p.children[1].textContent=k.t+"  "+(i+1)+"/"+list.length;
       const el=p.querySelector("video"); if(!el){ wait(); return; }

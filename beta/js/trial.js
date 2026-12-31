@@ -48,8 +48,9 @@
         kvPut: function (key, value) {
           var st = status(value);
           if (st === "draft" || !on()) { Store.setItem(key, value); return Promise.resolve(); }
-          if (st === "applied") { Store.setItem(key, value); return real.kvPut(P + key, value); }
-          return real.kvPut(P + key, value).then(function () { Store.setItem(key, value); });   // 전달에 실패하면 '담김'으로 남는다
+          var up = function (v) { return real.kvPut(P + key, v); };   // 떼어 둔 그림 표시가 있으면 그림으로 되돌려 보낸다
+          if (st === "applied") { Store.setItem(key, value); return Store.expand(value).then(up); }
+          return Store.expand(value).then(up).then(function () { Store.setItem(key, value); });   // 전달에 실패하면 '담김'으로 남는다
         },
         kvDelete: function (key) { Store.removeItem(key); return on() ? real.kvDelete(P + key) : Promise.resolve(); },
         // Claude가 참고할 작품 사본·어셋 파일(시험판 칸에만)
