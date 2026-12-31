@@ -21,7 +21,7 @@ body:not(.tl-full) #tl{display:block!important;visibility:hidden;pointer-events:
 body.vt-on #ntop{display:flex;}
 #ntop button{font:inherit;font-size:14px;letter-spacing:inherit;color:var(--text);border:0;cursor:pointer;}
 #nproj{width:var(--P);height:100%;flex:none;padding:0 14px 0 18px;display:flex;align-items:center;gap:8px;background:none;text-align:left;}
-#nproj span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;} #nproj small{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--muted);white-space:nowrap;}
+#nproj span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;}
 #nproj:hover,#nproj[aria-expanded=true]{background:var(--panel-2);}
 /* 단계 메뉴(2026-12-31 사용자 결정): 굵은 흰 글자, 지금 화면은 흰 바탕에 검은 글씨, 마우스를 올리면 설명. 순서는 가는 꺾쇠. 라이트 모드는 반대로 */
 #vtabs{display:flex;align-self:stretch;padding-left:24px;flex:1;min-width:0;}
@@ -43,8 +43,11 @@ body.vt-on #ntop{display:flex;}
 body.vt-on #nrail{display:flex;} #nrail hr{margin:auto 0 0;border:0;}
 #nrail button{width:42px;height:42px;flex:none;border:0;border-radius:9px;background:none;color:var(--text-2);display:grid;place-items:center;padding:0;cursor:pointer;} #nrail button:hover{background:var(--panel-2);color:var(--text);} #nrail button[aria-current]{background:var(--fill);color:var(--text);} #nrail .ni{width:21px;height:21px;} #nmenu .nw{display:none;}
 #fside{position:fixed;left:var(--R);top:var(--top);bottom:0;width:var(--S);box-sizing:border-box;z-index:131;display:none;border-right:1px solid var(--line);background:var(--panel);}
-body.vt-on #fside{display:block;}
-#tree-body{height:100%;overflow:auto;padding:16px 10px;box-sizing:border-box;scrollbar-width:thin;}
+body.vt-on #fside{display:flex;flex-direction:column;}
+/* 화 고르기: 장면 목록 맨 위, 스토리는 가운데 맨 위 이름 자리 */
+.nepk{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:0;border-radius:8px;background:none;color:var(--text);font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;} .nepk[hidden]{display:none;} .nepk span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .nepk .ni{color:var(--muted);} .nepk:hover,.nepk[aria-expanded=true]{background:var(--panel-2);}
+#nepk{flex:none;height:42px;margin:12px 10px 0;padding:0 8px 0 10px;font-size:15px;} #nepk span{flex:1;} #nepk+#tree-body{padding-top:16px;} #nepk:not([hidden])+#tree-body{padding-top:4px;} #nhead h1 .nepk{padding:2px 8px;margin:-2px -8px;}
+#tree-body{flex:1;min-height:0;overflow:auto;padding:16px 10px;box-sizing:border-box;scrollbar-width:thin;}
 .nrow{width:100%;min-height:42px;padding:7px 10px;border:0;border-radius:8px;background:none;display:flex;align-items:center;gap:10px;color:var(--text-2);font:inherit;font-size:14px;letter-spacing:inherit;text-align:left;cursor:pointer;}
 .nrow:hover{background:var(--panel-2);} .nrow.on,.nrow.on:hover{background:var(--fill);color:var(--text);}
 .nrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .nrow b{font-weight:400;color:var(--muted);width:28px;flex:none;}
@@ -136,7 +139,7 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 @media(max-width:900px){
   :root{--R:0px;--L:0px;--top:154px;--head:auto;} :root{--head:104px;}
   #ntop{height:96px;flex-wrap:wrap;} #nproj{width:auto;flex:1;height:48px;min-width:0;} #vtabs{order:3;flex:0 0 100%;height:47px;align-self:auto;padding:0 8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;box-sizing:border-box;} #vtabs button::after{display:none;} #ntodo{margin:0 10px;}
-  #fside{top:96px;bottom:auto;right:0;width:auto;height:58px;border-right:0;border-bottom:1px solid var(--line);} #tree-body{display:flex;gap:4px;padding:8px 10px;} .nrow{width:auto;flex:none;} .nrow span{max-width:150px;}
+  #fside{top:96px;bottom:auto;right:0;width:auto;height:58px;border-right:0;border-bottom:1px solid var(--line);} body.vt-on #fside{flex-direction:row;} #nepk{margin:8px 0 0 6px;max-width:40%;} #tree-body{min-width:0;display:flex;gap:4px;padding:8px 10px;} .nrow{width:auto;flex:none;} .nrow span{max-width:150px;}
   #nhead{flex-wrap:wrap;align-content:center;gap:4px 8px;padding:0 14px;} #nhead>div{flex:1 0 100%;} #nhead .nb.bare:first-of-type{margin-left:-10px;} #nhead .nb:last-child{margin-left:auto;}
   #cutpanel .cp-b,.nbig,#cutpanel.two .cp-b{grid-template-columns:minmax(0,1fr)!important;gap:18px!important;} #cutpanel .cp-b,.npage,.vs-list,#sb-grid:not(.list){padding-left:14px!important;padding-right:14px!important;} #nline{padding:9px 14px;}
   #ai-gut{display:none;} body.todo-on #aipanel{top:auto!important;left:0!important;width:auto!important;height:62vh;border-left:0;border-top:1px solid var(--on);z-index:200;}
