@@ -9065,6 +9065,18 @@
     else if(k==="list")goIndex(); else if(k==="set")openSettings(); else if(k==="look")EpiTheme.set(EpiTheme.get()==="light"?"dark":"light");
     else if(k==="copy")trialRecopy(); else if(k==="real")location.href="../";
   }
+  // 왼쪽 목록 폭: 경계선을 끌어 조절(두 번 누르면 처음 폭). 가운데 작업 화면은 늘 560 이상 남긴다. --S 하나로 모든 화면 자리가 따라온다
+  (function(){
+    const g=$("#side-gut"), KEY="epicrew_side.v1", DEF=232; if(!g)return; let w=+Store.getItem(KEY)||DEF, d=null;
+    const clamp=(v,ai)=>Math.round(Math.max(180,Math.min(480,innerWidth-56-560-ai,v))), put=v=>{ document.documentElement.style.setProperty("--S",v+"px"); applyAiPanel(); };
+    const fit=()=>{ if(w===DEF){ if(document.documentElement.style.getPropertyValue("--S")){ document.documentElement.style.removeProperty("--S"); applyAiPanel(); } } else put(clamp(w,aiPanel.collapsed?0:260)); }, set=v=>{ w=v; put(v); }, save=()=>{ try{ Store.setItem(KEY,String(w)); }catch(_){} }, now=()=>$("#fside").offsetWidth;
+    g.addEventListener("pointerdown",e=>{ if(e.button)return; e.preventDefault(); g.setPointerCapture(e.pointerId); d={x:e.clientX,w:now()}; g.classList.add("active"); document.body.classList.add("col-drag"); });
+    g.addEventListener("pointermove",e=>{ if(d)set(clamp(d.w+e.clientX-d.x,aiShownW())); });
+    const end=()=>{ if(!d)return; d=null; g.classList.remove("active"); document.body.classList.remove("col-drag"); save(); }; g.addEventListener("pointerup",end); g.addEventListener("pointercancel",end);
+    g.addEventListener("dblclick",()=>{ w=DEF; fit(); save(); });
+    g.addEventListener("keydown",e=>{ const k=e.key==="ArrowLeft"?-16:e.key==="ArrowRight"?16:0; if(!k)return; e.preventDefault(); set(clamp(now()+k,aiShownW())); save(); });
+    window.addEventListener("resize",fit); fit();   // 처음 폭이면 css/frame.css의 값(좁은 창에서는 더 좁음)을 그대로 쓴다
+  })();
   // 왼쪽 아이콘 줄: 단계와 상관없이 늘 같은 자리(2026-12-30 사용자 요청). 위 = 이 작품의 화면, 아래 = 앱
   $("#nrail").innerHTML=[["home","dash","대시보드"],["files","file","라이브러리"],["trash","bin","휴지통"],0,["list","home","다른 작품 열기"],["set","set","설정"],["look","look","다크·라이트 바꾸기"]].map(x=>x?'<button data-w="'+x[0]+'" aria-label="'+x[2]+'">'+NI(x[1])+'</button>':"<hr>").join("");
   $("#nrail").addEventListener("click",e=>{ const w=e.target.closest("[data-w]"); if(w){ hideTip(); workMenu(false); workGo(w.dataset.w); } });

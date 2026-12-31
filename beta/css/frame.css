@@ -78,7 +78,14 @@ body[data-view=g3] #mpage{top:var(--top)!important;}
 #aipanel .td-tabs{background:var(--todo-in);} #aipanel .td-add{background:var(--todo-in);border-color:var(--on);} #aipanel :is(.td-list,.td-sent)>.td-item,#aipanel .td-item:not(.td-ends *){background:var(--todo-card);border-color:var(--on);}
 #aipanel.collapsed{display:none!important;}
 /* 왼쪽 경계선을 끌면 폭이 바뀐다(두 번 누르면 처음 폭) */
-#ai-gut{left:-5px;width:10px;} #ai-gut::after{background:var(--on);} #ai-gut:hover::before,#ai-gut.active::before{content:"";position:absolute;inset:0 auto 0 4px;width:2px;background:var(--cur);} #ai-gut:is(:hover,.active)::after{background:var(--text-2);height:44px;}
+#ai-gut{left:-5px;width:10px;} #ai-gut::after,#side-gut::after{background:var(--on);height:44px;}
+#side-gut{position:fixed;left:calc(var(--L) - 6px);top:var(--top);bottom:0;width:10px;z-index:134;cursor:col-resize;touch-action:none;display:none;outline:0!important;} body.vt-on:not(.no-side,.tl-full) #side-gut{display:block;}
+#side-gut::after{content:"";position:absolute;top:50%;left:50%;width:4px;transform:translate(-50%,-50%);border-radius:3px;}
+/* 폭·높이 조절선: 올리거나 끄는 동안 긴 선과 가운데 짧은 손잡이가 흰색으로(2026-12-31 사용자 요청. 라이트 모드는 검은색). 새 조절선도 여기에 넣을 것 */
+#ai-gut::before,#side-gut::before{content:"";position:absolute;inset:0 auto 0 4px;width:2px;}
+:is(#ai-gut,#side-gut,#workspace>.gutter[data-g="2"]):is(:hover,.active,:focus-visible)::before{background:var(--text);} :is(#ai-gut,#side-gut,#workspace>.gutter[data-g="2"]):is(:hover,.active,:focus-visible)::after{background:var(--text);height:56px;}
+#workspace>.gutter[data-g="2"]:is(:hover,.active,:focus-visible)::before{width:2px;margin-left:-1px;} body.col-drag,body.col-drag *{cursor:col-resize!important;}
+body.tl-full .tl-lrz::before{content:"";position:absolute;inset:0 auto 0 5px;width:1px;} body.tl-full .tl-rz::before{content:"";position:absolute;inset:5px 0 auto 0;height:1px;} body.tl-full :is(.tl-lrz,.tl-rz):hover::before,body.tl-full :is(.tl-lrz,.tl-rz):hover::after,body.tl-full.tl-lresizing .tl-lrz::before,body.tl-full.tl-lresizing .tl-lrz::after,body.tl-full.tl-resizing .tl-rz::before,body.tl-full.tl-resizing .tl-rz::after{background:var(--text);}
 body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 
 /* 메뉴 */
@@ -142,7 +149,7 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
   #fside{top:96px;bottom:auto;right:0;width:auto;height:58px;border-right:0;border-bottom:1px solid var(--line);} body.vt-on #fside{flex-direction:row;} #nepk{margin:8px 0 0 6px;max-width:40%;} #tree-body{min-width:0;display:flex;gap:4px;padding:8px 10px;} .nrow{width:auto;flex:none;} .nrow span{max-width:150px;}
   #nhead{flex-wrap:wrap;align-content:center;gap:4px 8px;padding:0 14px;} #nhead>div{flex:1 0 100%;} #nhead .nb.bare:first-of-type{margin-left:-10px;} #nhead .nb:last-child{margin-left:auto;}
   #cutpanel .cp-b,.nbig,#cutpanel.two .cp-b{grid-template-columns:minmax(0,1fr)!important;gap:18px!important;} #cutpanel .cp-b,.npage,.vs-list,#sb-grid:not(.list){padding-left:14px!important;padding-right:14px!important;} #nline{padding:9px 14px;}
-  #ai-gut{display:none;} body.todo-on #aipanel{top:auto!important;left:0!important;width:auto!important;height:62vh;border-left:0;border-top:1px solid var(--on);z-index:200;}
+  #ai-gut{display:none;} #side-gut{display:none!important;} body.todo-on #aipanel{top:auto!important;left:0!important;width:auto!important;height:62vh;border-left:0;border-top:1px solid var(--on);z-index:200;}
 }
 @media(max-width:900px){body.no-side{--top:96px;} #nrail{display:none!important;} #nmenu .nw{display:block;} #editor{padding-left:22px!important;padding-right:22px!important;} #vtabs>div+div{margin-left:7px;padding-left:8px;} #vtabs button{padding:0 9px;} #vtabs button+button{margin-left:13px;} #vtabs button+button::before{left:-10px;} .ntabs{overflow-x:auto;} .ntabs button{flex:none;} #p-scenes,#workspace>.gutter[data-g]{display:none!important;}}
 @media(prefers-reduced-motion:reduce){.nspin{animation:none;}}
