@@ -7530,9 +7530,9 @@
   /* 끌던 라이브러리 파일을 놓을 수 있는 곳. {el 표시할 칸, t 안내, go(파일들) 넣기} / 종류가 안 맞으면 no */
   function libTarget(el){
     const at=q=>el&&el.closest&&el.closest(q), D=ctDrag; if(!D||D.type!=="files"||at("#aipanel,#lib,#filepage"))return null;
-    const its=D.ids.map(id=>projectFiles.items.find(x=>x.id===id)).filter(Boolean), img=its.filter(x=>fpKind(x)==="img"), vid=its.filter(x=>fpKind(x)==="video"); let e;
-    const T=(el,t,go,L)=>(L||img).length?{el,t,go,ids:(L||img).map(x=>x.id)}:{el,no:L?"여기에는 영상만 놓을 수 있어요":"여기에는 그림만 놓을 수 있어요"};
-    if(e=at(".ib-board"))return T(e,"놓으면 보드에 붙어요",(fs,xy)=>{ const dt=new DataTransfer(); fs.forEach(f=>dt.items.add(f)); e.dispatchEvent(new DragEvent("drop",{dataTransfer:dt,clientX:xy.x,clientY:xy.y,bubbles:true,cancelable:true})); });
+    const its=D.ids.map(id=>projectFiles.items.find(x=>x.id===id)).filter(Boolean), img=its.filter(x=>fpKind(x)==="img"), vid=its.filter(x=>fpKind(x)==="video"), both=its.filter(x=>/^(img|video)$/.test(fpKind(x))); let e;
+    const T=(el,t,go,L)=>(L||img).length?{el,t,go,ids:(L||img).map(x=>x.id)}:{el,no:L===both?"보드에는 그림과 영상만 놓을 수 있어요":L?"여기에는 영상만 놓을 수 있어요":"여기에는 그림만 놓을 수 있어요"};
+    if(e=at(".ib-board"))return T(e,"놓으면 보드에 붙어요",(fs,xy)=>{ const dt=new DataTransfer(); fs.forEach(f=>dt.items.add(f)); e.dispatchEvent(new DragEvent("drop",{dataTransfer:dt,clientX:xy.x,clientY:xy.y,bubbles:true,cancelable:true})); },both);
     if(at("#castpage")&&castView==="assets"){
       if(aeCur){ const t={kind:aeCur.kind,id:aeCur.id}; return T(at("#cst-view")||$("#cst-view"),"놓으면 새 버전으로 들어가요",fs=>assetUp(fs,t)); }
       if(e=at(".ncard")){ const kind=e.dataset.akind, id=e.dataset.aid, an=e.querySelector("[data-aaddname]"), nm=an&&an.dataset.aaddname;
@@ -8912,7 +8912,7 @@
     const key=menuKey(), view=flowView(key), w=ctDrafts().length, run=ctasks.some(t=>t.status==="pending"||t.status==="done"), a=active();
     if(view==="visual")flowGo.vis=key; if(view==="idea")flowGo.idea=key;
     // 두 묶음: 작품에 한 번 하는 일 | 장면마다 하는 일. 왼쪽 장면 목록은 둘째 묶음에서만 나온다(2026-12-30 사용자 결정)
-    const tip={idea:"글과 사진을 붙여 두는 보드예요. AI가 늘 참고해요",story:"시나리오를 쓰고 장면으로 나눠요",visual:"인물·장소·소품의 모습과 룩을 정해요",board:"장면을 "+cutWord()+"으로 나누고 그림을 만들어요",video:cutWord()+"을 영상으로 만들고 이어 봐요"};
+    const tip={idea:"글과 사진, 영상을 붙여 두는 보드예요. AI가 늘 참고해요",story:"시나리오를 쓰고 장면으로 나눠요",visual:"인물·장소·소품의 모습과 룩을 정해요",board:"장면을 "+cutWord()+"으로 나누고 그림을 만들어요",video:cutWord()+"을 영상으로 만들고 이어 봐요"};
     const fb=l=>l.filter(f=>f[0]!=="video"||!fmt().noVideo).map(([k,l])=>'<button data-flow="'+k+'"'+(view===k?' aria-current="step"':"")+' data-tip="'+tip[k]+'" aria-description="'+tip[k]+'">'+l+'</button>').join(""), h='<div role="group" aria-label="작품 준비"><i>작품 준비</i>'+fb(FLOW.slice(0,3))+'</div><div role="group" aria-label="장면마다"><i>장면마다</i>'+fb(FLOW.slice(3))+'</div>';
     const t='<span>'+esc((projectTitle||"").trim()||"제목 없는 작품")+'</span>'+(scenarios.length>1||fmt().unit==="화"?'<small>'+esc(epLabel(a))+'</small>':"")+NI("down");
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
@@ -8929,7 +8929,7 @@
   function headInfo(){
     const key=menuKey(), cw=cutWord(), arr=sc=>cutsByScene[sc.id]||[], sum=sc=>String(sc.summary||sc.description||"").replace(/\s+/g," ").trim(), sec=l=>vgSec(l.filter(c=>!c.off)), toStory=["스토리로 →",()=>flowGo("story")], ideaTabs=[["idea","보드"],["plan","기획"]];
     if(g3)return null;
-    if(key==="idea")return {t:"아이디어 보드",tabs:ideaTabs,d:"여기 붙인 글과 사진은 AI가 늘 참고해요",p:toStory};
+    if(key==="idea")return {t:"아이디어 보드",tabs:ideaTabs,d:"여기 붙인 글과 사진, 영상은 AI가 늘 참고해요",p:toStory};
     if(key==="plan")return {t:"기획",tabs:ideaTabs,d:"아는 것만 채워도 돼요. 적은 내용은 AI가 늘 참고해요",p:toStory};
     if(key==="home")return {t:"대시보드",d:"작품을 한눈에 보는 화면이에요"};
     if(key==="files")return {t:"라이브러리",d:"모든 작품에서 함께 쓰는 파일이에요"};
@@ -9229,7 +9229,7 @@
   function planStamp(t){ if(t.projectId!==curProjectId||!t.prompt)return; const x=planText(t.kind,t.docId), at=t.prompt.lastIndexOf(PLAN_MARK);
     t.prompt=(at<0?t.prompt:t.prompt.slice(0,at))+(x?PLAN_MARK+x:""); }
   /* ----- 아이디어 보드 (화면은 js/board.js) -----
-     projectMeta.board = {cards:[{id,t:"text"|"img"|"link",x,y,w,big,who,s,url,mid}]}. 이미지는 Store 키 epicrew_media.<mid>.
+     projectMeta.board = {cards:[{id,t:"text"|"img"|"vid"|"link",x,y,w,big,who,s,url,mid,pic}]}. 이미지·영상은 Store 키 epicrew_media.<mid>, pic = 영상의 첫 장면.
      who: 비어 있음 = 글에 나온 이름대로 / "all" 작품 전체 / "mine" 나만 보기(AI에게 안 보냄) / 어셋 id.
      전달할 때 그 일에 맞는 카드만 할 일 글 끝에 붙인다: 장면이 정해진 일은 그 장면에 나오는 이름의 카드 + 작품 전체 카드. */
   const BOARD_MARK="\n\n[아이디어 보드]\n", BOARD_SKIP=["looktest","lookdesc"];
@@ -9238,7 +9238,7 @@
   // 카드가 가리키는 어셋 id 목록. [] = 작품 전체, null = 나만 보기
   function boardWho(c){ if(c.who==="mine")return null; if(c.who==="all")return []; if(c.who&&apAll().some(a=>a.x.id===c.who))return [c.who];
     return [...new Set(apParts(c.s).filter(p=>p.a).map(p=>p.a.x.id))]; }
-  function boardHas(c){ return c.t==="img"||c.t==="link"&&!!c.url||!!String(c.s||"").trim(); }
+  function boardHas(c){ return c.t==="img"||c.t==="vid"||c.t==="link"&&!!c.url||!!String(c.s||"").trim(); }
   function boardIn(ids){ return boardCards().filter(c=>{ const w=boardWho(c); return w&&boardHas(c)&&(!w.length||!ids||w.some(k=>ids.includes(k))); }); }
   function boardSceneIds(sc){ const a=sceneAssets(sc); return a.chars.concat(a.loc||[],a.props).map(x=>x.id); }
   function boardFor(t){ if(t.projectId!==curProjectId||BOARD_SKIP.includes(t.kind)||!boardCards().length)return [];
@@ -9249,15 +9249,25 @@
   async function boardStamp(t){ if(!t.prompt)return; const list=boardFor(t); if(!list.length)return;
     const nm=id=>(apAll().find(a=>a.x.id===id)||{n:""}).n, refs=[], out=[];
     const rank=c=>(boardWho(c).length?0:1);   // 그 인물·장소의 이미지를 먼저
-    const pics=list.filter(c=>c.t==="img"&&c.mid).sort((a,b)=>rank(a)-rank(b)).slice(0,6);
-    for(const c of pics){ const img=await lkSmall(c.mid); if(img)refs.push([c,{img,s:String(c.s||"").trim()}]); }
+    const pics=list.filter(c=>(c.t==="img"||c.t==="vid")&&c.mid).sort((a,b)=>rank(a)-rank(b)).slice(0,6);
+    for(const c of pics){ const img=await (c.t==="vid"?vidStrip(c):lkSmall(c.mid)); if(img)refs.push([c,{img,s:String(c.s||"").trim()}]); }
     list.forEach(c=>{ const w=boardWho(c), s=String(c.s||"").trim(), i=refs.findIndex(r=>r[0]===c), head=w.length?"("+w.map(nm).join("·")+") ":"";
       if(c.t==="img"){ if(i>=0)out.push("- "+head+"이미지 "+(i+1)+(s?": "+s:" (메모 없음. 분위기만 참고)")); else if(s)out.push("- "+head+s); }
+      else if(c.t==="vid"){ if(i>=0)out.push("- "+head+"이미지 "+(i+1)+" (영상에서 뽑은 장면. 왼쪽부터 처음·가운데·끝)"+(s?": "+s:" (메모 없음. 분위기만 참고)")); else if(s)out.push("- "+head+"(영상) "+s); }
       else out.push("- "+head+[s,c.t==="link"?c.url:""].filter(Boolean).join(" — ")); });
     if(refs.length)t.boardRefs=refs.map(r=>r[1]);
     t.prompt+=BOARD_MARK+"사용자가 이 작품에서 늘 기억해 달라고 적어 둔 것이다. 괄호 안의 이름은 그 인물·장소가 나올 때만 해당한다. 어긋나게 만들지 않는다."+(refs.length?" 이미지(boardRefs)는 열어 보고 글로 옮겨 참고하고, 그림 모델에 그대로 넣지 않는다.":"")+"\n"+out.join("\n"); }
-  function boardTrashBody(t){ const l=(t.data||{}).cards||[], im=l.find(c=>c.mid), u=im?fpURL(im.mid):"";
-    return {pic:u?'<div class="tp-thumb big" data-tplight="1"><img src="'+u+'" alt=""></div>':"",main:tpPath([(projectTitle||"").trim()||"이 작품","아이디어 보드"])+l.slice(0,4).map(c=>'<div class="tp-desc">'+esc(String(c.s||c.url||"메모 없는 이미지").slice(0,140))+'</div>').join("")}; }
+  function boardTrashBody(t){ const l=(t.data||{}).cards||[], im=l.find(c=>c.t==="vid"?c.pic:c.mid), u=im?im.t==="vid"?im.pic:fpURL(im.mid):"";
+    return {pic:u?'<div class="tp-thumb big" data-tplight="1"><img src="'+u+'" alt=""></div>':"",main:tpPath([(projectTitle||"").trim()||"이 작품","아이디어 보드"])+l.slice(0,4).map(c=>'<div class="tp-desc">'+esc(String(c.s||c.url||(c.t==="vid"?"메모 없는 영상":"메모 없는 이미지")).slice(0,140))+'</div>').join("")}; }
+  // 영상에서 장면 뽑기: at = 길이에 대한 비율들. 옆으로 이어 붙인 한 장(JPG)과 영상 폭. 열 수 없는 영상이면 실패, 오래 걸리면 빈 그림
+  function vidShot(src,at,px){ return new Promise((res,rej)=>{ const v=document.createElement("video"); let i=0, cv=null, g=null; const end=(f,x)=>{ clearTimeout(to); v.onseeked=v.onloadeddata=v.onerror=null; v.removeAttribute("src"); v.load(); f(x); }, to=setTimeout(()=>end(res,{img:"",w:v.videoWidth}),12000);
+    const seek=()=>{ const d=isFinite(v.duration)?v.duration:0; v.currentTime=Math.max(.05,Math.min(d*at[i],d-.1)); };
+    v.muted=true; v.playsInline=true; v.preload="auto"; v.onerror=()=>end(rej,new Error("이 영상은 열 수 없어요. mp4로 바꿔서 올려 주세요."));
+    v.onloadeddata=()=>{ v.onloadeddata=null; if(!v.videoWidth)return v.onerror(); if(!isFinite(v.duration))at=[0]; const k=Math.min(1,px/Math.max(v.videoWidth,v.videoHeight)); cv=document.createElement("canvas"); cv.width=Math.round(v.videoWidth*k)*at.length; cv.height=Math.round(v.videoHeight*k); g=cv.getContext("2d"); seek(); };
+    v.onseeked=()=>{ const w=cv.width/at.length; g.drawImage(v,i*w,0,w,cv.height); if(++i<at.length)seek(); else end(res,{img:cv.toDataURL("image/jpeg",.82),w:v.videoWidth}); };
+    v.src=src; }); }
+  async function vidStrip(c){ if(lkAiCache[c.mid])return lkAiCache[c.mid]; const u=await Lazy.real(fpURL(c.mid)); if(!u)return "";
+    try{ const r=await vidShot(u,[0,.5,1],512); if(r.img)return lkAiCache[c.mid]=r.img; }catch(_){} return c.pic?aeSmall(c.pic,512).catch(()=>""):""; }
   function openBoard(){
     if(!window.EpiBoard)return;
     EpiBoard.open($("#mpage"),{ cards:boardCards(),
@@ -9266,7 +9276,11 @@
       scenes:()=>scenes.map(sc=>({id:sc.id,n:scNo(sc.number),t:stripSlug(sc.title),ids:boardSceneIds(sc)})),
       image:async f=>{ const it=await upPrepare(f); if(it.err)throw new Error(it.err); const d=await aeSmall(it.url,1600), mid=nid("m"); Store.setItem(FP_MEDIA+mid,d);
         if(Store.getItem(FP_MEDIA+mid)!==d){ Store.removeItem(FP_MEDIA+mid); throw new Error("저장 공간이 부족해서 넣지 못했어요"); } return {mid,w:it.w}; },
-      trash:cards=>{ const tid=nid("t"); trash.unshift({tid,kind:"idea",label:String(cards[0].s||cards[0].url||"이미지").slice(0,40)+(cards.length>1?" 외 "+(cards.length-1)+"개":""),ts:Date.now(),from:"아이디어 보드",data:{cards}}); return tid; },
+      video:async f=>{ const type=fpType(f); if(f.size>FP_MAX)throw new Error("50MB보다 큰 영상이에요. 조금 줄여서 올려 주세요");
+        showBusy("영상 올리는 중…"); const o=URL.createObjectURL(f); try{ const s=await vidShot(o,[0],960), d=await upReadURL(f.type===type?f:new Blob([f],{type})), mid=nid("m"); Store.setItem(FP_MEDIA+mid,d);
+          if(Store.getItem(FP_MEDIA+mid)!==d){ Store.removeItem(FP_MEDIA+mid); throw new Error("저장 공간이 부족해서 넣지 못했어요"); } return {mid,w:s.w,pic:s.img}; } finally{ URL.revokeObjectURL(o); hideBusy(); } },
+      real:mid=>Lazy.real(fpURL(mid)), big:c=>openLightbox('<video class="lb-av" src="'+fpURL(c.mid)+'" controls autoplay></video>'),
+      trash:cards=>{ const tid=nid("t"); trash.unshift({tid,kind:"idea",label:String(cards[0].s||cards[0].url||(cards[0].t==="vid"?"영상":"이미지")).slice(0,40)+(cards.length>1?" 외 "+(cards.length-1)+"개":""),ts:Date.now(),from:"아이디어 보드",data:{cards}}); return tid; },
       untrash:tid=>{ trash=trash.filter(t=>t.tid!==tid); },
       sweep:mids=>{ persistLocal(); fpSweep([{kind:"idea",data:{cards:mids.map(mid=>({mid}))}}]); } });
   }
