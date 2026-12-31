@@ -96,7 +96,7 @@ body[data-view=g3] #mpage{top:var(--top)!important;}
 #aipanel .td-sent{margin:0 8px;border:1px solid var(--line);border-radius:14px;background:var(--todo-in);padding:12px 14px;} #aipanel .td-board{padding:0 6px;}
 #aipanel .td-sent span{flex-basis:100%;}
 #aipanel .td-open{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:8px;background:var(--text);color:var(--bg);font-size:14px;text-decoration:none;} #aipanel .td-open:hover{opacity:.88;}
-#aipanel .td-sent .ctk-copy{height:32px;padding:0 12px;border-radius:8px;border-color:var(--line);background:none;color:var(--text-2);}
+#aipanel .td-sent .ctk-copy{display:inline-flex;align-items:center;height:32px;text-decoration:none;padding:0 12px;border-radius:8px;border-color:var(--line);background:none;color:var(--text-2);}
 body.ct-dragging #ai-pane-todo::after{border-radius:14px;inset:6px 8px 8px;}
 #aipanel.collapsed{display:none!important;}
 /* 왼쪽 경계선을 끌면 폭이 바뀐다(두 번 누르면 처음 폭) */
