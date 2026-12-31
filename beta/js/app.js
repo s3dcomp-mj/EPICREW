@@ -1361,7 +1361,7 @@
     else {   // 콘티·필름: 이 화의 장면. 오른쪽 표시 = 이 단계에서 어디까지 했는지
       const d=curId===activeId?active():scenarios.find(x=>x.id===curId), list=curId===activeId?scenes:(d&&d.scenes)||[], at=atScene[curId], cbs=curId===activeId?cutsByScene:(d&&d.cutsByScene)||{};
       h=list.map(x=>{ const arr=cbs[x.id]||[], t=stripSlug(x.title); let m="";
-        if(key==="board")m=flowConti(x,arr)?FLOW_CHECK:arr.length?cutWord()+" "+arr.length:"";
+        if(key==="board")m=flowConti(x,arr)?FLOW_CHECK:"";
         if(key==="video"){ const f=flowVids(x,arr); m=f[1]?f[0]===f[1]?FLOW_CHECK:f[0]+"/"+f[1]:""; }
         return row('data-goscene="'+fpA(x.id)+'"',x.id===at,scNo(x.number),t.split("/")[0].trim()||t,m,t); }).join("")||'<p>장면이 여기에 모여요</p>'; }
     if(treeBody.dataset.pg!==pg){ treeBody.dataset.pg=pg; treeBody.scrollTop=0; } if(renderTree.h!==h||!treeBody.firstChild){ renderTree.h=h; treeBody.innerHTML=h; }
@@ -4735,7 +4735,7 @@
     setSWStage("storyboard");   // 보드도 여기서 그린다
   }
   /* ===== 스토리보드 보드 (카드 그리드) ===== */
-  let sbView="card", sbSel=new Set();
+  let sbView=Store.getItem("epicrew_sbview.v1")==="list"?"list":"card", sbSel=new Set();
   async function sbRegenSelected(){
     let idxs=[...sbSel].filter(i=>i<swCutArr().length).sort((a,b)=>a-b);
     if(!idxs.length)return;
@@ -4969,38 +4969,31 @@
   function renderSBTable(grid,cuts,sc,sceneNo){
     grid.className="sb-grid list";
     let h='<div class="cuttable sb-cuttable"><div class="ct-row ct-head">'+
-      '<div class="ct-c c-drag"></div><div class="ct-c c-thumb">'+stageLabel(swStage)+'</div><div class="ct-c c-num">컷</div><div class="ct-c c-con">컷 내용</div><div class="ct-c c-shot">사이즈</div><div class="ct-c c-cam">카메라무빙</div><div class="ct-c c-dur">듀레이션</div><div class="ct-c c-acts"></div></div>';
+      '<div class="ct-c c-drag"></div><div class="ct-c c-thumb">그림</div><div class="ct-c c-num">번호</div><div class="ct-c c-con">내용</div><div class="ct-c c-shot">사이즈</div><div class="ct-c c-cam">카메라</div><div class="ct-c c-dur">초</div><div class="ct-c c-acts"></div></div>';
     cuts.forEach((c,i)=>{
       const st=ensureCutPipe(c)[swStage], total=st.versions.length;
       let vi=(typeof st._view==="number")?st._view:total-1; vi=Math.max(0,Math.min(vi,total-1));
       const cur=total?st.versions[vi]:null;
-      const ds='data-cut-scene="'+sc.id+'" data-cut-index="'+i+'"', ce=total?'data-cpo="'+i+'"':'contenteditable="true"';   // 그림이 있는 컷의 글은 옆 창에서 재생성할 때만 고친다
+      const pt=!cur&&vgPicTask(sc,c), ds='data-cut-scene="'+sc.id+'" data-cut-index="'+i+'"', ce=total?'data-cpo="'+i+'"':'contenteditable="true"';   // 그림이 있는 컷의 글은 옆 창에서 재생성할 때만 고친다
       h+='<div class="ct-row sb-ctrow'+(c.locked?" locked":"")+(c.off?" off":"")+'" data-i="'+i+'">'+
         '<div class="ct-c c-drag"><span class="grip" title="드래그하여 순서 변경">⠿</span></div>'+
-        '<div class="ct-c c-thumb">'+
-          (cur?'<div class="sb-ctimg">'+cur.svg+(cur.isNew?NEW_BADGE:'')+'<button class="sb-zoom sm" data-sblight="'+i+'" title="크게 보기" aria-label="크게 보기">'+ZOOM_ICON+'</button></div>':g3Img(c)?'<div class="sb-ctimg" data-sbgen="'+i+'"><img alt="3D 화면" src="'+g3Img(c)+'"></div>':'<div class="sb-ctimg empty" data-sbgen="'+i+'">＋</div>')+
-          (total>1?'<div class="sb-ctpg"><button data-pg="-1">‹</button><span>'+(vi+1)+'/'+total+'</span><button data-pg="1">›</button></div>':'')+
-        '</div>'+
-        '<div class="ct-c c-num">C'+String(c.number).padStart(2,"0")+cutFlagsHTML(c,i)+'</div>'+
+        '<div class="ct-c c-thumb">'+(cur?'<div class="sb-ctimg" data-cpo="'+i+'">'+cur.svg+(cur.isNew?NEW_BADGE:'')+'</div>':g3Img(c)?'<div class="sb-ctimg" data-cpo="'+i+'"><img alt="3D 화면" src="'+g3Img(c)+'"></div>':'<div class="sb-ctimg empty" data-cpo="'+i+'">그림 없음</div>')+'</div>'+
+        '<div class="ct-c c-num"><button data-cpo="'+i+'">'+cutNo(c.number)+'</button>'+cutFlagsHTML(c,i)+'</div>'+
         '<div class="ct-c c-con"><div class="ctv-desc" '+ce+' data-ph="컷 설명" data-field="description" '+ds+'>'+esc(c.description||"")+'</div>'+(total&&!c.dialogue?"":'<div class="ctv-dlg" '+ce+' data-ph="＋ 대사" data-field="dialogue" '+ds+'>'+esc(c.dialogue||"")+'</div>')+'</div>'+
         '<div class="ct-c c-shot" '+ce+' data-ph="사이즈" data-field="shot" '+ds+'>'+esc(c.shot||"")+'</div>'+
         '<div class="ct-c c-cam" '+ce+' data-ph="카메라 무빙" data-field="camera" '+ds+'>'+esc(c.camera||"")+'</div>'+
         '<div class="ct-c c-dur" contenteditable="true" data-ph="초" data-field="duration" '+ds+'>'+(c.duration?c.duration:"")+'</div>'+
-        '<div class="ct-c c-acts"><button class="sb-lbtn" data-sbgen="'+i+'">'+(total?"재생성":"생성")+'</button><button class="sb-lbtn ic" data-sbup="'+i+'" title="밖에서 만든 그림 올리기 (그림 파일을 이 줄에 끌어놓아도 돼요)">'+UP_ICON+'</button><button class="sb-lbtn ic del" data-sbtrash="'+i+'" title="휴지통으로"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.9 12.1a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7"/></svg></button></div>'+
+        '<div class="ct-c c-acts">'+(cur?'':'<button class="nb sm" data-pic="'+i+'"'+(pt?' disabled':'')+'>'+(pt?(pt.status==="draft"?"담았어요":"만드는 중"):"＋ 그림")+'</button>')+'</div>'+
       '</div>';
     });
     h+='</div>';
     grid.innerHTML=h;
-    grid.querySelectorAll("[data-sbgen]").forEach(b=>b.addEventListener("click",()=>cpOpen(+b.dataset.sbgen,true)));
+    grid.querySelectorAll("[data-pic]").forEach(b=>b.addEventListener("click",()=>delegateFrames([+b.dataset.pic])));
     grid.querySelectorAll("[data-cpo]").forEach(b=>b.addEventListener("click",()=>cpOpen(+b.dataset.cpo)));
-    grid.querySelectorAll("[data-sbtrash]").forEach(b=>b.addEventListener("click",()=>sbTrashCut(+b.dataset.sbtrash)));
-    grid.querySelectorAll("[data-sbup]").forEach(b=>b.addEventListener("click",()=>sbUpPick([+b.dataset.sbup])));
     grid.querySelectorAll(".sb-ctrow").forEach(row=>upDropZone(row,()=>[+row.dataset.i]));
     upDropZone(grid,()=>null);
-    grid.querySelectorAll("[data-sblight]").forEach(b=>b.addEventListener("click",()=>sbLightbox(+b.dataset.sblight)));
     cutFlagBind(grid);
     grid.querySelectorAll(".sb-ctrow [contenteditable]").forEach(ed=>lockGate(ed,()=>{ const arr=cutsByScene[ed.dataset.cutScene]; return arr&&arr[+ed.dataset.cutIndex]; }));
-    grid.querySelectorAll(".sb-ctpg [data-pg]").forEach(b=>b.addEventListener("click",()=>{ const row=b.closest(".sb-ctrow"); if(row)sbPage(+row.dataset.i,+b.dataset.pg); }));
     grid.querySelectorAll(".sb-ctrow [contenteditable]").forEach(ed=>ed.addEventListener("blur",()=>{
       if(!ed.isConnected)return;
       const arr=cutsByScene[ed.dataset.cutScene]; const cc=arr&&arr[+ed.dataset.cutIndex]; if(!cc)return;
@@ -7452,11 +7445,11 @@
     });
   })();
   /* ===== 라이브러리: 떠 있는 파일 창 (2026-12-31 사용자 요청) =====
-     왼쪽 아이콘을 누르면 화면 위에 창으로 뜬다. 왼쪽 장면 목록과 가운데 화면은 그대로. 창은 위쪽을 잡아 옮기고 오른쪽 아래를 끌어 크기를 바꾼다.
+     왼쪽 아이콘을 누르면 화면 위에 창으로 뜬다. 왼쪽 장면 목록과 가운데 화면은 그대로. 창은 위쪽을 잡아 옮기고 오른쪽 선·아래 선·모서리를 끌어 크기를 바꾼다.
      그림·영상을 누르면 콘티의 그림 크게 보기와 같은 전체 화면(#lightbox, info.lib).
      끌어서 아이디어 보드·캐릭터 등 시트·컷·룩 가이드·필름·할 일 목록에 놓는다(libTarget). 자료는 fp*와 같은 projectFiles.
      좁은 화면(900px 이하)은 끌 수 없어 예전 큰 화면(#filepage)을 쓴다. 처음 그릴 때(renderTree)부터 불리므로 상태는 모두 var. */
-  var LIB_KEY="epicrew_lib.v1", lib=null, libHTML="", libTh=new Map(), libQ=[], libBusy=false, libEye=null, libHit=null, libPopT=0;
+  var LIB_Z='<i class="lib-z r"></i><i class="lib-z b"></i><i class="lib-z rb"></i>', LIB_KEY="epicrew_lib.v1", lib=null, libHTML="", libTh=new Map(), libQ=[], libBusy=false, libEye=null, libHit=null, libPopT=0;
   function libGet(){ if(!lib){ let d=null; try{ d=JSON.parse(Store.getItem(LIB_KEY)||"null"); }catch(_){} lib={on:!!(d&&d.on),open:new Set(d&&Array.isArray(d.open)?d.open:[]),box:d&&d.at||{}}; } return lib; }
   function libSave(){ try{ Store.setItem(LIB_KEY,JSON.stringify({on:lib.on,open:[...lib.open],at:lib.box})); }catch(_){} }
   function libOn(){ return innerWidth>900&&libGet().on; }
@@ -7476,7 +7469,7 @@
     const el=$("#lib"); if(!el||!libTh)return; const on=libOn(); el.hidden=!on; if(!on){ if(libHTML){ el.innerHTML=libHTML=""; } return; }
     const h='<div class="lib-h"><h2>라이브러리</h2><button class="lib-x" data-lx aria-label="라이브러리 닫기"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>'+
       '<div class="lib-b"><button class="nb sm" data-lnew>새 폴더</button><button class="nb sm" data-lup>파일 올리기</button></div>'+
-      '<div class="lib-l" role="tree" aria-label="라이브러리 파일" data-fpdrop="">'+(libRows(null,0)||'<p class="lib-0">그림이나 영상을 여기에 끌어다 놓으면 모여요. 모든 작품에서 함께 쓸 수 있어요.</p>')+'</div><i class="lib-z"></i>';
+      '<div class="lib-l" role="tree" aria-label="라이브러리 파일" data-fpdrop="">'+(libRows(null,0)||'<p class="lib-0">그림이나 영상을 여기에 끌어다 놓으면 모여요. 모든 작품에서 함께 쓸 수 있어요.</p>')+'</div>'+LIB_Z;
     if(h===libHTML)return;
     const old=el.querySelector(".lib-l"), top=old?old.scrollTop:0, fo=document.activeElement, fid=fo&&el.contains(fo)&&fo.dataset.lib;
     libHTML=h; el.innerHTML=h; libPlace(); const L=el.querySelector(".lib-l"); L.scrollTop=top;
@@ -7509,7 +7502,7 @@
       return hd+'<div class="bin-r" data-bin="'+fpA(t.tid)+'">'+(pic?'<button class="lib-t" data-bsee aria-label="크게 보기">'+pic+'</button>':'<i class="lib-t">'+ph+'</i>')+'<div><b>'+esc(x[0])+'</b><small>'+esc([/^(cuts|scenes)$/.test(t.kind)?"":tpKind(t).replace("라이브러리 ",""),x[1]||hm].filter(Boolean).join(" · "))+'</small><span><button data-bback>복원</button><button data-bm aria-haspopup="true" aria-label="메뉴">⋯</button></span></div></div>'; };
     const old=el.querySelector(".lib-l"), top=old?old.scrollTop:0;
     el.innerHTML='<div class="lib-h"><h2>휴지통</h2>'+(all.length?'<button class="lib-m bin-0" data-bempty>비우기</button>':"")+'<button class="lib-x" data-bx aria-label="휴지통 닫기"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>'+
-      '<div class="lib-l">'+(all.map(row).join("")||'<p class="lib-0">비어 있어요. 지운 것은 여기로 옮겨지고, 언제든 되살릴 수 있어요.</p>')+'</div><i class="lib-z"></i>';
+      '<div class="lib-l">'+(all.map(row).join("")||'<p class="lib-0">비어 있어요. 지운 것은 여기로 옮겨지고, 언제든 되살릴 수 있어요.</p>')+'</div>'+LIB_Z;
     libPut(el); el.querySelector(".lib-l").scrollTop=top;
   }
   // 되살린 것이 뒤에 보이는 화면에도 바로 나타나게
@@ -7616,11 +7609,11 @@
     const bin=$("#bin"); bin.addEventListener("click",e=>{ const at=q=>e.target.closest(q), r=at("[data-bin]"), t=r&&tpAll().find(x=>x.tid===r.dataset.bin), m=at("[data-bm]");
       if(at("[data-bx]"))binShow(false); else if(at("[data-bempty]"))tpEmpty(); else if(!t)return; else if(at("[data-bback]"))binBack(t); else if(m)nMenu(m,[["영구 삭제",()=>tpPurge(t)]]);
       else if(at("[data-bsee]"))openLightbox(at("[data-bsee]").innerHTML); });
-    // 창 옮기기(위쪽)와 크기 바꾸기(오른쪽 아래)
+    // 창 옮기기(위쪽)와 크기 바꾸기(오른쪽 선 r, 아래 선 b, 모서리 rb)
     [el,bin].forEach(el=>el.addEventListener("pointerdown",e=>{ const z=e.target.closest(".lib-z"), h=!z&&e.target.closest(".lib-h"); if(e.button||!z&&!h||e.target.closest("button"))return; e.preventDefault(); libPop(null);
-      const q=el.getBoundingClientRect(), b=libGet().box, x0=e.clientX, y0=e.clientY; el.setPointerCapture(e.pointerId);
-      const mv=v=>{ const dx=v.clientX-x0, dy=v.clientY-y0; if(z){ b.w=Math.max(240,q.width+dx); b.h=Math.max(260,q.height+dy); if(b.x==null){ b.x=q.left; b.y=q.top; } } else { b.x=q.left+dx; b.y=q.top+dy; } libPlace(); };
-      const up=()=>{ el.removeEventListener("pointermove",mv); el.removeEventListener("pointerup",up); el.removeEventListener("pointercancel",up); const p=el.getBoundingClientRect(); if(b.x!=null){ b.x=p.left; b.y=p.top; } libSave(); };
+      const q=el.getBoundingClientRect(), b=libGet().box, x0=e.clientX, y0=e.clientY; el.setPointerCapture(e.pointerId); if(z)z.classList.add("active");
+      const mv=v=>{ const dx=v.clientX-x0, dy=v.clientY-y0; if(z){ const k=z.classList; if(!k.contains("b"))b.w=Math.max(240,q.width+dx); if(!k.contains("r")){ b.h=Math.max(260,q.height+dy); if(b.x==null){ b.x=q.left; b.y=q.top; } } } else { b.x=q.left+dx; b.y=q.top+dy; } libPlace(); };
+      const up=()=>{ el.querySelectorAll(".lib-z.active").forEach(x=>x.classList.remove("active")); el.removeEventListener("pointermove",mv); el.removeEventListener("pointerup",up); el.removeEventListener("pointercancel",up); const p=el.getBoundingClientRect(); if(b.x!=null){ b.x=p.left; b.y=p.top; } libSave(); };
       el.addEventListener("pointermove",mv); el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up); }));
     el.addEventListener("keydown",e=>{ if(!e.target.matches(".lib-r"))return; const id=e.target.dataset.lib, dir=fpIsFolder(id), o=[...el.querySelectorAll(".lib-r")], i=o.indexOf(e.target), k=e.key; let go=true;
       if(k==="ArrowDown"||k==="ArrowUp"){ const n=o[i+(k==="ArrowDown"?1:-1)]; if(n){ n.focus(); fpSel=new Set([anchor=n.dataset.lib]); libPaintSel(); } }
@@ -9002,7 +8995,7 @@
         return {t:scNo(sc.number)+" · "+cutNo(cp.cut.number),d:cp.cut.description||"",x:[["← 이전",step("prev"),i<=0?"off":""],["다음 →",step("next"),i>=a.length-1?"off":""],["목록으로",cpClose]],p:b?[b.textContent,()=>b.click()]:null,wait:(p=>p&&(p.status!=="draft"||!cpStage().versions.length)?headWait([p]):"")(vgPicTask(sc,cp.cut))}; }
       if(!a.length){ const t=sbCutsTask(sc); return Object.assign(head,{p:[AI_+cw+" 만들기",()=>{ selectedSceneId=sc.id; delegateCuts(); }],wait:headWait(t?[t]:[])}); }
       const bare=g3Bare(a).length, sel=()=>a.map((c,i)=>i).filter(i=>!a[i].off);
-      head.x=[["장면 정보",()=>{ siOpen=!siOpen; renderSceneInfo(); renderHead(); },siOpen?"on":""],["더 보기",e=>nMenu(e,[bare?["빈 "+cw+" "+bare+"개 3D로 채우기",()=>g3Fill(sc.id)]:null,["그림 파일 올리기",()=>sbUpPick(null)],["프롬프트 만들기",()=>imgPromptRoute(sel(),e,"이 장면 "+cw+" "+sel().length+"개 프롬프트")],[cw+" 새로 나누기",()=>{ selectedSceneId=sc.id; delegateCuts(); }],["타임라인 열기",()=>tlFull(true)],["콘티 파일로 내보내기",()=>$("#sw-export").click()]].filter(Boolean)),"menu"]];
+      head.view=true; head.x=[["장면 정보",()=>{ siOpen=!siOpen; renderSceneInfo(); renderHead(); },siOpen?"on":""],["더 보기",e=>nMenu(e,[bare?["빈 "+cw+" "+bare+"개 3D로 채우기",()=>g3Fill(sc.id)]:null,["그림 파일 올리기",()=>sbUpPick(null)],["프롬프트 만들기",()=>imgPromptRoute(sel(),e,"이 장면 "+cw+" "+sel().length+"개 프롬프트")],[cw+" 새로 나누기",()=>{ selectedSceneId=sc.id; delegateCuts(); }],["타임라인 열기",()=>tlFull(true)],["콘티 파일로 내보내기",()=>$("#sw-export").click()]].filter(Boolean)),"menu"]];
       const next=()=>{ const k=scenes.find(s=>!flowConti(s,arr(s))&&s.id!==sc.id); return k?["다음 장면 "+scNo(k.number)+" →",()=>openSceneWorkspace(k.id)]:null; };
       const goFilm=()=>{ atScene[activeId]=sc.id; flowGo("video"); };
       head.p=fmt().noVideo?(sc.ok?next():["콘티 확정",()=>flowConfirm(sc)]):flowConti(sc,a)?["필름으로 →",goFilm]:["확정하고 필름으로 →",()=>{ flowConfirm(sc); goFilm(); }];
@@ -9016,13 +9009,13 @@
     return head;
   }
   function renderHead(){
-    const el=$("#nhead"); if(!el)return; const o=headInfo(); el.hidden=!o; if(!o){ headHTML=""; return; }
+    const el=$("#nhead"); if(!el)return; const o=headInfo(); el.hidden=!o; if(!o){ headHTML=""; return; } el.classList.toggle("ln",/^(board|video)$/.test(menuKey()));
     headAct=o; const soft=ctDrafts().length&&!aiPanel.collapsed;
-    const key=menuKey(), h='<div>'+(o.tabs?'<h1 class="ntabs">'+o.tabs.map(([k,l,n])=>'<button data-ht="'+k+'"'+(k===key?' aria-current="true"':"")+'>'+l+(n?'<small>'+n+'</small>':"")+'</button>').join("")+'</h1>':'<h1>'+(o.ep?'<button class="nepk" data-eppick aria-haspopup="true" aria-label="'+fpA(unitGroupLabel())+' 고르기">'+epPick()+'</button>':esc(o.t))+'</h1>')+(o.d?'<p title="'+fpA(o.d)+'">'+esc(o.d)+'</p>':"")+'</div>'+(o.x||[]).map((b,i)=>'<button class="nb bare'+(b[2]==="on"?" on":"")+'" data-hx="'+i+'"'+(b[2]==="off"?" disabled":"")+(b[2]==="menu"?' aria-haspopup="true"':"")+'>'+esc(b[0])+(b[2]==="menu"?NI("down"):"")+'</button>').join("")+
+    const key=menuKey(), h='<div>'+(o.tabs?'<h1 class="ntabs">'+o.tabs.map(([k,l,n])=>'<button data-ht="'+k+'"'+(k===key?' aria-current="true"':"")+'>'+l+(n?'<small>'+n+'</small>':"")+'</button>').join("")+'</h1>':'<h1>'+(o.ep?'<button class="nepk" data-eppick aria-haspopup="true" aria-label="'+fpA(unitGroupLabel())+' 고르기">'+epPick()+'</button>':esc(o.t))+'</h1>')+(o.d?'<p title="'+fpA(o.d)+'">'+esc(o.d)+'</p>':"")+'</div>'+(o.view?'<span class="nview" role="group" aria-label="보기">'+[["card","dash","카드로 보기"],["list","list","목록으로 보기"]].map(v=>'<button data-hv="'+v[0]+'" aria-pressed="'+(sbView===v[0])+'" aria-label="'+v[2]+'" title="'+v[2]+'">'+NI(v[1])+'</button>').join("")+'</span>':"")+(o.x||[]).map((b,i)=>'<button class="nb bare'+(b[2]==="on"?" on":"")+'" data-hx="'+i+'"'+(b[2]==="off"?" disabled":"")+(b[2]==="menu"?' aria-haspopup="true"':"")+'>'+esc(b[0])+(b[2]==="menu"?NI("down"):"")+'</button>').join("")+
       (o.wait?'<button class="nb" disabled>'+o.wait+'</button>':o.p?'<button class="nb'+(soft?"":" go")+'" data-hp="1">'+esc(o.p[0])+'</button>':"");
     if(h!==headHTML||!el.firstChild){ headHTML=h; el.innerHTML=h; }
   }
-  $("#nhead").addEventListener("click",e=>{ const ht=e.target.closest("[data-ht]"); if(ht){ const k=ht.dataset.ht; if(k===menuKey()){ if(k==="looks")goAssetMenu(k); } else if(k==="idea"||k==="plan")treeGo(activeId,k,()=>navGo(k)); else goAssetMenu(k); return; } const x=e.target.closest("[data-hx]"); if(!headAct)return; if(x){ const b=headAct.x[+x.dataset.hx]; if(b)b[1](x); } else if(e.target.closest("[data-hp]")&&headAct.p)headAct.p[1](); });
+  $("#nhead").addEventListener("click",e=>{ const ht=e.target.closest("[data-ht]"); if(ht){ const k=ht.dataset.ht; if(k===menuKey()){ if(k==="looks")goAssetMenu(k); } else if(k==="idea"||k==="plan")treeGo(activeId,k,()=>navGo(k)); else goAssetMenu(k); return; } const hv=e.target.closest("[data-hv]"); if(hv){ sbView=hv.dataset.hv; try{ Store.setItem("epicrew_sbview.v1",sbView); }catch(_){} renderSBBoard(); renderHead(); return; } const x=e.target.closest("[data-hx]"); if(!headAct)return; if(x){ const b=headAct.x[+x.dataset.hx]; if(b)b[1](x); } else if(e.target.closest("[data-hp]")&&headAct.p)headAct.p[1](); });
   $("#vtabs").addEventListener("click",e=>{ const g=e.target.closest("[data-flow]"); if(g)flowGo(g.dataset.flow); });
   $("#ntodo").addEventListener("click",()=>{ if(aiPanel.collapsed)openTodo(); else { aiPanel.collapsed=true; aiSave(); applyAiPanel(); } });
 
