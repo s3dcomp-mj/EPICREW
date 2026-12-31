@@ -11,10 +11,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="css/style.css?v=20261231v2">
-<link rel="stylesheet" href="css/frame.css?v=20261231v2">
-<script src="js/trial.js?v=20261231v2"></script>
-<script src="js/theme.js?v=20261231v2"></script>
+<link rel="stylesheet" href="css/style.css?v=20261231v3">
+<link rel="stylesheet" href="css/frame.css?v=20261231v3">
+<script src="js/trial.js?v=20261231v3"></script>
+<script src="js/theme.js?v=20261231v3"></script>
 <script>
   // 새로고침으로 작업 화면에 바로 돌아가는 경우(epicrew.route.v1)에는 홈 화면을 잠깐 보여 주지 않는다(깜빡임 방지).
   try{ var _r=JSON.parse(sessionStorage.getItem(window.EPI_TRIAL?EPI_TRIAL.routeKey:"epicrew.route.v1")||"null"); if(_r&&_r.pg&&_r.pg!=="home")document.documentElement.classList.add("boot-route"); }catch(_){}
@@ -324,6 +324,7 @@ S#1. 장소 / 시간
   <div id="side-gut" role="separator" aria-orientation="vertical" tabindex="0" aria-label="왼쪽 목록 폭 조절"></div>
   <section id="lib" class="fwin" aria-label="라이브러리" hidden></section>
   <section id="bin" class="fwin" aria-label="휴지통" hidden></section>
+  <section id="sinfo" class="fwin" aria-label="장면 정보" hidden><div class="lib-h"><h2>장면 정보</h2><button class="lib-x" data-sifold aria-label="닫기"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="lib-l"><div class="sb-sceneinfo" id="sb-sceneinfo"></div></div><i class="lib-z l"></i><i class="lib-z r"></i><i class="lib-z b"></i><i class="lib-z rb"></i></section>
   <div id="nhead"></div>
   <div id="nline" hidden></div>
   <div id="nline-play" hidden></div>
@@ -335,7 +336,6 @@ S#1. 장소 / 시간
     <datalist id="sf-res"><option value="3840×2160 (4K UHD)"></option><option value="4096×2160 (DCI 4K)"></option><option value="1920×1080 (FHD)"></option><option value="1080×1920 (세로 FHD)"></option><option value="1280×720 (HD)"></option></datalist>
     <div class="sw-body sb-mode">
       <div class="sb-panel">
-      <div class="sb-sceneinfo" id="sb-sceneinfo"></div>
       <div class="sb-top">
         <div class="sw-stepper gone" id="sw-stepper"><button class="sw-step" data-stage="storyboard"><span class="dot">1</span><span class="lb">콘티</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="image"><span class="dot">2</span><span class="lb">이미지</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="video"><span class="dot">3</span><span class="lb">영상</span></button></div>
       </div>
@@ -793,15 +793,15 @@ S#1. 장소 / 시간
   <div id="bootload">작업 화면을 여는 중…</div>
   <div id="busy" hidden><span class="busy-spin"></span><span id="busy-msg">작업 중…</span></div>
 
-<script src="js/store.js?v=20261231v2"></script>
-<script src="js/lazy.js?v=20261231v2"></script>
-<script src="js/cloud.js?v=20261231v2"></script>
+<script src="js/store.js?v=20261231v3"></script>
+<script src="js/lazy.js?v=20261231v3"></script>
+<script src="js/cloud.js?v=20261231v3"></script>
 <script>if(window.EPI_TRIAL)window.Cloud=EPI_TRIAL.cloud(window.Cloud);</script>
 <script>
   // 저장소(IndexedDB)를 먼저 불러오고, 클라우드가 연결돼 있으면 새 내용을 받은 뒤 앱을 시작한다.
   // 파일 버전(ASSET_V): js·css를 고친 PR에서는 이 값과 위 css·store.js·cloud.js 의 ?v= 를 함께 바꾼다.
   // 그래야 브라우저가 예전 js를 캐시에서 꺼내 새 화면(index.html)과 섞이는 일이 없다(섞이면 버튼이 안 눌리는 등 오류).
-  var ASSET_V="20261231v2";
+  var ASSET_V="20261231v3";
   function loadScript(src){ src+=(src.indexOf("?")<0?"?":"&")+"v="+ASSET_V; return new Promise(function(res){ var s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=res; document.body.appendChild(s); }); }
   Store.ready
     .then(function(){
