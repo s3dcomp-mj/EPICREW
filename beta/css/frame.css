@@ -150,3 +150,24 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 .idx-trial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;padding:10px 20px;border-bottom:1px solid var(--line);color:var(--muted);font-size:14px;}
 #workspace>.panel.active-pane::after{display:none!important;}
 html[data-theme=light] #aipanel .td-tabs button.on{background:var(--todo-card);} html[data-theme=light] .sb-card.ct-mark{outline:0!important;}
+
+/* 왼쪽 라이브러리(파일 트리). 켜면 장면 목록 자리에 열리고 가운데 화면은 그대로 */
+#lib,#libpop[hidden]{display:none;}
+@media(min-width:901px){body.lib-on{--S:280px;--L:calc(var(--R) + var(--S));} body.lib-on #tree-body{display:none;} body.lib-on #lib{display:flex;}}
+@media(min-width:901px) and (max-width:1180px){body.lib-on{--S:232px;--L:calc(var(--R) + var(--S));}}
+#lib{height:100%;flex-direction:column;}
+.lib-h{display:flex;align-items:center;gap:8px;padding:12px 8px 10px 16px;} .lib-h h2{flex:1;margin:0;font-size:15px;font-weight:400;color:var(--text);}
+.lib-tabs{flex:1;display:flex;gap:4px;margin-left:-8px;} .lib-tabs button,.lib-x,.lib-m{border:0;background:none;border-radius:7px;color:var(--muted);font:inherit;font-size:14px;letter-spacing:inherit;cursor:pointer;} .lib-tabs button{height:32px;padding:0 10px;} .lib-tabs button[aria-current]{background:var(--fill);color:var(--text);} .lib-tabs button:hover,.lib-x:hover,.lib-m:hover{color:var(--text);}
+.lib-x{width:32px;height:32px;display:grid;place-items:center;padding:0;} .lib-x:hover,.lib-m:hover{background:var(--fill);}
+.lib-b{display:flex;gap:6px;padding:0 12px 10px;} .lib-b .nb{flex:1;justify-content:center;}
+.lib-l{flex:1;min-height:0;overflow:auto;padding:2px 8px 40px;scrollbar-width:thin;} .lib-l>p{margin:0;color:var(--muted-2);font-size:13px;} .lib-e{padding:6px 0;} .lib-0{padding:10px 8px;line-height:1.7;}
+.lib-r{position:relative;display:flex;align-items:center;gap:9px;min-height:52px;padding-right:6px;border-radius:8px;color:var(--text-2);font-size:14px;cursor:grab;user-select:none;-webkit-user-select:none;} .lib-r.dir{min-height:38px;gap:7px;cursor:pointer;}
+.lib-r:hover{background:var(--panel-2);} .lib-r.on,.lib-r.on:hover{background:var(--fill);color:var(--text);}
+.lib-r>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .lib-r em{font-style:normal;font-size:13px;color:var(--muted-2);padding-right:4px;}
+.lib-r>svg{width:19px;height:19px;flex:none;color:var(--muted);} .lib-r>.lib-c{width:14px;height:14px;margin-right:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;} .lib-r.open>.lib-c{transform:rotate(90deg);}
+.lib-t{width:62px;height:42px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:var(--fill);color:var(--muted);font-style:normal;font-size:12px;} .lib-r:not(.dir)>.lib-t{margin-left:4px;} .lib-t img{width:100%;height:100%;object-fit:cover;display:block;}
+.lib-m{display:none;font-size:18px!important;line-height:1;width:28px;height:28px;padding:0;flex:none;} .lib-r:is(:hover,:focus-within) .lib-m{display:block;} .lib-r:is(:hover,:focus-within) em{display:none;}
+.lib-r .fp-name-edit{flex:1;min-width:0;width:0;height:32px;box-sizing:border-box;}
+#libpop{position:fixed;z-index:300;pointer-events:none;padding:6px;border:1px solid var(--on);border-radius:10px;background:var(--panel-2);box-shadow:0 14px 40px rgba(0,0,0,.45);} #libpop>*{display:block;max-width:340px;max-height:340px;border-radius:6px;}
+.lib-hit:not(.ncard,.sb-card){outline:2px solid var(--text)!important;outline-offset:-2px;border-radius:9px;} .lib-hit>:is(.ncard-p,.sb-thumb){outline:3px solid var(--text)!important;outline-offset:2px;} .lib-l.lib-hit{outline-width:1px!important;outline-offset:-4px;}
+body.lib-drag #aipanel:not(.td-drop) #ai-pane-todo::after{display:none;} body.lib-drag #dragtip img{width:100%;min-width:170px;height:104px;} body.lib-drag #dragtip .h{font-size:15px;}

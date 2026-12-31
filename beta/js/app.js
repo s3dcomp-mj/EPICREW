@@ -11,11 +11,11 @@
   let scenarios=[], activeId=null, renamingDocId=null, highlightOn=false, trash=[];
   let projectCast={chars:[],rels:[],relpos:{}};
   let projectLocs={locs:[]};
-  let projectFiles={folders:[],items:[],trash:[]}, fpFolder=null, fpView=null, fpRen=null, fpSel=new Set(), fpAnchor=null;   // 스토리지(폴더·파일 보관함, 모든 작품 공용)
+  let projectFiles={folders:[],items:[],trash:[]}, fpFolder=null, fpView=null, fpRen=null, fpSel=new Set(), fpAnchor=null;   // 라이브러리(폴더·파일 보관함, 모든 작품 공용)
   // 룩 가이드(아래 '룩 가이드' 블록) — 작품을 불러올 때부터 쓰므로 위에 둔다
   const FP_MEDIA="epicrew_media.", FP_MAX=50*1024*1024;
   const fpURLs={};
-  const FP_KEY="epicrew_assets.v1"; projectFiles=fpLoad();   // 스토리지 목록(공용)
+  const FP_KEY="epicrew_assets.v1"; projectFiles=fpLoad();   // 라이브러리 목록(공용)
   let lkView=null, lkTimer=0, lkBefore=null;
   const LK_MAX_REFS=12, LK_AI_REFS=4, LK_AI_PX=768;
   // 룩의 '피할 것'을 그림 만들 때 쓰는 법(프롬프트 블록에 함께 들어감)
@@ -1238,7 +1238,7 @@
   // 저장된 작품 내용(d)을 화면 상태로 불러온다. 없는 값은 빈 기본값으로 채운다.
   function applyProjectData(d){
     d=(d&&typeof d==="object")?d:{};
-    fpAdopt(d);   // 예전 작품별 스토리지는 공용 보관함으로
+    fpAdopt(d);   // 예전 작품별 라이브러리는 공용 보관함으로
     const list=Array.isArray(d.scenarios)?d.scenarios:[];
     scenarios=list.map(s=>({id:s.id||nid("doc"),name:typeof s.name==="string"?s.name:"",nameFull:!!s.nameFull,text:s.text||"",
       scenes:Array.isArray(s.scenes)?s.scenes:[],cutsByScene:(s.cutsByScene&&typeof s.cutsByScene==="object")?s.cutsByScene:{},
@@ -1336,7 +1336,7 @@
   }
 
   /* ===== Tree navigator ===== */
-  // 어셋·룩·스토리지 화면 안에서 다른 것을 열었을 때 옆 목록의 표시도 맞춘다
+  // 어셋·룩·라이브러리 화면 안에서 다른 것을 열었을 때 옆 목록의 표시도 맞춘다
   function panelSoon(){ if(!panelSoon.t)panelSoon.t=setTimeout(()=>{ panelSoon.t=0; if(!renamingDocId)renderTree(); },0); }
   // 스토리를 읽어 내려가는 동안 2차 메뉴의 장면 표시만 바꾼다(메뉴 전체를 다시 그리지 않게)
   function panelScene(id){ let on=null; treeBody.querySelectorAll(".nrow[data-goscene]").forEach(r=>{ const k=r.dataset.goscene===id; r.classList.toggle("on",k); if(k){ on=r; r.setAttribute("aria-current","true"); } else r.removeAttribute("aria-current"); }); renderTree.h=""; panelScene.k=activeId+"/"+id; panelShow(on); }
@@ -1345,7 +1345,7 @@
   function renderTree(){
     setTopTitle();
     // 2차 메뉴: 위 = 그 묶음의 메뉴, 아래 = 고른 메뉴의 목록(2026-12-22 사용자 구성)
-    //   기획 → 대시보드·기획 / 비주얼 → 캐릭터·로케이션·소품·룩 가이드 / 콘티·필름 → 장면 / 스토리지 → 폴더. 아이디어·스토리·비주얼에는 없다(2026-12-30 사용자 결정).
+    //   기획 → 대시보드·기획 / 비주얼 → 캐릭터·로케이션·소품·룩 가이드 / 콘티·필름 → 장면 / 라이브러리 → 폴더. 아이디어·스토리·비주얼에는 없다(2026-12-30 사용자 결정).
     const curId=treeGo.hint?treeGo.hint.id:activeId, key=menuKey();
     if(railPick&&railPick.key!==key)railPick=null;   // 다른 화면으로 옮겨 가면 2차 메뉴도 그 화면을 따라간다
     const pg=railPick?railPick.pg:railOf(key);
@@ -1358,7 +1358,7 @@
     else if(pg==="work"){   // 작품 이름 메뉴에서 여는 화면들
       const n=id=>projectFiles.items.filter(x=>(x.folder||null)===id).length;
       const sub=(par,d)=>d>8?"":projectFiles.folders.filter(f=>(f.parent||null)===par).map(f=>row('data-gofolder="'+fpA(f.id)+'" style="padding-left:'+(24+d*14)+'px"',key==="files"&&fpFolder===f.id,"",f.name||"폴더",n(f.id)||"")+sub(f.id,d+1)).join("");
-      if(key==="files"&&projectFiles.folders.length)h=row('data-gofolder=""',!fpFolder,"","모든 파일",projectFiles.items.length||"")+sub(null,0); }   // 대시보드·휴지통은 목록이 없다. 스토리지는 폴더가 있을 때만
+      if(key==="files"&&projectFiles.folders.length)h=row('data-gofolder=""',!fpFolder,"","모든 파일",projectFiles.items.length||"")+sub(null,0); }   // 대시보드·휴지통은 목록이 없다. 라이브러리는 폴더가 있을 때만
     else {   // 콘티·필름: 이 화의 장면. 오른쪽 표시 = 이 단계에서 어디까지 했는지
       const d=curId===activeId?active():scenarios.find(x=>x.id===curId), list=curId===activeId?scenes:(d&&d.scenes)||[], at=atScene[curId], cbs=curId===activeId?cutsByScene:(d&&d.cutsByScene)||{};
       h=list.map(x=>{ const arr=cbs[x.id]||[], t=stripSlug(x.title); let m="";
@@ -1367,7 +1367,7 @@
         return row('data-goscene="'+fpA(x.id)+'"',x.id===at,scNo(x.number),t.split("/")[0].trim()||t,m,t); }).join("")||'<p>장면이 여기에 모여요</p>'; }
     if(treeBody.dataset.pg!==pg){ treeBody.dataset.pg=pg; treeBody.scrollTop=0; } if(renderTree.h!==h||!treeBody.firstChild){ renderTree.h=h; treeBody.innerHTML=h; }
     { const k=curId+"/"+atScene[curId]; if(pg==="scenes"&&panelScene.k!==k){ panelScene.k=k; panelShow(treeBody.querySelector(".nrow.on")); } }
-    $("#fside").hidden=false; renderFlow();
+    $("#fside").hidden=false; libRender(); renderFlow();
     if(renamingDocId){
       workMenu(true);   // 화 이름은 작품 이름 메뉴에서 고친다
       const inp=$("#nmenu .docname-edit");
@@ -1616,14 +1616,14 @@
     const d=t.data||{};
     return { pic:"", main: tpPath([proj,t.label||epLabel(d)])+'<div class="tp-meta">장면 '+((d.scenes||[]).length)+'개</div>' };
   }
-  // 휴지통 화면 = 이 작품 휴지통 + 스토리지 휴지통(모든 작품 공용)
+  // 휴지통 화면 = 이 작품 휴지통 + 라이브러리 휴지통(모든 작품 공용)
   function tpAll(){ return trash.concat(projectFiles.trash); }
   function renderTrashPage(){
     const v=$("#tp-view"); if(!v)return;
     const all=tpAll();
     const cnt=$("#tp-count"); if(cnt)cnt.textContent=all.length;
-    if(!all.length){ v.innerHTML='<div class="trash-empty" style="padding:60px 20px;">휴지통이 비어 있습니다.<br>지운 장면·컷과 스토리지 파일은 여기로 옮겨져요. ‘복원’을 누르면 원래 자리로 돌아갑니다.</div>'; return; }
-    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"스토리지 파일",afolder:"스토리지 폴더",look:"룩",aver:"시트 그림",idea:"아이디어"};
+    if(!all.length){ v.innerHTML='<div class="trash-empty" style="padding:60px 20px;">휴지통이 비어 있습니다.<br>지운 장면·컷과 라이브러리 파일은 여기로 옮겨져요. ‘복원’을 누르면 원래 자리로 돌아갑니다.</div>'; return; }
+    const kn={scenario:unitGroupLabel(),scene:"장면",cut:cutWord(),cuts:cutWord()+" 묶음",scenes:"장면 묶음",afile:"라이브러리 파일",afolder:"라이브러리 폴더",look:"룩",aver:"시트 그림",idea:"아이디어"};
     const sorted=all.sort((a,b)=>(b.ts||0)-(a.ts||0));
     let h='<div class="tp-wrap"><div class="tp-inner">', lastDate=null;
     sorted.forEach(t=>{
@@ -1654,7 +1654,7 @@
     if(t.kind==="look"){ lkRestore(t); drop(); done("룩을 룩 가이드에 복원했습니다."); return true; }
     if(t.kind==="idea"){ boardPut(boardCards().concat((t.data||{}).cards||[])); drop(); done("아이디어 보드에 복원했습니다."); return true; }
     if(t.kind==="aver"){ if(!aeRestoreVer(t))return false; drop(); done("그림을 "+asWord((t.data||{}).assetKind)+" ‘"+((t.data||{}).assetName||"")+"’의 버전으로 복원했습니다."); return true; }
-    if(t.kind==="afile"||t.kind==="afolder"){ fpRestore(t); drop(); done(t.kind==="afile"?"파일을 스토리지에 복원했습니다.":"폴더를 스토리지에 복원했습니다."); return true; }
+    if(t.kind==="afile"||t.kind==="afolder"){ fpRestore(t); drop(); done(t.kind==="afile"?"파일을 라이브러리에 복원했습니다.":"폴더를 라이브러리에 복원했습니다."); return true; }
     if(t.kind==="scenario"){
       saveActiveFromUI(); putBack(scenarios,t.data,t.pos); drop();
       treeOpen.add("grp-scn"); done(unitGroupLabel()+"을(를) 복원했습니다.");
@@ -2143,7 +2143,7 @@
       (t.docLabel?"\n문서: "+t.docLabel+" (id "+t.docId+")":"")+(t.sceneId?"\n장면: "+scNo(t.sceneNumber)+" "+t.sceneTitle+" (id "+t.sceneId+")":"")+"\n보던 화면: "+t.where+
       (x=>x?sceneSetTxt(x):"")(t.sceneId&&t.projectId===curProjectId&&scenes.find(x=>x.id===t.sceneId))+
       (t.target==="shot"?"\n\n[대상]\n사용자가 앱 화면의 일부를 캡처해 함께 보냈다(캡처 그림). 그림을 먼저 보고 요청이 화면의 무엇을 가리키는지 파악하라. 그림 속 장면·컷 번호(S#, C01 등)로 대상을 찾는다.":"")+
-      (t.target==="files"?"\n\n[대상]\n사용자가 스토리지(파일 보관함)의 파일 "+(t.files||[]).length+"개를 끌어다 놓고 요청했다: "+(t.files||[]).map(f=>f.name).join(", ")+". 처리 도구가 파일을 내려받아 경로를 알려 주니 먼저 열어 보고 요청을 처리하라.":"")+
+      (t.target==="files"?"\n\n[대상]\n사용자가 라이브러리(파일 보관함)의 파일 "+(t.files||[]).length+"개를 끌어다 놓고 요청했다: "+(t.files||[]).map(f=>f.name).join(", ")+". 처리 도구가 파일을 내려받아 경로를 알려 주니 먼저 열어 보고 요청을 처리하라.":"")+
       (t.target==="scene"?"\n\n[대상]\n사용자가 이 장면 카드를 끌어다 놓고 요청했다. 이 장면 전체가 대상이다.":"")+
       (t.target==="cut"?"\n\n[대상]\n사용자가 이 컷 카드를 끌어다 놓고 요청했다. 대상은 위 장면의 컷 "+t.cutNumber+"번이다 (컷 설명: "+((t.cutKey||{}).description||"없음")+
         ((t.cutKey||{}).dialogue?" / 대사: "+t.cutKey.dialogue:"")+"). 컷 내용을 바꾸면 cuts에 이 컷 번호로 낸다.":"");
@@ -3073,7 +3073,7 @@
   function ctDragReset(){
     if(!ctDrag)return;
     try{ ctDrag.el.setAttribute("draggable","false"); }catch(_){}
-    ctDrag=null; document.body.classList.remove("ct-dragging"); $("#aipanel").classList.remove("td-drop"); tlDropEnd(); dragTipEnd();
+    ctDrag=null; document.body.classList.remove("ct-dragging","lib-drag"); libMark(null); $("#aipanel").classList.remove("td-drop"); tlDropEnd(); dragTipEnd();
   }
   document.addEventListener("dragend",ctDragReset);
   { const ap=$("#aipanel");
@@ -3090,7 +3090,7 @@
   const dragBlank=document.createElement("canvas"); dragBlank.width=dragBlank.height=1;   // 브라우저 기본 끌기 그림은 비운다
   function dragTipWhat(){
     const d=ctDrag;
-    if(d.type==="files"){ const g=fpGet(d.ids[0])||{}; return {t:d.ids.length>1?d.ids.length+"개":(g.name||"1개"),pic:""}; }
+    if(d.type==="files"){ const g=fpGet(d.ids[0])||{}; return {t:d.ids.length>1?d.ids.length+"개":(g.name||"1개"),pic:"",img:g.mid?libTh.get(g.mid):""}; }
     const sc=scenes.find(x=>x.id===d.sid), c=d.type==="cut"&&(cutsByScene[d.sid]||[])[d.i];
     if(c)return {t:(sc?scNo(sc.number)+" · ":"")+cutNo(c.number),pic:tlShow(c)};
     return {t:sc?scNo(sc.number)+" "+stripSlug(sc.title):"장면",pic:""};
@@ -3099,9 +3099,11 @@
   function dragTipHint(el){
     const at=q=>el&&el.closest&&el.closest(q);
     if(at("#aipanel"))return ["놓으면 할 일로 담겨요",true];
+    if(ctDrag.type==="files"){ const h=libHint(el); if(h)return h; }
     if((ctDrag.type==="cut"||ctDrag.type==="scene")&&at("#tl")&&!at("#tl-list"))return ["놓으면 타임라인에 올라가요",true];
     if(dragCut&&at(".sb-ctrow")&&at(".sb-ctrow")!==ctDrag.el)return ["놓으면 순서가 바뀌어요",true];
-    const f=at("[data-fpdrop]"); if(f&&ctDrag.ids&&!ctDrag.ids.includes(f.dataset.fpdrop))return ["놓으면 이 폴더로 옮겨져요",true];
+    const f=at("[data-fpdrop]"); if(f&&ctDrag.ids&&libCanMove(ctDrag.ids,f.dataset.fpdrop))return ["놓으면 이 폴더로 옮겨져요",true];
+    if(ctDrag.type==="files")return ["넣을 곳 위에 놓으세요",false];
     return [document.body.classList.contains("tl-full")?"아래 타임라인에 놓으세요 ↓":"오른쪽 할 일 목록에 놓으세요 →",false];
   }
   function dragTipMove(e){
@@ -3115,7 +3117,7 @@
   window.addEventListener("dragstart",e=>{   // 각 화면의 dragstart가 ctDrag를 정한 뒤에 온다
     if(!ctDrag||e.defaultPrevented)return;
     const w=dragTipWhat(); try{ e.dataTransfer.setDragImage(dragBlank,0,0); }catch(_){}
-    dragTip.innerHTML=(w.pic?'<img alt="" src="'+frameDataURI(w.pic)+'">':'')+'<div><div class="t">'+esc(w.t)+'</div><div class="h"></div></div>';
+    dragTip.innerHTML=(w.pic||w.img?'<img alt="" src="'+(w.img||frameDataURI(w.pic))+'">':'')+'<div><div class="t">'+esc(w.t)+'</div><div class="h"></div></div>';
     dragTip.hidden=false; dragTipMove(e);
   });
   // 먼저(capture) 받아 두고, 할 일 목록·타임라인처럼 진짜 놓는 곳이 뒤에서 커서 모양을 다시 정한다
@@ -3906,7 +3908,7 @@
   document.querySelectorAll(".fold[data-panel]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();toggleFold(b.dataset.panel);}));
   ORDER.forEach(k=>panelMap[k].addEventListener("click",e=>{
     if(k!=="tree"&&collapsed[k]&&!e.target.closest(".fold"))toggleFold(k);}));
-  /* 1차 메뉴(왼쪽 아이콘 줄) = 기획 · 스토리지 · 휴지통, 아래에 홈 · 설정 · 화면 모드. 만드는 화면들은 위쪽 화살표 메뉴(renderFlow)에 있다. 옆 목록은 renderTree.
+  /* 1차 메뉴(왼쪽 아이콘 줄) = 기획 · 라이브러리 · 휴지통, 아래에 홈 · 설정 · 화면 모드. 만드는 화면들은 위쪽 화살표 메뉴(renderFlow)에 있다. 옆 목록은 renderTree.
      1차를 누르면 옆 목록만 바뀌고 보던 화면은 그대로다(2026-12-22 사용자 결정). 화면은 2차 메뉴에서 고를 때 바뀐다. 2차가 닫혀 있으면 함께 열린다. */
   var railPick=null;   // 1차에서 고른 묶음 {pg, key: 그때 보던 화면}. 화면이 바뀌면 지워진다
   document.querySelectorAll("#tree-rail [data-rail]").forEach(b=>{
@@ -5102,7 +5104,7 @@
   }
   document.addEventListener("click",e=>{ if(e.target.closest("[data-goassets]")){ aeCur=null; openCastPage("assets"); renderTree(); } });
   function assetFind(kind,id){ return assetList(kind).find(x=>x.id===id); }
-  let assetUpTarget=null;
+  let assetUpTarget=null, assetUp=null;
   // 어셋 화면에 보이는 종류(2차 메뉴에서 고른다): char | loc | prop.
   var asTab="char";
   const AS_NAME={char:"캐릭터",loc:"로케이션",prop:"소품"};
@@ -5115,6 +5117,7 @@
         const ver=asAddVer(x,{img:url,by:"upload",name:f.name||""},true); persistLocal();
         const tab=aeTabs.find(z=>z.kind===t.kind&&z.id===t.id); if(tab)tab.view=ver.id;
         if(castView==="assets")renderAssets(v); toast(asVerNo(x,ver)+"로 올렸어요. 이제 대표 그림이에요."); })); };
+    assetUp=upFiles;
     fi.addEventListener("change",()=>{ const fs=[...(fi.files||[])]; const t=assetUpTarget; fi.value=""; upFiles(fs,t); });
     v.addEventListener("dragover",e=>{ if(castView!=="assets"||!aeCur)return; const dt=e.dataTransfer&&e.dataTransfer.types; if(dt&&[...dt].includes("Files")){ e.preventDefault(); const z=v.querySelector(".ae-vers"); if(z)z.classList.add("drop"); } });
     v.addEventListener("dragleave",e=>{ const z=v.querySelector(".ae-vers"); if(z&&!v.contains(e.relatedTarget))z.classList.remove("drop"); });
@@ -6086,7 +6089,7 @@
     const s1=$("#tt-sep1"), s2=$("#tt-sep2");
     const show=(el,on)=>{ if(el)el.hidden=!on; };
     // 시나리오
-    if(a&&scn){ const k=menuKey(); scn.textContent=({home:"대시보드",plan:"기획",idea:"아이디어",looks:"룩 가이드",files:"스토리지",trash:"휴지통"})[k]||AS_NAME[k]||epLabel(a); }   // 화와 상관없는 화면은 그 화면 이름
+    if(a&&scn){ const k=menuKey(); scn.textContent=({home:"대시보드",plan:"기획",idea:"아이디어",looks:"룩 가이드",files:"라이브러리",trash:"휴지통"})[k]||AS_NAME[k]||epLabel(a); }   // 화와 상관없는 화면은 그 화면 이름
     show(scn,!!a); show(s1,!!a);
     // 장면 (스토리보드와 영상 생성에서 표시)
     const sceneId=crumbScene();
@@ -6129,7 +6132,7 @@
   $("#lb-prev").addEventListener("click",()=>lbCtx&&lbGo(lbCtx.idx-1));
   $("#lb-next").addEventListener("click",()=>lbCtx&&lbGo(lbCtx.idx+1));
   $("#lb-strip").addEventListener("click",e=>{ const b=e.target.closest("[data-lbv]"); if(b)lbGo(+b.dataset.lbv); });
-  // ←/→ 키: 크게 보기가 열려 있을 때만(타임라인 컷 이동·스토리지 넘기기보다 먼저 받아서 막는다)
+  // ←/→ 키: 크게 보기가 열려 있을 때만(타임라인 컷 이동·라이브러리 넘기기보다 먼저 받아서 막는다)
   window.addEventListener("keydown",e=>{
     if(!lbCtx||(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
     const lb=$("#lightbox"); if(!lb||!lb.classList.contains("show"))return;
@@ -6858,14 +6861,14 @@
     applyAiPanel();
     aiRenderGate();
   })();
-  /* ===== 스토리지: 내 폴더·파일 보관함 (2026-12-16, 공용으로 바꿈) =====
+  /* ===== 라이브러리: 내 폴더·파일 보관함 (2026-12-16, 공용으로 바꿈) =====
      사용자가 마음대로 폴더를 만들고 아무 파일이나 올려 두는 곳. 모든 작품이 함께 쓴다(어느 작품에서 열어도 같은 보관함).
      - 목록: Store 키 "epicrew_assets.v1" = {folders:[{id,name,parent}], items:[{id,mid,name,type,size,folder,ts}], trash:[…]}
-       (parent·folder: null = 맨 위). 예전 작품별 스토리지(작품 데이터의 projectFiles·휴지통의 afile/afolder)은
+       (parent·folder: null = 맨 위). 예전 작품별 라이브러리(작품 데이터의 projectFiles·휴지통의 afile/afolder)은
        store.js 이주(v5)와 작품을 열 때(fpAdopt)에 이리로 옮긴다. 여러 작품에 있었으면 작품 이름 폴더로 묶는다.
      - 파일 내용: 타임라인 소리와 같은 Store 키 "epicrew_media.<mid>" 에 data:… 로 저장.
        백업에 함께 들어가고, 클라우드는 그림·소리처럼 Storage 버킷(epicrew)에 파일로 떼어 올린다. 파일당 50MB까지.
-     - 지우면 스토리지 휴지통(projectFiles.trash, kind afile / afolder)으로. 휴지통 화면에 작품 휴지통과 함께 보인다.
+     - 지우면 라이브러리 휴지통(projectFiles.trash, kind afile / afolder)으로. 휴지통 화면에 작품 휴지통과 함께 보인다.
        휴지통에서 영구 삭제·비우기를 해야 파일 내용도 지운다(fpSweep).
      - 조작: 한 번 클릭 = 선택, 더블클릭 = 폴더 들어가기·파일 크게 보기, 체크박스·Ctrl·Shift·빈 곳에서 끌기 = 여러 개 선택,
        선택된 것의 이름을 한 번 더 클릭하거나 F2 = 이름 바꾸기, Delete = 지우기, 카드를 끌어 폴더·경로에 놓기 = 옮기기,
@@ -6883,7 +6886,7 @@
   }
   function fpLoad(){ try{ return fpNorm(JSON.parse(Store.getItem(FP_KEY)||"null")); }catch(_){ return fpNorm(null); } }
   function fpSave(){ try{ Store.setItem(FP_KEY,JSON.stringify(projectFiles)); }catch(_){} }
-  // 예전(작품별) 스토리지가 작품 데이터에 남아 있으면 공용 보관함으로 옮긴다(클라우드에서 옛 형식이 와도 안전). d를 고친다.
+  // 예전(작품별) 라이브러리가 작품 데이터에 남아 있으면 공용 보관함으로 옮긴다(클라우드에서 옛 형식이 와도 안전). d를 고친다.
   function fpAdopt(d){
     if(!d||typeof d!=="object")return;
     const pf=d.projectFiles; delete d.projectFiles;
@@ -6946,10 +6949,10 @@
     if(k==="video"&&u)return '<video src="'+u+'#t=0.1" muted preload="metadata"></video><span class="fp-badge">영상</span>';
     return '<span class="fp-ext">'+esc((fpExt(x.name)||"파일").toUpperCase())+'</span>';
   }
-  /* ===== 파일 고르기: "내 PC에서 찾기" / "스토리지에서 찾기" (2026-12-17) =====
-     앱에서 파일을 올리는 버튼(스토리지 메뉴 자체와 백업 가져오기는 빼고)을 누르면 작은 메뉴가 떠서 둘 중 하나를 고른다.
+  /* ===== 파일 고르기: "내 PC에서 찾기" / "라이브러리에서 찾기" (2026-12-17) =====
+     앱에서 파일을 올리는 버튼(라이브러리 메뉴 자체와 백업 가져오기는 빼고)을 누르면 작은 메뉴가 떠서 둘 중 하나를 고른다.
      - 내 PC에서 찾기 = 예전처럼 그 버튼의 <input type=file>을 연다.
-     - 스토리지에서 찾기 = 스토리지(공용 보관함)에서 그 자리에 맞는 종류(accept)의 파일만 보여 주는 화면(#apick)을 본문 자리에 연다.
+     - 라이브러리에서 찾기 = 라이브러리(공용 보관함)에서 그 자리에 맞는 종류(accept)의 파일만 보여 주는 화면(#apick)을 본문 자리에 연다.
        할 일 목록(오른쪽 패널)은 가리지 않는다. 고른 파일은 File로 바꿔 같은 input에 넣고 change를 보내므로,
        각 자리의 올리기 처리(크기 줄이기·검사 등)는 PC에서 고른 것과 똑같이 돈다.
      - 새로 파일 올리는 자리를 만들면 fi.click() 대신 pickFiles(fi)를 부를 것. */
@@ -6964,7 +6967,7 @@
     if(!fi)return; closePickPop();
     const pop=document.createElement("div"); pop.id="pickpop";
     pop.innerHTML='<button type="button" data-pk="pc"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>내 PC에서 찾기</button>'+
-      '<button type="button" data-pk="as">'+FP_ICON_FOLDER.replace('<svg ','<svg width="15" height="15" ')+'스토리지에서 찾기</button>';
+      '<button type="button" data-pk="as">'+FP_ICON_FOLDER.replace('<svg ','<svg width="15" height="15" ')+'라이브러리에서 찾기</button>';
     document.body.appendChild(pop);
     const r=pop.getBoundingClientRect(), a=document.activeElement&&document.activeElement!==document.body?document.activeElement.getBoundingClientRect():null;
     let x=pickXY?pickXY.x:(a?a.left:window.innerWidth/2), y=pickXY?pickXY.y+6:(a?a.bottom+4:window.innerHeight/2);
@@ -6977,7 +6980,7 @@
   function pickPopOut(e){ if(!e.target.closest("#pickpop"))closePickPop(); }
   function pickPopKey(e){ if(e.key==="Escape"){ e.stopPropagation(); closePickPop(); } }
   function closePickPop(){ const p=$("#pickpop"); if(p)p.remove(); document.removeEventListener("pointerdown",pickPopOut,true); document.removeEventListener("keydown",pickPopKey,true); }
-  // 스토리지에서 고르기 화면
+  // 라이브러리에서 고르기 화면
   function openAssetPick(fi){
     projectFiles=fpLoad();
     apk={fi,accept:fi.accept||"",multi:!!fi.multiple,folder:null,sel:[]};
@@ -7000,7 +7003,7 @@
     const el=$("#apick"); if(!el||!apk)return;
     if(apk.folder&&!fpIsFolder(apk.folder))apk.folder=null;
     const path=fpPath(apk.folder), word=apkKindWord();
-    let crumb='<button class="fp-cr'+(apk.folder?'':' cur')+'" data-apgo="">스토리지</button>';
+    let crumb='<button class="fp-cr'+(apk.folder?'':' cur')+'" data-apgo="">라이브러리</button>';
     path.forEach((f,i)=>{ crumb+='<i>›</i><button class="fp-cr'+(i===path.length-1?' cur':'')+'" data-apgo="'+fpA(f.id)+'">'+esc(f.name)+'</button>'; });
     const fds=fpSubFolders(apk.folder).map(f=>({f,n:apkCountIn(f.id)})).filter(o=>o.n>0);
     const fls=fpFiles(apk.folder).filter(apkOk);
@@ -7010,7 +7013,7 @@
       g+='<div class="fp-card'+(on?' sel':'')+'" data-apfile="'+fpA(x.id)+'" title="'+fpA(x.name)+'"><div class="fp-th">'+fpThumb(x)+'</div>'+
         (apk.multi?'<span class="fp-ck"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></span>':'')+
         '<div class="fp-meta"><span class="fp-name">'+esc(x.name)+'</span><span class="fp-sub">'+fpSize(x.size)+'</span></div></div>'; });
-    const none=!g?'<div class="apk-empty">'+(apk.folder?'이 폴더에는 고를 수 있는 '+word+'이 없어요.':'스토리지에 고를 수 있는 '+word+'이 없어요.<br>왼쪽 메뉴 ‘스토리지’에 먼저 올려 두거나, ‘내 PC에서 찾기’를 써 주세요.')+'</div>':'';
+    const none=!g?'<div class="apk-empty">'+(apk.folder?'이 폴더에는 고를 수 있는 '+word+'이 없어요.':'라이브러리에 고를 수 있는 '+word+'이 없어요.<br>왼쪽 메뉴 ‘라이브러리’에 먼저 올려 두거나, ‘내 PC에서 찾기’를 써 주세요.')+'</div>':'';
     const n=apk.sel.length;
     el.innerHTML='<div class="cst-top"><div class="fp-crumb">'+crumb+'</div><span class="grow"></span>'+
       '<span class="apk-hint">'+(apk.multi?'눌러서 고르기 · 여러 개 가능':'눌러서 하나 고르기')+'</span>'+
@@ -7033,17 +7036,22 @@
     el.querySelectorAll("[data-apfile]").forEach(c=>c.classList.toggle("sel",apk.sel.includes(c.dataset.apfile)));
     const ok=el.querySelector("[data-apok]"), n=apk.sel.length; if(ok){ ok.disabled=!n; ok.textContent=(n>1?n+"개 ":"")+"넣기"; } }
   function apkDbl(e){ if(!apk)return; const f=e.target.closest("[data-apfile]"); if(!f)return; const id=f.dataset.apfile; if(!apk.multi)apk.sel=[id]; else if(!apk.sel.includes(id))apk.sel.push(id); apkDone(); }
+  // 라이브러리 파일 → File. PC에서 고른 파일과 똑같이 다룰 수 있게
+  async function fpAsFiles(ids){
+    const out=[];
+    for(const id of ids){ const x=projectFiles.items.find(i=>i.id===id); if(!x)continue;
+      const u=fpURL(x.mid); if(!u){ toast("‘"+x.name+"’ 파일 내용을 찾지 못했어요. 라이브러리에서 다시 올려 주세요.",true); continue; }
+      try{ const b=await (await fetch(u)).blob(); out.push(new File([b],x.name,{type:x.type||b.type,lastModified:x.ts||Date.now()})); }
+      catch(_){ toast("‘"+x.name+"’ 파일을 열지 못했어요.",true); } }
+    return out;
+  }
   async function apkDone(){
     if(!apk||!apk.sel.length)return;
     const fi=apk.fi, ids=apk.sel.slice(); closeAssetPick();
-    const out=[];
-    for(const id of ids){ const x=projectFiles.items.find(i=>i.id===id); if(!x)continue;
-      const u=fpURL(x.mid); if(!u){ toast("‘"+x.name+"’ 파일 내용을 찾지 못했어요. 스토리지에서 다시 올려 주세요.",true); continue; }
-      try{ const b=await (await fetch(u)).blob(); out.push(new File([b],x.name,{type:x.type||b.type,lastModified:x.ts||Date.now()})); }
-      catch(_){ toast("‘"+x.name+"’ 파일을 열지 못했어요.",true); } }
+    const out=await fpAsFiles(ids);
     if(!out.length)return;
     try{ const dt=new DataTransfer(); out.forEach(f=>dt.items.add(f)); fi.files=dt.files; fi.dispatchEvent(new Event("change",{bubbles:true})); }
-    catch(_){ toast("이 브라우저에서는 스토리지에서 넣기가 안 돼요. ‘내 PC에서 찾기’를 써 주세요.",true); }
+    catch(_){ toast("이 브라우저에서는 라이브러리에서 넣기가 안 돼요. ‘내 PC에서 찾기’를 써 주세요.",true); }
   }
   /* --- 페이지 열기·닫기 --- */
   function openFilePage(){
@@ -7066,14 +7074,14 @@
   function fpShown(){ const p=$("#filepage"); return !!(p&&p.classList.contains("show")); }
   /* --- 그리기 --- */
   function fpVisibleIds(){ return fpSubFolders(fpFolder).map(x=>x.id).concat(fpFiles(fpFolder).map(x=>x.id)); }
-  function renderFilePage(){ panelSoon();
+  function renderFilePage(){ panelSoon(); if(!fpShown()){ libRender(); return; }   // 큰 화면이 아니라 왼쪽 라이브러리에서 고친 것
     const v=$("#fp-view"), cr=$("#fp-crumb"); if(!v||!cr)return;
     if(fpFolder&&!projectFiles.folders.some(f=>f.id===fpFolder))fpFolder=null;
     const view=fpView&&projectFiles.items.find(x=>x.id===fpView);
     if(fpView&&!view)fpView=null;
-    // 경로: 스토리지 › 폴더 › 폴더 (누르면 이동, 카드를 끌어 놓으면 그 폴더로 옮김)
+    // 경로: 라이브러리 › 폴더 › 폴더 (누르면 이동, 카드를 끌어 놓으면 그 폴더로 옮김)
     const path=fpPath(view?view.folder:fpFolder);
-    cr.innerHTML='<button class="fp-cr" data-fpgo="" data-fpdrop="">스토리지</button>'+path.map(f=>'<i>›</i><button class="fp-cr" data-fpgo="'+f.id+'" data-fpdrop="'+f.id+'">'+esc(f.name)+'</button>')
+    cr.innerHTML='<button class="fp-cr" data-fpgo="" data-fpdrop="">라이브러리</button>'+path.map(f=>'<i>›</i><button class="fp-cr" data-fpgo="'+f.id+'" data-fpdrop="'+f.id+'">'+esc(f.name)+'</button>')
       .join("")+(view?'<i>›</i><span class="fp-cr cur">'+esc(view.name)+'</span>':"");
     const last=cr.querySelectorAll(".fp-cr"); if(last.length&&!view)last[last.length-1].classList.add("cur");
     // 위쪽 도구: 선택이 있으면 'n개 선택 · 지우기 · 선택 해제', 없으면 '새 폴더 · 파일 올리기'
@@ -7087,7 +7095,7 @@
     if(!fs.length&&!xs.length){
       v.innerHTML='<div class="fp-empty"><div class="fp-empty-ic">'+FP_ICON_FOLDER+'</div>'+
         (fpFolder?'이 폴더는 비어 있어요.':'아직 아무것도 없어요.')+'<br>파일을 이 화면에 끌어다 놓거나 ‘파일 올리기’를 누르세요.'+
-        (fpFolder?'':'<br>스토리지는 모든 작품에서 함께 볼 수 있어요.')+'</div>';
+        (fpFolder?'':'<br>라이브러리는 모든 작품에서 함께 볼 수 있어요.')+'</div>';
       return; }
     const name=x=>fpRen===x.id?'<input class="fp-name-edit" value="'+fpA(x.name)+'" autocomplete="off" spellcheck="false">':'<span class="fp-name" title="'+fpA(x.name)+'">'+esc(x.name)+'</span>';
     const ck=id=>'<span class="fp-ck" data-fpck="'+id+'" title="선택"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg></span>';
@@ -7232,10 +7240,10 @@
     if(!n)return;
     fpSave(); fpSel.clear(); renderFilePage(); if(!bad)toast(n>1?n+"개를 옮겼어요.":"옮겼어요.");
   }
-  /* --- 지우기: 스토리지 휴지통으로 --- */
+  /* --- 지우기: 라이브러리 휴지통으로 --- */
   function fpTrashOne(id,ts){
     const f=projectFiles.folders.find(x=>x.id===id), x=f?null:projectFiles.items.find(z=>z.id===id); if(!f&&!x)return;
-    const from=["스토리지"].concat(fpPath(f?f.parent:x.folder).map(z=>z.name)).join(" › ");
+    const from=["라이브러리"].concat(fpPath(f?f.parent:x.folder).map(z=>z.name)).join(" › ");
     if(f){
       const set=new Set(fpDesc(f.id)), its=projectFiles.items.filter(z=>set.has(z.folder));
       projectFiles.trash.unshift({tid:nid("t"),kind:"afolder",label:f.name,ts,from,data:{folders:projectFiles.folders.filter(z=>set.has(z.id)),items:its}});
@@ -7268,7 +7276,7 @@
     projectFiles.trash=projectFiles.trash.filter(x=>x.tid!==t.tid); fpSave();
     if(fpShown())renderFilePage();
   }
-  // 휴지통에서 아주 지운 스토리지 파일·룩 참고 이미지: 어디서도 안 쓰면 파일 내용(epicrew_media.*)도 지운다
+  // 휴지통에서 아주 지운 라이브러리 파일·룩 참고 이미지: 어디서도 안 쓰면 파일 내용(epicrew_media.*)도 지운다
   function fpSweep(list){
     const mids=[]; (list||[]).forEach(t=>{ if(!t||!t.data)return;
       if(t.kind==="afile"&&t.data.item)mids.push(t.data.item.mid);
@@ -7280,7 +7288,7 @@
     mids.forEach(m=>{ if(m&&str.indexOf('"mid":"'+m+'"')<0){ Store.removeItem(FP_MEDIA+m); if(fpURLs[m]){ URL.revokeObjectURL(fpURLs[m]); delete fpURLs[m]; } } });
   }
   function fpTrashBody(t){
-    const parts=String(t.from||"스토리지").split(" › ");
+    const parts=String(t.from||"라이브러리").replace(/^스토리지/,"라이브러리").split(" › ");
     if(t.kind==="afile"){ const x=(t.data&&t.data.item)||{}, k=fpKind(x), u=k==="img"?fpURL(x.mid):"";
       return { pic:'<div class="tp-thumb'+(u?'" data-tplight="1"':' empty"')+'>'+(u?'<img src="'+u+'" alt="">':'<span>'+esc((fpExt(x.name)||"파일").toUpperCase())+'</span>')+'</div>',
         main:tpPath(parts)+'<div class="tp-desc">'+esc(x.name||"")+'</div><div class="tp-meta">'+fpSize(x.size)+' · 모든 작품 공용</div>' }; }
@@ -7299,15 +7307,16 @@
     if(!(await ctNeedCloud()))return;
     saveActiveFromUI(); persistLocal();
     const ctx=noteContext(), files=uniq.map(x=>({id:x.id,mid:x.mid,name:x.name,type:x.type,size:x.size}));
-    const t={kind:"note",...ctx,target:"files",files,targetLabel:"스토리지 · "+files[0].name+(files.length>1?" 외 "+(files.length-1)+"개":""),memo:"",guide:NOTE_GUIDE,
+    const t={kind:"note",...ctx,target:"files",files,targetLabel:"라이브러리 · "+files[0].name+(files.length>1?" 외 "+(files.length-1)+"개":""),memo:"",guide:NOTE_GUIDE,
       output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\", \"cuts\": [ {\"cut\": 번호, \"imgPrompt\": …} ](컷을 바꿀 때만)}"};
     t.title=t.targetLabel; t.prompt=notePrompt(t);
     if(await ctAdd(t,"파일을 할 일 목록에 담았어요. 무엇을 할지 적어 주세요."))ctFocusMemo(t.id);
   }
-  // 할 일 항목을 누르면: 스토리지에서 그 파일들을 골라 보여 준다
+  // 할 일 항목을 누르면: 라이브러리에서 그 파일들을 골라 보여 준다
   function fpGotoFiles(t){
     const ids=(t.files||[]).map(f=>f.id).filter(id=>projectFiles.items.some(x=>x.id===id));
-    if(!ids.length){ toast("그 파일을 스토리지에서 찾을 수 없어요(지웠을 수 있어요).",true); return; }
+    if(!ids.length){ toast("그 파일을 라이브러리에서 찾을 수 없어요(지웠을 수 있어요).",true); return; }
+    if(innerWidth>900){ libReveal(ids); return; }
     if(!fpShown())openFilePage();
     const first=projectFiles.items.find(x=>x.id===ids[0]);
     fpFolder=first.folder||null; fpView=null; fpSel=new Set(ids.filter(id=>(projectFiles.items.find(x=>x.id===id)||{}).folder===first.folder));
@@ -7437,10 +7446,154 @@
       if(drag&&to!==undefined){ const d=drag; drag=null; ctDragReset(); fpMove(d.ids,to); }
     });
   })();
+  /* ===== 라이브러리: 왼쪽 파일 트리 (2026-12-31 사용자 요청) =====
+     왼쪽 아이콘을 누르면 가운데 화면은 그대로 두고 왼쪽에만 열린다. 폴더는 폴더 아이콘, 그림·영상은 작은 섬네일.
+     끌어서 아이디어 보드·캐릭터 등 시트·컷·룩 가이드·필름·할 일 목록에 놓는다(libTarget). 자료는 fp*와 같은 projectFiles.
+     콘티·필름에서는 위에 [장면 | 라이브러리] 탭이 생긴다. 좁은 화면(900px 이하)은 끌 수 없어 예전 큰 화면(#filepage)을 쓴다.
+     처음 그릴 때(renderTree)부터 불리므로 상태는 모두 var. */
+  var LIB_KEY="epicrew_lib.v1", lib=null, libHTML="", libTh=new Map(), libQ=[], libBusy=false, libEye=null, libHit=null, libPopT=0;
+  function libGet(){ if(!lib){ let d=null; try{ d=JSON.parse(Store.getItem(LIB_KEY)||"null"); }catch(_){} lib={on:!!(d&&d.on),open:new Set(d&&Array.isArray(d.open)?d.open:[])}; } return lib; }
+  function libSave(){ try{ Store.setItem(LIB_KEY,JSON.stringify({on:lib.on,open:[...lib.open]})); }catch(_){} }
+  function libOn(){ return innerWidth>900&&libGet().on; }
+  function libShow(on){ libGet().on=on; libSave(); libPop(null); if(on&&fpShown())flowGo("visual"); renderTree(); }
+  function libRows(par,d){
+    const L=libGet(), pad='style="padding-left:'+(6+d*16)+'px"', nm=x=>fpRen===x.id?'<input class="fp-name-edit" value="'+fpA(x.name)+'" autocomplete="off" spellcheck="false" aria-label="새 이름">':'<span>'+esc(x.name)+'</span>', more='<button class="lib-m" data-lm aria-haspopup="true" aria-label="메뉴">⋯</button>';
+    return (d>20?[]:fpSubFolders(par)).map(f=>{ const o=L.open.has(f.id), n=fpCount(f.id);
+      return '<div class="lib-r dir'+(o?" open":"")+'" role="treeitem" aria-expanded="'+o+'" tabindex="0" draggable="true" data-lib="'+fpA(f.id)+'" data-fpdrop="'+fpA(f.id)+'" '+pad+'><svg class="lib-c" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'+FP_ICON_FOLDER+nm(f)+'<em>'+(n||"")+'</em>'+more+'</div>'+
+        (o?libRows(f.id,d+1)||'<p class="lib-e" data-fpdrop="'+fpA(f.id)+'" style="padding-left:'+(48+d*16)+'px">비어 있어요</p>':""); }).join("")+
+      fpFiles(par).map(x=>'<div class="lib-r" role="treeitem" tabindex="0" draggable="true" data-lib="'+fpA(x.id)+'" data-fpdrop="'+fpA(par||"")+'" '+pad+'><i class="lib-t" data-mid="'+fpA(x.mid)+'">'+esc((fpExt(x.name)||"파일").toUpperCase())+'</i>'+nm(x)+more+'</div>').join("");
+  }
+  function libRender(){
+    const el=$("#lib"); if(!el||!libTh)return; const on=libOn(); el.hidden=!on; if(!on){ if(libHTML){ el.innerHTML=libHTML=""; } return; }
+    const sc=/^(board|video)$/.test(menuKey());
+    const h='<div class="lib-h">'+(sc?'<div class="lib-tabs"><button data-lx>장면</button><button aria-current="true">라이브러리</button></div>':'<h2>라이브러리</h2>')+'<button class="lib-x" data-lx aria-label="라이브러리 닫기"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>'+
+      '<div class="lib-b"><button class="nb sm" data-lnew>새 폴더</button><button class="nb sm" data-lup>파일 올리기</button></div>'+
+      '<div class="lib-l" role="tree" aria-label="라이브러리 파일" data-fpdrop="">'+(libRows(null,0)||'<p class="lib-0">그림이나 영상을 여기에 끌어다 놓으면 모여요. 모든 작품에서 함께 쓸 수 있어요.</p>')+'</div>';
+    if(h===libHTML)return;
+    const old=el.querySelector(".lib-l"), top=old?old.scrollTop:0, fo=document.activeElement, fid=fo&&el.contains(fo)&&fo.dataset.lib;
+    libHTML=h; el.innerHTML=h; const L=el.querySelector(".lib-l"); L.scrollTop=top;
+    if(libEye)libEye.disconnect();   // 섬네일은 화면에 보이는 것만 만든다
+    libEye=new IntersectionObserver(es=>es.forEach(e=>{ if(!e.isIntersecting)return; libEye.unobserve(e.target); if(!libQ.includes(e.target.dataset.mid))libQ.push(e.target.dataset.mid); libPump(); }),{root:L,rootMargin:"200px"});
+    L.querySelectorAll(".lib-t").forEach(t=>{ if(!libPic(t))libEye.observe(t); });
+    libPaintSel();
+    const inp=L.querySelector(".fp-name-edit"); if(inp){ fpBindRename(inp); inp.scrollIntoView({block:"nearest"}); } else if(fid){ const r=libRow(fid); if(r)r.focus({preventScroll:true}); }
+  }
+  function libRow(id){ return [...document.querySelectorAll("#lib .lib-r")].find(r=>r.dataset.lib===id); }
+  function libPic(t){ const u=libTh.get(t.dataset.mid); if(u)t.innerHTML='<img src="'+u+'" alt="" draggable="false">'; return !!u; }
+  function libPaintSel(){ document.querySelectorAll("#lib .lib-r").forEach(r=>{ const k=fpSel.has(r.dataset.lib); r.classList.toggle("on",k); r.setAttribute("aria-selected",k); }); }
+  // 큰 원본(8MB 등)을 그대로 줄여 보이면 무거워서, 작은 그림을 한 장씩 만들어 기억해 둔다
+  async function libPump(){
+    if(libBusy)return; libBusy=true;
+    while(libQ.length){ const mid=libQ.shift(), x=projectFiles.items.find(i=>i.mid===mid), k=x&&fpKind(x); if(libTh.has(mid)||k!=="img"&&k!=="video")continue;
+      const u=fpURL(mid); if(!u)continue; let out="";
+      const draw=(im,w,h)=>{ const c=document.createElement("canvas"), z=Math.min(1,Math.max(128/w,88/h)); c.width=Math.max(1,Math.round(w*z)); c.height=Math.max(1,Math.round(h*z)); const g=c.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(im,0,0,c.width,c.height); return c.toDataURL("image/webp",.82); };
+      try{
+        if(k==="img"){ const im=new Image(); im.src=u; await im.decode(); out=draw(im,im.naturalWidth||128,im.naturalHeight||88); }
+        else { const v=document.createElement("video"); v.muted=true; v.preload="auto"; const ev=n=>new Promise((ok,no)=>{ v.addEventListener(n,ok,{once:true}); v.addEventListener("error",no,{once:true}); setTimeout(no,5000); });
+          const a=ev("loadeddata"); v.src=u; await a; const b=ev("seeked"); v.currentTime=Math.min(.5,(v.duration||1)/2); await b; out=draw(v,v.videoWidth,v.videoHeight); v.removeAttribute("src"); v.load(); }
+      }catch(_){ if(k==="img")out=u; }
+      if(out){ libTh.set(mid,out); document.querySelectorAll("#lib .lib-t").forEach(t=>{ if(t.dataset.mid===mid)libPic(t); }); }
+      await new Promise(r=>setTimeout(r,0)); }
+    libBusy=false;
+  }
+  function libOrder(){ return [...document.querySelectorAll("#lib .lib-r")].map(r=>r.dataset.lib); }
+  function libToggle(id,on){ const L=libGet(); if(on===undefined)on=!L.open.has(id); if(on)L.open.add(id); else L.open.delete(id); libSave(); libRender(); }
+  function libReveal(ids){
+    libGet().on=true; ids.forEach(id=>{ const x=fpGet(id); if(x)fpPath(fpIsFolder(id)?x.parent:x.folder).forEach(f=>lib.open.add(f.id)); }); libSave();
+    fpSel=new Set(ids); renderTree(); const r=libRow(ids[0]); if(r)r.scrollIntoView({block:"center"});
+  }
+  // 새 폴더·올리기는 고른 폴더(파일을 골랐으면 그 파일이 든 폴더) 안에
+  function libAt(){ const id=[...fpSel].find(fpGet), x=id&&fpGet(id), f=x?fpIsFolder(id)?id:x.folder||null:null; if(f)fpPath(f).forEach(z=>libGet().open.add(z.id)); return f; }
+  // 마우스를 잠깐 올려 두면 옆에 크게
+  function libPop(r){
+    clearTimeout(libPopT); let p=$("#libpop"); if(!r){ if(p){ p.hidden=true; p.innerHTML=""; } return; }
+    libPopT=setTimeout(()=>{ const x=projectFiles.items.find(i=>i.id===r.dataset.lib), k=x&&fpKind(x), u=(k==="img"||k==="video")&&r.isConnected&&!ctDrag?fpURL(x.mid):""; if(!u)return;
+      if(!p){ p=document.createElement("div"); p.id="libpop"; document.body.appendChild(p); }
+      p.innerHTML=k==="img"?'<img src="'+u+'" alt="">':'<video src="'+u+'" muted autoplay loop playsinline></video>'; p.hidden=false;
+      const q=r.getBoundingClientRect(), put=()=>{ p.style.left=($("#fside").getBoundingClientRect().right+10)+"px"; p.style.top=Math.max(66,Math.min(q.top-20,innerHeight-p.offsetHeight-12))+"px"; }; put(); const m=p.firstChild; m.onload=m.onloadeddata=put; },350);
+  }
+  function libBig(x){
+    const k=fpKind(x), u=fpURL(x.mid); libPop(null); if(!u){ toast("파일 내용을 아직 받지 못했어요. 잠시 뒤 다시 눌러 주세요.",true); return; }
+    const st='style="max-width:100%;max-height:100%;display:block;margin:auto"';
+    if(k==="img")openLightbox('<img alt="" src="'+u+'" '+st+'>'); else if(k==="video")openLightbox('<video src="'+u+'" controls autoplay '+st+'></video>'); else if(k==="audio")openLightbox('<audio src="'+u+'" controls autoplay '+st+'></audio>'); else libSaveAs(x);
+  }
+  function libSaveAs(x){ const u=fpURL(x.mid); if(!u)return; const a=document.createElement("a"); a.href=u; a.download=x.name; a.click(); }
+  function libRename(id){ fpRen=id; libRender(); }
+  function libCanMove(ids,to){ to=to||null; return ids.some(id=>{ const x=fpGet(id); return x&&(fpIsFolder(id)?x.parent||null:x.folder||null)!==to&&!(to&&fpIsFolder(id)&&fpDesc(id).includes(to)); }); }
+  /* 끌던 라이브러리 파일을 놓을 수 있는 곳. {el 표시할 칸, t 안내, go(파일들) 넣기} / 종류가 안 맞으면 no */
+  function libTarget(el){
+    const at=q=>el&&el.closest&&el.closest(q), D=ctDrag; if(!D||D.type!=="files"||at("#aipanel,#lib,#filepage"))return null;
+    const its=D.ids.map(id=>projectFiles.items.find(x=>x.id===id)).filter(Boolean), img=its.filter(x=>fpKind(x)==="img"), vid=its.filter(x=>fpKind(x)==="video"); let e;
+    const T=(el,t,go,L)=>(L||img).length?{el,t,go,ids:(L||img).map(x=>x.id)}:{el,no:L?"여기에는 영상만 놓을 수 있어요":"여기에는 그림만 놓을 수 있어요"};
+    if(e=at(".ib-board"))return T(e,"놓으면 보드에 붙어요",(fs,xy)=>{ const dt=new DataTransfer(); fs.forEach(f=>dt.items.add(f)); e.dispatchEvent(new DragEvent("drop",{dataTransfer:dt,clientX:xy.x,clientY:xy.y,bubbles:true,cancelable:true})); });
+    if(at("#castpage")&&castView==="assets"){
+      if(aeCur){ const t={kind:aeCur.kind,id:aeCur.id}; return T(at("#cst-view")||$("#cst-view"),"놓으면 새 버전으로 들어가요",fs=>assetUp(fs,t)); }
+      if(e=at(".ncard")){ const kind=e.dataset.akind, id=e.dataset.aid, an=e.querySelector("[data-aaddname]"), nm=an&&an.dataset.aaddname;
+        return T(e,"놓으면 "+AS_NAME[kind]+" 그림이 돼요",fs=>{ let x=id&&assetFind(kind,id); if(!x&&nm){ if(!assetMatch(assetList(kind),nm))assetAdd(kind,nm); x=assetMatch(assetList(kind),nm); persistLocal(); } if(x)assetUp(fs,{kind,id:x.id}); }); }
+      return null; }
+    if(at("#cutpanel")&&cp){ const c=cp.cut, sid=cp.sceneId; return T(cpEl,"놓으면 "+cutNo(c.number)+" 그림이 돼요",fs=>libCut(fs,c,sid)); }
+    if(e=at("#sb-grid .sb-card,#sb-grid .sb-ctrow")){ const c=swCutArr()[+e.dataset.i], sid=swSceneId; return c?T(e,"놓으면 "+cutNo(c.number)+" 그림이 돼요",fs=>libCut(fs,c,sid)):null; }
+    if(at("#lookpage"))return lkView?T($("#lookpage .lk-refs")||at("#lookpage"),"놓으면 참고 이미지로 들어가요",lkAddRefs):null;
+    if(mpView==="video"&&(e=at("[data-vn]"))){ const id=e.dataset.vn; return T(e,"놓으면 이 영상 칸에 들어가요",fs=>vdAdd(id,fs),vid); }
+    return null;
+  }
+  // 컷 그림: PC에서 올릴 때와 같은 처리(크기 줄이기·잠금 확인·버전)를 창 없이 바로
+  async function libCut(fs,c,sid){
+    showBusy("그림을 넣는 중…"); const L=[]; try{ for(const f of fs)L.push(await upPrepare(f)); } finally{ hideBusy(); }
+    const bad=L.find(x=>x.err), i=swCutArr().indexOf(c); if(bad)toast(bad.err,true); if(swSceneId!==sid||i<0||L.every(x=>x.err))return;
+    L.forEach(x=>x.cutIdx=i); $("#sbup-site").value=""; sbUp={items:L,targets:[i],stage:swStage,sceneId:sid}; await sbUpApply();
+  }
+  function libHint(el){ const t=libTarget(el); return t&&(t.no?[t.no,false]:[t.t,true]); }
+  function libMark(el){ if(libHit===el)return; if(libHit)libHit.classList.remove("lib-hit"); libHit=el; if(el)el.classList.add("lib-hit"); }
+  (function(){
+    const el=$("#lib"), row=e=>e.target.closest&&e.target.closest(".lib-r"); if(!el)return; let anchor="", expT=0, expId="";
+    el.addEventListener("click",e=>{
+      if(e.target.closest("[data-lx]")){ libShow(false); return; }
+      if(e.target.closest("[data-lnew]")){ fpFolder=libAt(); fpNewFolder(); return; }
+      if(e.target.closest("[data-lup]")){ fpFolder=libAt(); $("#fp-file").click(); return; }
+      if(e.target.closest(".fp-name-edit"))return;
+      const r=row(e); if(!r){ if(e.target.closest(".lib-l")&&fpSel.size){ fpSel.clear(); libPaintSel(); } return; }
+      const id=r.dataset.lib, dir=fpIsFolder(id), m=e.target.closest("[data-lm]"); libPop(null);
+      if(m){ if(!fpSel.has(id)){ fpSel=new Set([id]); libPaintSel(); } const x=fpGet(id), n=fpSel.size, one=n<2;
+        nMenu(m,(dir||!one?[]:[["크게 보기",()=>libBig(x)],["내려받기",()=>libSaveAs(x)]]).concat(one?[["이름 바꾸기",()=>libRename(id)]]:[],[[(one?"":n+"개 ")+"휴지통으로",()=>fpDelete([...fpSel])]])); return; }
+      if(e.shiftKey&&anchor){ const o=libOrder(), a=o.indexOf(anchor), b=o.indexOf(id); fpSel=new Set(a<0?[id]:o.slice(Math.min(a,b),Math.max(a,b)+1)); }
+      else if(e.ctrlKey||e.metaKey){ fpSel.has(id)?fpSel.delete(id):fpSel.add(id); anchor=id; }
+      else { fpSel=new Set([id]); anchor=id; if(dir&&e.detail<2)libToggle(id); }
+      libPaintSel();
+    });
+    el.addEventListener("dblclick",e=>{ const r=row(e); if(!r||e.target.closest("button,input"))return; const x=projectFiles.items.find(i=>i.id===r.dataset.lib); if(x)libBig(x); });
+    el.addEventListener("keydown",e=>{ if(!e.target.matches(".lib-r"))return; const id=e.target.dataset.lib, dir=fpIsFolder(id), o=[...el.querySelectorAll(".lib-r")], i=o.indexOf(e.target), k=e.key; let go=true;
+      if(k==="ArrowDown"||k==="ArrowUp"){ const n=o[i+(k==="ArrowDown"?1:-1)]; if(n){ n.focus(); fpSel=new Set([anchor=n.dataset.lib]); libPaintSel(); } }
+      else if(k==="ArrowRight"&&dir)libToggle(id,true); else if(k==="ArrowLeft"&&dir)libToggle(id,false);
+      else if(k==="Enter"){ dir?libToggle(id):libBig(fpGet(id)); } else if(k==="F2")libRename(id); else if(k==="Delete")fpDelete(fpSel.has(id)?[...fpSel]:[id]); else go=false;
+      if(go){ e.preventDefault(); e.stopPropagation(); } });
+    el.addEventListener("mouseover",e=>{ const r=row(e); libPop(r&&e.target.closest(".lib-t,span")?r:null); }); el.addEventListener("mouseleave",()=>libPop(null));
+    // 끌기 시작: 화면에 보이는 순서대로
+    el.addEventListener("dragstart",e=>{ const r=row(e); if(!r)return; if(e.target.closest("input")||fpRen){ e.preventDefault(); return; } libPop(null); const id=r.dataset.lib;
+      if(!fpSel.has(id)){ fpSel=new Set([id]); anchor=id; libPaintSel(); }
+      const seen=libOrder().filter(i=>fpSel.has(i)); ctDrag={el:document.createElement("i"),type:"files",ids:seen};
+      document.body.classList.add("ct-dragging","lib-drag"); e.dataTransfer.effectAllowed="copyMove"; try{ e.dataTransfer.setData("text/plain",seen.map(i=>(fpGet(i)||{}).name||"").join("\n")); }catch(_){} });
+    // 라이브러리 위: 폴더로 옮기기, 또는 PC 파일 올리기. 접힌 폴더에 잠깐 머물면 펼쳐진다
+    const pc=e=>!ctDrag&&e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files"), mine=e=>ctDrag&&ctDrag.type==="files";
+    const over=e=>{ const f=e.target.closest("[data-fpdrop]")||el.querySelector(".lib-l"), to=f.dataset.fpdrop; return {to,el:to?libRow(to)||f:el.querySelector(".lib-l")}; };
+    el.addEventListener("dragover",e=>{ const p=pc(e); if(!p&&!mine(e))return; e.preventDefault(); const o=over(e), ok=p||libCanMove(ctDrag.ids,o.to); e.dataTransfer.dropEffect=p?"copy":"move"; libMark(ok?o.el:null);
+      if(expId!==o.to){ expId=o.to; clearTimeout(expT); if(ok&&o.to&&!libGet().open.has(o.to))expT=setTimeout(()=>{ if(expId===o.to){ libHit=null; libToggle(o.to,true); } },700); } });
+    el.addEventListener("dragleave",e=>{ if(!el.contains(e.relatedTarget)){ libMark(null); expId=""; clearTimeout(expT); } });
+    el.addEventListener("drop",async e=>{ const p=pc(e); if(!p&&!mine(e))return; e.preventDefault(); e.stopPropagation(); const to=over(e).to||null; libMark(null); expId=""; clearTimeout(expT);
+      if(p){ const list=await fpReadDrop(e.dataTransfer); if(to)libGet().open.add(to); await fpUpload(list,to); return; }
+      const ids=ctDrag.ids; ctDragReset(); if(libCanMove(ids,to)){ if(to)libGet().open.add(to); fpMove(ids,to); } });
+    // 가운데 화면 위: 놓을 수 있는 칸을 표시하고, 놓으면 그 화면의 '파일 올리기'와 똑같이 넣는다
+    window.addEventListener("dragover",e=>{ if(!mine(e)||!e.target.closest||e.target.closest("#aipanel,#lib,#filepage"))return; const t=libTarget(e.target); libMark(t&&!t.no?t.el:null); e.stopPropagation(); },true);
+    window.addEventListener("dragenter",e=>{ if(mine(e)&&e.target.closest&&!e.target.closest("#aipanel,#lib,#filepage"))e.stopPropagation(); },true);
+    window.addEventListener("drop",async e=>{ if(!mine(e)||!e.target.closest||e.target.closest("#aipanel,#lib,#filepage"))return; e.preventDefault(); e.stopPropagation();
+      const t=libTarget(e.target), xy={x:e.clientX,y:e.clientY}; ctDragReset(); if(!t)return; if(t.no){ toast(t.no+".",true); return; }
+      const fs=await fpAsFiles(t.ids); if(fs.length)await t.go(fs,xy); },true);
+    let wide=innerWidth>900; window.addEventListener("resize",()=>{ const w=innerWidth>900; if(w!==wide){ wide=w; renderTree(); } });
+  })();
   /* ===== 룩 가이드 (2026-12-16) =====
      그림·영상을 만들 때 작품 전체에 공통으로 붙는 '룩'을 등록해 두는 곳. 작품마다 따로(작품 데이터 안).
      - 목록: projectMeta.looks = [{id,name,desc,avoid(피할 것=네거티브),refs:[{id,mid,name,type,size}],ver(지금 설명 버전),vers(다른 버전의 설명),ts}], 적용 중인 룩: projectMeta.lookId ("" = 적용 안 함)
-     - 참고 이미지 내용은 스토리지 파일과 같은 Store 키 "epicrew_media.<mid>"(data:image/…). 백업에 들어가고 클라우드는 Storage 파일로.
+     - 참고 이미지 내용은 라이브러리 파일과 같은 Store 키 "epicrew_media.<mid>"(data:image/…). 백업에 들어가고 클라우드는 Storage 파일로.
      - 예전 '시리즈 스타일'(projectMeta.seriesStyle)은 처음 열 때 '기본 룩'으로 옮긴다(lookNorm).
        이후 seriesStyle은 적용 중인 룩 설명의 복사본으로만 남긴다(예전 코드·Claude가 읽어도 같은 내용이 되게).
      - 쓰임: 적용한 룩이 모든 장면의 컷 생성·그림 프롬프트·그림 생성(할 일·API) 입력에 [룩 가이드]로 들어간다(assetSheetBlock).
@@ -8640,7 +8793,7 @@
     try{ const r=JSON.parse(sessionStorage.getItem((window.EPI_TRIAL&&EPI_TRIAL.routeKey)||"epicrew.route.v1")||"null"); if(r&&r.tlf)tlFull(true); }catch(_){}
   })();
   /* ===== 세 묶음 메뉴와 새 화면 (2026-12-22 절충안) =====
-     메뉴: 1차(아이콘 줄) = 기획 · 스토리 · 어셋 · 스토리지 · 휴지통, 2차(옆 목록) = 고른 묶음의 메뉴와 목록(renderTree)
+     메뉴: 1차(아이콘 줄) = 기획 · 스토리 · 어셋 · 라이브러리 · 휴지통, 2차(옆 목록) = 고른 묶음의 메뉴와 목록(renderTree)
      - 스토리 = 시나리오 + 장면 리스트(카드/목록 보기, scView). 스토리보드는 컷 아래에 타임라인(#tl)이 붙는다.
      - 새 화면 세 개(기획 plan · 장면 정리 table · 영상 생성 video)는 #mpage 하나를 나눠 쓴다. 다른 화면을 열면 mpClose()로 닫힌다.
      - 타임라인은 스토리보드 화면에서만 보인다. 다른 화면으로 가면 재생을 멈춘다(navSync).
@@ -8754,7 +8907,7 @@
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
     if(h+t+j!==flowHTML||!el.firstChild){ flowHTML=h+t+j; el.innerHTML=h; $("#nproj").innerHTML=t; $("#ntodo").innerHTML=j; }
     $("#ntodo").setAttribute("aria-expanded",!aiPanel.collapsed);
-    document.body.dataset.view=g3?"g3":key; $("#nrail").querySelectorAll("button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.w===key)); const ns=/^(idea|plan|story|char|loc|prop|looks|home|trash)$/.test(key)||key==="files"&&!projectFiles.folders.length; if(ns!==document.body.classList.contains("no-side")){ document.body.classList.toggle("no-side",ns); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
+    document.body.dataset.view=g3?"g3":key; $("#nrail").querySelectorAll("button").forEach(b=>b.toggleAttribute("aria-current",b.dataset.w===key||b.dataset.w==="files"&&libOn())); const lib=libOn(), ns=!lib&&(/^(idea|plan|story|char|loc|prop|looks|home|trash)$/.test(key)||key==="files"&&!projectFiles.folders.length), sd=ns+"/"+lib; if(sd!==renderFlow.sd){ renderFlow.sd=sd; document.body.classList.toggle("no-side",ns); document.body.classList.toggle("lib-on",lib); if(!aiPanel.collapsed&&aiShownW()!==parseInt(document.documentElement.style.getPropertyValue("--aiw")))applyAiPanel(); }   // 왼쪽 목록이 나오면 할 일 폭을 줄여서라도 가운데를 지킨다
     renderHead(); renderLine();
   }
 
@@ -8768,7 +8921,7 @@
     if(key==="idea")return {t:"아이디어 보드",tabs:ideaTabs,d:"여기 붙인 글과 사진은 AI가 늘 참고해요",p:toStory};
     if(key==="plan")return {t:"기획",tabs:ideaTabs,d:"아는 것만 채워도 돼요. 적은 내용은 AI가 늘 참고해요",p:toStory};
     if(key==="home")return {t:"대시보드",d:"작품을 한눈에 보는 화면이에요"};
-    if(key==="files")return {t:"스토리지",d:"모든 작품에서 함께 쓰는 파일이에요"};
+    if(key==="files")return {t:"라이브러리",d:"모든 작품에서 함께 쓰는 파일이에요"};
     if(key==="trash")return {t:"휴지통",d:"지운 것을 되살릴 수 있어요"};
     if(key==="story"){
       const ts=flowTasks(t=>(t.kind==="scenes"||t.kind==="draft")&&(!t.docId||t.docId===activeId)), has=!!(editor.value||"").trim();
@@ -8828,7 +8981,7 @@
     // 대시보드~화면 모드는 왼쪽 아이콘 줄(#nrail)에 있다. 아이콘 줄이 없는 좁은 화면에서만 여기에 보인다(.nw)
     m.innerHTML=scenarios.map(d=>'<div class="nep">'+(renamingDocId===d.id?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(d)))+'">':'<button data-epgo="'+fpA(d.id)+'">'+(d.id===activeId?NI("ok"):'<i></i>')+'<span>'+esc(epLabel(d)||unitNoLabel(epNo(d)))+'</span></button>')+
         '<button class="nepm" data-docmenu="'+fpA(d.id)+'" aria-label="'+fpA(epLabel(d))+' 메뉴" title="이름·순서·삭제">⋯</button></div>').join("")+'<button data-w="add"><i>＋</i><span>새 '+esc(u)+'</span></button><div class="nw"><hr>'+
-      it("home","dash","대시보드")+it("files","file","스토리지")+it("trash","bin","휴지통")+'<hr>'+it("list","home","다른 작품 열기")+it("set","set","설정")+it("look","look",light?"다크 모드로":"라이트 모드로")+'</div>'+
+      it("home","dash","대시보드")+it("files","file","라이브러리")+it("trash","bin","휴지통")+'<hr>'+it("list","home","다른 작품 열기")+it("set","set","설정")+it("look","look",light?"다크 모드로":"라이트 모드로")+'</div>'+
       (window.EPI_TRIAL?'<hr><p>시험판이에요. 지금 쓰는 앱의 작품은 바뀌지 않아요.</p>'+it("copy","copy","작품 다시 가져오기")+it("real","ex","지금 쓰는 앱으로"):"");
   }
   if(window.EPI_TRIAL){ const d=document.createElement("div"); d.className="idx-trial"; d.innerHTML='<span>시험판이에요. 지금 쓰는 앱의 작품을 복사해 왔고, 여기서 바꿔도 원래 작품은 그대로예요.</span><button class="nb sm">작품 다시 가져오기</button><button class="nb sm">지금 쓰는 앱으로</button>';
@@ -8842,12 +8995,12 @@
   });
   function workGo(k){
     if(k==="add"){ flowLeave(); addScenario(); navSync(); }
-    else if(k==="home")goAssetMenu("home"); else if(k==="files"){ fpFolder=null; openFilePage(); } else if(k==="trash")openTrashPage();
+    else if(k==="home")goAssetMenu("home"); else if(k==="files"){ if(innerWidth>900)libShow(!libOn()); else { fpFolder=null; openFilePage(); } } else if(k==="trash")openTrashPage();
     else if(k==="list")goIndex(); else if(k==="set")openSettings(); else if(k==="look")EpiTheme.set(EpiTheme.get()==="light"?"dark":"light");
     else if(k==="copy")trialRecopy(); else if(k==="real")location.href="../";
   }
   // 왼쪽 아이콘 줄: 단계와 상관없이 늘 같은 자리(2026-12-30 사용자 요청). 위 = 이 작품의 화면, 아래 = 앱
-  $("#nrail").innerHTML=[["home","dash","대시보드"],["files","file","스토리지"],["trash","bin","휴지통"],0,["list","home","다른 작품 열기"],["set","set","설정"],["look","look","다크·라이트 바꾸기"]].map(x=>x?'<button data-w="'+x[0]+'" aria-label="'+x[2]+'">'+NI(x[1])+'</button>':"<hr>").join("");
+  $("#nrail").innerHTML=[["home","dash","대시보드"],["files","file","라이브러리"],["trash","bin","휴지통"],0,["list","home","다른 작품 열기"],["set","set","설정"],["look","look","다크·라이트 바꾸기"]].map(x=>x?'<button data-w="'+x[0]+'" aria-label="'+x[2]+'">'+NI(x[1])+'</button>':"<hr>").join("");
   $("#nrail").addEventListener("click",e=>{ const w=e.target.closest("[data-w]"); if(w){ hideTip(); workMenu(false); workGo(w.dataset.w); } });
   $("#nrail").querySelectorAll("button").forEach(b=>{ b.addEventListener("mouseenter",()=>showTip(b,b.getAttribute("aria-label"))); b.addEventListener("mouseleave",hideTip); });
   document.addEventListener("mousedown",e=>{ if(!e.target.closest("#nmenu,#nproj,#docmenu"))workMenu(false); if(!e.target.closest("#npop,[aria-haspopup]"))$("#npop").classList.remove("show"); });
@@ -9163,7 +9316,7 @@
     "- 블렌더 세트가 있으면 벽·가구·물건의 자리와 크기도 그대로 지킨다. 재질과 색은 장소 시트를 따른다.\n"+
     "- 만드는 법: 먼저 '3D 첫 화면'의 구도에 시트와 컷 그림의 생김새를 입힌 완성 그림을 만든다. 그 그림과 시트는 참고 이미지로, 가이드 영상은 참고 영상(video reference)으로 넣어 영상을 만든다. "+
     "프롬프트에는 'the yellow mannequin = the woman in reference image 2'처럼 마네킹 색과 인물을 짝지어 적는다.\n";
-  function g3Sets(d){ return ((d||{}).items||[]).filter(i=>i.t==="glb"&&i.mid); }   // 블렌더 세트(.glb). 파일은 스토리지 파일과 같은 키 epicrew_media.<mid>
+  function g3Sets(d){ return ((d||{}).items||[]).filter(i=>i.t==="glb"&&i.mid); }   // 블렌더 세트(.glb). 파일은 라이브러리 파일과 같은 키 epicrew_media.<mid>
   function g3Has(c){ return !!(c.pv&&c.pv.img&&!c.pv.auto); }   // 영상에 넣을 3D 가이드(직접 저장한 것). auto = 앱이 글을 보고 채운 3D 화면이라 보여 주기만 한다
   function g3Img(c){ return c&&c.pv&&c.pv.img?fpURL(c.pv.img):""; }
   function g3Put(d){ const mid=nid("m"); Store.setItem(FP_MEDIA+mid,d); if(Store.getItem(FP_MEDIA+mid)!==d)throw new Error("저장 공간이 부족해서 저장하지 못했어요."); return mid; }
