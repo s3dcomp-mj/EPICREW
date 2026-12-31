@@ -1,7 +1,7 @@
 /* ===== 새 틀: 순서 중심 전체 화면 (시험판) =====
    위 #ntop(작품 준비 | 장면마다), 왼쪽 끝 #nrail(작품·앱 아이콘), 그 옆 #fside(장면 목록, 콘티·필름에서만. 나머지는 body.no-side), 가운데(#nhead + 화면 + #nline), 오른쪽 #aipanel(할 일, 평소 닫힘).
    화면(#sw·#mpage…)의 자리는 모두 여기서 정한다. style.css의 옛 자리 값은 쓰지 않는다. */
-:root{--todo:#1e1e1e;--todo-card:#2a2a2a;--todo-in:#141414;--R:56px;--S:232px;--L:calc(var(--R) + var(--S));--P:288px;--top:56px;--head:76px;--line-h:0px;--on:#3b3b3b;--cur:#5a5a5a;--fill:#292929;}
+:root{--todo:#1e1e1e;--todo-card:#2a2a2a;--todo-in:#141414;--R:56px;--S:232px;--L:calc(var(--R) + var(--S));--P:288px;--top:56px;--head:86px;--line-h:0px;--on:#3b3b3b;--cur:#5a5a5a;--fill:#292929;}
 html[data-theme=light]{--todo:#e4e4df;--todo-card:#f6f6f3;--todo-in:#d6d6d0;--on:#cbcbc6;--cur:#b3b3ad;--fill:#dcdcd8;}
 body.line-on{--line-h:69px;} body.no-side{--L:var(--R);} body.no-side #fside{display:none!important;}
 .ni{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
@@ -62,7 +62,7 @@ body.vt-on #nhead:not([hidden]){display:flex;}
 #nrail{user-select:none;-webkit-user-select:none;} @media(max-width:900px){#nhead .nview{position:absolute;right:10px;top:8px;margin:0;} #nhead:has(.nview)>div{padding-right:84px;}}
 .nview{display:flex;gap:2px;flex:none;margin-right:4px;} .nview button{width:34px;height:34px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;} .nview button:hover{color:var(--text);} .nview button[aria-pressed=true]{background:var(--fill);color:var(--text);}
 #nhead>div{flex:1;min-width:0;} #nhead h1{margin:0;font-size:18px;font-weight:400;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);}
-#nhead p{margin:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#nhead h1:not(.ntabs)+p{margin-top:9px!important;} #nhead p{margin:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
 /* 화면들의 자리 */
 :is(#sw,#mpage,#planpage,#castpage,#locpage,#trashpage,#filepage,#lookpage,#workspace,#cutpanel){position:fixed!important;left:var(--L)!important;right:var(--aiw,0px)!important;top:calc(var(--top) + var(--head))!important;bottom:var(--line-h)!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;border-radius:0!important;border:0!important;box-shadow:none!important;background:var(--bg)!important;}
@@ -121,7 +121,9 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 .ncard-r,.sb-label{display:flex;align-items:center;gap:8px;min-height:30px;font-size:14px;color:var(--text);} .sb-meta{padding:0;display:block;}
 .ncard-r>button:first-child,.sb-label>button:first-child{border:0;background:none;padding:0;color:var(--text);font:inherit;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .ncard-r>button:first-child{flex:1;} .sb-label>span{flex:1;color:var(--muted);}
 .ncard p,.sb-desc{margin:-4px 0 0;padding:0;color:var(--text-2);font-size:14px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:none;min-height:0;}
-#sb-sceneinfo:not([hidden]){margin:16px 24px 0;border:1px solid var(--line);border-radius:9px;max-height:45vh;overflow:auto;} #sb-sceneinfo [data-sifold]{display:none;}
+/* 장면 정보 팝업: 처음 자리는 가운데 화면 오른쪽 위("장면 정보" 단추 아래). 한 줄로 길게 퍼지지 않게 좁은 폭에 위아래로 쌓는다 */
+#sinfo{left:auto;right:calc(var(--aiw,0px) + 16px);top:calc(var(--top) + var(--head) + 10px);bottom:auto;width:460px;max-width:calc(100vw - 24px);max-height:calc(100vh - var(--top) - var(--head) - var(--line-h) - 26px);} #sinfo .lib-l{flex:1 1 auto;padding:0 10px 14px 16px;}
+#sb-sceneinfo{padding:0!important;gap:14px;} #sinfo .sc-cols{gap:16px;padding:0;} #sinfo .sc-set{grid-template-columns:minmax(0,1fr);gap:6px;} #sinfo .sc-row{grid-column:auto;} #sinfo .sc-src{flex:none;max-height:240px;padding:12px 14px;line-height:1.7;} #sinfo textarea{line-height:1.6;} #sinfo .sc-row .k{flex-basis:104px;} #sinfo :is(.sc-src,.sc-set textarea){background:color-mix(in srgb,var(--fill) 60%,transparent);}
 
 /* 크게 보기: 컷(#cutpanel)과 시트(.nbig)가 같은 모양 */
 #cutpanel{z-index:133!important;display:none;font-size:14px;} #cutpanel.show{display:block!important;overflow:auto;} #cutpanel :is(.cp-h,.cp-foot){display:none!important;}
@@ -175,13 +177,13 @@ html[data-theme=light] #aipanel .td-tabs button.on{background:var(--todo-card);}
 #libpop[hidden],.fwin[hidden],body:not(.vt-on) .fwin,body.tl-full .fwin{display:none!important;}
 .fwin{position:fixed;left:calc(var(--R) + 6px);top:calc(var(--top) + 6px);bottom:6px;width:max(240px,calc(var(--S) + 10px));z-index:210;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--on);border-radius:12px;background:var(--panel-2);box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden;transition:opacity .15s;}
 body.no-side .fwin{top:calc(var(--top) + var(--head) + 4px);bottom:76px;}   /* 장면 목록이 없는 화면: 가운데 맨 위 이름 줄과 보드의 확대 버튼은 가리지 않게 */
-/* 배경은 늘 70%로 비치고 뒤는 흐리게(마우스를 올려도 바뀌지 않음: 바뀌면 뒤의 글자가 잠깐 선명해진다). 마우스를 올리면 글자·아이콘·그림만 100%(2026-12-31 사용자 요청).
+/* 배경은 늘 85%로 비치고 뒤는 흐리게(마우스를 올려도 바뀌지 않음: 바뀌면 뒤의 글자가 잠깐 선명해진다). 마우스를 올리면 글자·아이콘·그림만 100%(2026-12-31 사용자 요청).
    이름을 쓰는 중과 마우스가 없는 기기는 늘 또렷하게 */
-.fwin{--fw:#0a0a0a;background:color-mix(in srgb,var(--fw) 70%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);} html[data-theme=light] .fwin{--fw:var(--panel-2);} .fwin>*{transition:opacity .15s;}
-@media(hover:hover){.fwin:not(:hover,:has(input:focus,.lib-z.active))>*{opacity:.7;}}
+.fwin{--fw:#0a0a0a;background:color-mix(in srgb,var(--fw) 85%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);} html[data-theme=light] .fwin{--fw:var(--panel-2);} .fwin>*{transition:opacity .15s;}
+@media(hover:hover){.fwin:not(:hover,:has(input:focus,textarea:focus,.lib-z.active))>*{opacity:.7;}}
 html[data-theme=light] .fwin{box-shadow:0 14px 40px rgba(0,0,0,.2);} body.lib-away #lib{opacity:.18;pointer-events:none;}
 /* 창 크기: 오른쪽 선·아래 선·모서리. 올리거나 끄는 동안 다른 조절선처럼 흰색 */
-.lib-z{position:absolute;right:0;bottom:0;touch-action:none;} .lib-z.r{top:44px;width:7px;cursor:ew-resize;} .lib-z.b{left:0;height:7px;cursor:ns-resize;} .lib-z.rb{width:18px;height:18px;cursor:nwse-resize;}
+.lib-z{position:absolute;right:0;bottom:0;touch-action:none;} .lib-z.r{top:44px;width:7px;cursor:ew-resize;} .lib-z.l{top:44px;left:0;right:auto;width:7px;cursor:ew-resize;} .lib-z.l::before{top:-44px;bottom:0;left:0;width:2px;} .lib-z.l::after{top:calc(50% - 22px);left:0;width:4px;height:44px;border-radius:3px;} .lib-z.b{left:0;height:7px;cursor:ns-resize;} .lib-z.rb{width:18px;height:18px;cursor:nwse-resize;}
 .lib-z::before,.lib-z::after{content:"";position:absolute;} .lib-z.r::before{top:-44px;bottom:0;right:0;width:2px;} .lib-z.b::before{inset:auto 0 0 0;height:2px;} .lib-z.r::after{top:calc(50% - 22px);right:0;width:4px;height:44px;border-radius:3px;} .lib-z.b::after{left:calc(50% - 22px);bottom:0;height:4px;width:44px;border-radius:3px;}
 .lib-z:not(.rb):is(:hover,.active)::before,.lib-z:not(.rb):is(:hover,.active)::after{background:var(--text);} .lib-z.rb::after{right:5px;bottom:5px;width:7px;height:7px;border:solid var(--muted-2);border-width:0 2px 2px 0;} .lib-z.rb:is(:hover,.active)::after{border-color:var(--text);}
 .lib-l{margin-right:6px;}
@@ -207,3 +209,4 @@ html[data-theme=light] .fwin{box-shadow:0 14px 40px rgba(0,0,0,.2);} body.lib-aw
 .lib-hit:not(.ncard,.sb-card){outline:2px solid var(--text)!important;outline-offset:-2px;border-radius:9px;} .lib-hit>:is(.ncard-p,.sb-thumb){outline:3px solid var(--text)!important;outline-offset:2px;} .lib-l.lib-hit{outline-width:1px!important;outline-offset:-4px;}
 body.lib-drag #aipanel:not(.td-drop) #ai-pane-todo::after{display:none;} body.lib-drag #dragtip img{width:100%;min-width:170px;height:104px;} body.lib-drag #dragtip .h{font-size:15px;}
 .lb-stage .lb-av{max-width:100%;max-height:calc(86vh - 86px);display:block;border-radius:10px;} .lb-stage video.lb-av{width:100%;} .lbi-title{overflow-wrap:anywhere;}
+@media(max-width:900px){#sinfo{left:8px!important;right:8px!important;top:calc(var(--top) + var(--head) + 8px)!important;width:auto!important;height:auto!important;max-height:calc(100vh - var(--top) - var(--head) - var(--line-h) - 20px)!important;} #sinfo .lib-z{display:none;}}
