@@ -222,6 +222,11 @@ html[data-theme=light] .fwin{box-shadow:0 14px 40px rgba(0,0,0,.2);} body.lib-aw
 .lib-r>svg{width:19px;height:19px;flex:none;color:var(--muted);} .lib-r>.lib-c{width:14px;height:14px;margin-right:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;} .lib-r.open>.lib-c{transform:rotate(90deg);}
 .lib-t{width:32px;height:22px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:4px;background:var(--fill);color:var(--muted);font-style:normal;font-size:10px;} .lb-th .lib-t{width:100%;height:100%;border-radius:0;font-size:12px;} .lib-t img{width:100%;height:100%;object-fit:cover;display:block;}
 .lib-m{display:none;font-size:18px!important;line-height:1;width:28px;height:28px;padding:0;flex:none;} .lib-r:is(:hover,:focus-within) .lib-m{display:block;} .lib-r:is(:hover,:focus-within) em{display:none;}
+/* 라이브러리 칸 보기(맥 파인더처럼): 칸 하나 = 폴더 하나 */
+#lib.col .lib-b .nb{max-width:150px;} .lib-v[aria-pressed=true]{background:var(--fill);color:var(--text);} .lib-v+.lib-v{margin-left:-6px;}
+#lib.col{width:min(calc(var(--cols,1)*224px + 18px),calc(100vw - var(--R) - 24px));min-width:240px;} .lib-l.cols{display:flex;padding:0 0 0 8px;margin:0 6px 8px 0;overflow:auto hidden;border-top:1px solid var(--line);}
+.lib-col{position:relative;flex:0 0 224px;box-sizing:border-box;min-width:0;overflow:auto;scrollbar-width:thin;padding:8px 6px 24px 0;} .lib-col+.lib-col{border-left:1px solid var(--line);padding-left:6px;} .lib-col:only-child{flex:1;}
+.lib-col .lib-r{padding-left:8px;} .lib-col .lib-r>.lib-c{transform:none;margin:0 -2px 0 0;} .lib-col .lib-r.open{background:color-mix(in srgb,var(--fill) 70%,transparent);color:var(--text);} .lib-col .lib-r.open.on{background:var(--fill);} .lib-col>.lib-0{margin:0;color:var(--muted-2);font-size:13px;}
 /* 휴지통 창 */
 .bin-0{display:block;width:auto;font-size:14px!important;padding:0 10px;height:32px;} .bin-d{padding:12px 8px 4px;} .bin-d:first-child{padding-top:2px;}
 .bin-r{display:flex;gap:10px;padding:9px 8px 7px;border-radius:8px;} .bin-r:hover{background:color-mix(in srgb,var(--fill) 55%,transparent);} .bin-r>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;}
