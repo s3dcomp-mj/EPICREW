@@ -1342,6 +1342,18 @@
   function panelScene(id){ let on=null; treeBody.querySelectorAll(".nrow[data-goscene]").forEach(r=>{ const k=r.dataset.goscene===id; r.classList.toggle("on",k); if(k){ on=r; r.setAttribute("aria-current","true"); } else r.removeAttribute("aria-current"); }); renderTree.h=""; panelScene.k=activeId+"/"+id; panelShow(on); }
   function panelShow(r){ if(!r)return; const b=treeBody.getBoundingClientRect(), t=r.getBoundingClientRect(), top=b.top+48; if(t.top-40<top)treeBody.scrollTop-=top-t.top+40; else if(t.bottom>b.bottom-8)treeBody.scrollTop+=t.bottom-b.bottom+8; }
   function stripSlug(t){return (t||"").replace(/^\s*S\s*#?\s*\d+\s*[.\-·:]?\s*/i,"")||t;}
+  /* 장면 줄의 ⋯ 메뉴(2027-01-01 사용자 요청): 변경 = 이름을 그 자리에서(시나리오의 장면 제목 줄도 함께), 삭제 = 휴지통으로 */
+  var scRen="";
+  function scEdit(){ const t=treeBody.querySelector(".nsc-ed"), id=scRen; if(!t){ scRen=""; return; } let done=false;
+    const end=save=>{ if(done)return; done=true; scRen=""; const d=active(), sc=scenes.find(x=>x.id===id), v=t.value; t.remove(); renderTree.h=""; if(save&&sc)renameSceneTitle(d,sc,v); renderTree(); };
+    t.addEventListener("keydown",e=>{ e.stopPropagation(); if(e.isComposing)return; if(e.key==="Enter"){ e.preventDefault(); end(true); } else if(e.key==="Escape"){ e.preventDefault(); end(false); } }); t.addEventListener("blur",()=>end(true)); t.focus(); t.select(); }
+  function scMenu(b,id){ nMenu(b,[["변경",()=>{ scRen=id; renderTree(); }],["삭제",()=>scDelete(id)]]); }
+  async function scDelete(id){
+    const i=scenes.findIndex(x=>x.id===id), sc=scenes[i]; if(!sc)return; const n=(cutsByScene[id]||[]).length, doc=activeId;
+    if(!await confirmDialog(scNo(sc.number)+" "+stripSlug(sc.title)+"\n이 장면을 삭제할까요? 시나리오에 있는 이 장면의 글"+(n?"과 "+cutWord()+" "+n+"개":"")+"도 함께 휴지통으로 가요. 휴지통에서 되살릴 수 있어요.","삭제")||activeId!==doc)return;
+    if(atScene[activeId]===id){ const nx=scenes[i+1]||scenes[i-1]; if(nx){ goScene(nx.id); if(treeGo.run)treeGo.run(); } }   // 보던 장면이면 옆 장면으로 먼저 옮긴다
+    deleteScene(id); binFresh("scene"); renderHead();
+  }
   function renderTree(){
     setTopTitle();
     // 2차 메뉴: 위 = 그 묶음의 메뉴, 아래 = 고른 메뉴의 목록(2026-12-22 사용자 구성)
@@ -1363,9 +1375,10 @@
       const d=curId===activeId?active():scenarios.find(x=>x.id===curId), list=curId===activeId?scenes:(d&&d.scenes)||[], at=atScene[curId], cbs=curId===activeId?cutsByScene:(d&&d.cutsByScene)||{};
       h=list.map(x=>{ const arr=cbs[x.id]||[], t=stripSlug(x.title); let m="";
         if(key==="board")m=flowConti(x,arr)?FLOW_CHECK:"";
-        if(key==="video"){ const f=flowVids(x,arr); m=f[1]?f[0]===f[1]?FLOW_CHECK:f[0]+"/"+f[1]:""; }
-        return row('data-goscene="'+fpA(x.id)+'"',x.id===at,scNo(x.number),t.split("/")[0].trim()||t,m,t); }).join("")||'<p>장면이 여기에 모여요</p>'; }
-    if(treeBody.dataset.pg!==pg){ treeBody.dataset.pg=pg; treeBody.scrollTop=0; } if(renderTree.h!==h||!treeBody.firstChild){ renderTree.h=h; treeBody.innerHTML=h; }
+        if(key==="video"){ const f=flowVids(x,arr); m=f[1]&&f[0]===f[1]?FLOW_CHECK:""; }   // 0/7 같은 숫자는 두지 않는다(2027-01-01 사용자 요청)
+        if(scRen===x.id)return '<div class="nsc"><div class="nrow on"><b>'+scNo(x.number)+'</b><textarea class="nsc-ed" rows="1" spellcheck="false" aria-label="장면 이름">'+esc(t)+'</textarea></div></div>';
+        return '<div class="nsc">'+row('data-goscene="'+fpA(x.id)+'"',x.id===at,scNo(x.number),t.split("/")[0].trim()||t,m,t)+'<button class="nsc-m" data-scmenu="'+fpA(x.id)+'" aria-haspopup="true" aria-label="'+scNo(x.number)+' 메뉴">⋯</button></div>'; }).join("")||'<p>장면이 여기에 모여요</p>'; }
+    if(treeBody.dataset.pg!==pg){ treeBody.dataset.pg=pg; treeBody.scrollTop=0; } if((renderTree.h!==h||!treeBody.firstChild)&&!(scRen&&treeBody.querySelector(".nsc-ed"))){ renderTree.h=h; treeBody.innerHTML=h; if(scRen)scEdit(); }
     { const k=curId+"/"+atScene[curId]; if(pg==="scenes"&&panelScene.k!==k){ panelScene.k=k; panelShow(treeBody.querySelector(".nrow.on")); } }
     $("#fside").hidden=false; libRender(); binRender(); dashRender(); renderFlow();
     if(renamingDocId){
@@ -1672,8 +1685,15 @@
       let sc=scenarios.find(s=>s.id===t.docId);
       if(!sc){ const st=trash.find(x=>x.kind==="scenario"&&x.data&&x.data.id===t.docId); if(st&&restoreTrash(st,true))sc=scenarios.find(s=>s.id===t.docId); }
       if(!sc){toast("원래 "+unitGroupLabel()+"이(가) 없어 복원할 수 없습니다.",true);return false;}
+      const isA=sc.id===activeId&&!uiStale; if(isA&&sc.sync)syncActive(true);
+      const full=isA?editor.value:(sc.text||""), bl=sc.sync?textBlocks(full):[], tied=sc.sync&&bl.length===sc.scenes.length;   // 글과 장면이 이어진 화
       putBack(sc.scenes,t.data.scene,t.pos); sc.cutsByScene[t.data.scene.id]=t.data.cuts||[];
       sc.scenes.forEach((s,k)=>s.number=k+1);
+      if(tied){   // 시나리오 글도 제자리에 되돌린다. 글이 없으면 다음 맞추기 때 장면이 다시 빠진다
+        const i=sc.scenes.indexOf(t.data.scene), at=bl[i]?bl[i].start:full.length, pre=full.slice(0,at).replace(/\s+$/,"");
+        const nt=renumberScenesInText((pre?pre+"\n\n":"")+String(t.data.scene.src||t.data.scene.title||"").trim()+"\n\n"+full.slice(at).replace(/^\n+/,""));
+        if(isA){ setEditorText(nt); syncActive(true); } else sc.text=nt;
+      }
       drop();
       if(sc.id===activeId){ renderScenes(); renderCuts(); updateHighlight(); }
       done("장면을 원래 자리에 복원했습니다.");
@@ -1729,7 +1749,8 @@
   // 두 번 누르기(이름 고치기)의 두 번째 누름은 무시하고, 이름 고치기는 처음 누른 화로 한다.
   let docClicked=null;
   treeBody.addEventListener("click",e=>{
-    if(e.target.closest(".docname-edit"))return;
+    if(e.target.closest(".docname-edit,.nsc-ed"))return;
+    { const m=e.target.closest("[data-scmenu]"); if(m){ scMenu(m,m.dataset.scmenu); return; } }
     if(e.detail>1&&!e.target.closest("button"))return;
     { const d=e.target.closest(".tnode.doc"); docClicked=d&&!e.target.closest("button")?d.dataset.doc:null; }
     const scren=e.target.closest("[data-scren]");
