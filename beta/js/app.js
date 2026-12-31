@@ -7484,12 +7484,29 @@
   function libHush(el){ el.querySelectorAll("video,audio").forEach(m=>m.pause()); }   // 화면에서 빠진 소리가 계속 나지 않게
   function libPvFill(box){
     const x=fpGet(box.dataset.pv), k=fpKind(x), ext=(fpExt(x.name)||"파일").toUpperCase(), u=fpURL(x.mid), av=!!u&&(k==="video"||k==="audio"), I=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
-    box.innerHTML='<div class="lib-st '+k+'">'+(u&&k==="img"?'<img src="'+u+'" alt="'+fpA(x.name)+'" draggable="false" data-lfull>':av?(k==="audio"?'<b class="lib-au">'+I('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>')+'</b>':"")+'<'+k+' src="'+u+'" controls playsinline preload="metadata" controlslist="nofullscreen nodownload"></'+k+'><button class="lib-play" data-lplay aria-label="재생">'+I('<path d="M8 5.5v13l11-6.5z"/>')+'</button>':'<b class="lib-au">'+esc(ext)+'</b>')+
+    box.innerHTML='<div class="lib-st '+k+'">'+(u&&k==="img"?'<img src="'+u+'" alt="'+fpA(x.name)+'" draggable="false" data-lfull>':av?(k==="audio"?'<canvas class="lib-wv" role="img" aria-label="소리 파형. 누르면 그 자리부터 들려요" title="누르면 그 자리부터 들려요"></canvas>':"")+'<'+k+' src="'+u+'" controls playsinline preload="metadata" controlslist="nofullscreen nodownload"></'+k+'>'+(k==="video"?'<button class="lib-play" data-lplay aria-label="재생">'+I('<path d="M8 5.5v13l11-6.5z"/>')+'</button>':""):'<b class="lib-au">'+esc(ext)+'</b>')+
       (u&&(k==="img"||k==="video")?'<button class="lib-full" data-lfull aria-label="전체 화면으로 보기" title="전체 화면으로 보기">'+I('<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>')+'</button>':"")+'</div>'+
       '<div class="lib-in"><b>'+esc(x.name)+'</b><span></span></div>';
     const m=box.querySelector("img,video,audio"), T={img:"이미지",video:"영상",audio:"소리"}[k], put=()=>{ const w=m&&(m.naturalWidth||m.videoWidth), h=m&&(m.naturalHeight||m.videoHeight), d=m&&m.duration, ok=w>1&&!Lazy.is(m.getAttribute("src"));
       box.querySelector(".lib-in span").textContent=[(T?T+" ":"")+ext,ok?w+" × "+h:"",isFinite(d)&&d>0?(d<60?Math.round(d*10)/10+"초":Math.floor(d/60)+"분 "+Math.round(d%60)+"초"):"",fpSize(x.size),u?"":"아직 받지 못한 파일"].filter(Boolean).join(" · "); }; put();
-    if(u&&k==="img")Lazy.size(m,put); else if(av){ m.addEventListener("loadedmetadata",put); const p=box.querySelector(".lib-play"), sync=()=>{ p.hidden=!m.paused; }; ["play","pause","ended"].forEach(n=>m.addEventListener(n,sync)); }
+    if(u&&k==="img")Lazy.size(m,put); else if(av){ m.addEventListener("loadedmetadata",put); if(k==="audio"){ setTimeout(()=>libWave(box,m,x.mid)); return; }   /* 새로고침 때는 아래쪽 타임라인 코드(tlPeaks)가 준비된 뒤에 */ const p=box.querySelector(".lib-play"), sync=()=>{ p.hidden=!m.paused; }; ["play","pause","ended"].forEach(n=>m.addEventListener(n,sync)); }
+  }
+  /* 소리 파형(2027-01-01 사용자 요청): 타임라인과 같은 값(tlPeaks)을 막대로 그린다. 들은 데까지 밝게, 누르거나 끌면 그 자리부터 */
+  function libWave(box,m,mid){
+    const cv=box.querySelector(".lib-wv"); let raf=0, drag=false;
+    const draw=()=>{ const pk=tlPeaks[mid], w=cv.clientWidth, h=cv.clientHeight, z=window.devicePixelRatio||1; if(!pk||w<8||h<8)return; cv.width=Math.round(w*z); cv.height=Math.round(h*z);
+      const g=cv.getContext("2d"), cs=getComputedStyle(cv), on=cs.getPropertyValue("--text"), off=cs.getPropertyValue("--muted-2"), at=m.duration>0?m.currentTime/m.duration:0; g.scale(z,z);
+      if(!pk.length){ g.fillStyle=off; g.font="14px "+cs.fontFamily; g.textAlign="center"; g.fillText("이 파일은 파형을 그릴 수 없어요",w/2,h/2); return; }
+      const n=Math.floor((w+2)/5); for(let i=0;i<n;i++){ let v=0; const a=Math.floor(i/n*pk.length), b=Math.max(a+1,Math.floor((i+1)/n*pk.length)); for(let j=a;j<b&&j<pk.length;j++)if(pk[j]>v)v=pk[j];
+        const bh=Math.max(3,v*h); g.fillStyle=(i+.5)/n<=at&&at>0?on:off; g.beginPath(); g.roundRect(i*5,(h-bh)/2,3,bh,1.5); g.fill(); } };
+    const run=()=>{ cancelAnimationFrame(raf); draw(); if(!m.paused&&cv.isConnected)raf=requestAnimationFrame(run); };
+    ["play","pause","seeked","timeupdate","loadedmetadata"].forEach(n=>m.addEventListener(n,run)); new ResizeObserver(draw).observe(cv);
+    const ready=e=>{ if(!box.isConnected||e.detail===mid)window.removeEventListener("epi-peaks",ready); if(e.detail===mid)draw(); }; window.addEventListener("epi-peaks",ready);
+    const mo=new MutationObserver(()=>cv.isConnected?draw():mo.disconnect()); mo.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+    const seek=e=>{ const q=cv.getBoundingClientRect(); if(isFinite(m.duration))m.currentTime=Math.max(0,Math.min(m.duration-.01,(e.clientX-q.left)/q.width*m.duration)); run(); };
+    cv.addEventListener("pointerdown",e=>{ if(e.button)return; drag=true; cv.setPointerCapture(e.pointerId); seek(e); }); cv.addEventListener("pointermove",e=>{ if(drag)seek(e); });
+    cv.addEventListener("pointerup",()=>{ if(!drag)return; drag=false; m.play().catch(()=>toast("이 파일은 여기서 재생할 수 없어요.",true)); }); cv.addEventListener("pointercancel",()=>{ drag=false; });
+    tlPeakLoad(mid); draw();
   }
   function libGo(f){ const L=libGet(); if((L.cur||null)===(f||null))return; L.cur=f||null; libSave(); libRender(); }
   function libRows(par,d){
@@ -8439,7 +8456,7 @@
         for(let i=0;i<n;i++){ let m=out[i]; const e=Math.min(d.length,Math.floor((i+1)*step)); for(let j=Math.floor(i*step);j<e;j+=4){ const v=d[j]<0?-d[j]:d[j]; if(v>m)m=v; } out[i]=m; } }
       let mx=0; for(let i=0;i<n;i++)if(out[i]>mx)mx=out[i]; if(mx>0)for(let i=0;i<n;i++)out[i]/=mx;
       tlPeaks[mid]=out; tlSoon();
-    }catch(e){ console.warn("[타임라인] 파형 읽기 실패",e); tlPeaks[mid]=new Float32Array(0); } finally{ delete tlPeakBusy[mid]; } })();
+    }catch(e){ console.warn("[타임라인] 파형 읽기 실패",e); tlPeaks[mid]=new Float32Array(0); } finally{ delete tlPeakBusy[mid]; if(tlPeaks[mid])window.dispatchEvent(new CustomEvent("epi-peaks",{detail:mid})); } })();
   }
   function tlWaveDraw(){
     const a=tlDoc(); if(!a)return; const dpr=window.devicePixelRatio||1;
