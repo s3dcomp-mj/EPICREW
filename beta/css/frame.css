@@ -85,7 +85,7 @@ body[data-view=g3] #mpage{top:var(--top)!important;}
 #ai-gut::before,#side-gut::before{content:"";position:absolute;inset:0 auto 0 4px;width:2px;}
 :is(#ai-gut,#side-gut,#workspace>.gutter[data-g="2"]):is(:hover,.active,:focus-visible)::before{background:var(--text);} :is(#ai-gut,#side-gut,#workspace>.gutter[data-g="2"]):is(:hover,.active,:focus-visible)::after{background:var(--text);height:56px;}
 #workspace>.gutter[data-g="2"]:is(:hover,.active,:focus-visible)::before{width:2px;margin-left:-1px;} body.col-drag,body.col-drag *{cursor:col-resize!important;}
-body.tl-full .tl-lrz::before{content:"";position:absolute;inset:0 auto 0 5px;width:1px;} body.tl-full .tl-rz::before{content:"";position:absolute;inset:5px 0 auto 0;height:1px;} body.tl-full :is(.tl-lrz,.tl-rz):hover::before,body.tl-full :is(.tl-lrz,.tl-rz):hover::after,body.tl-full.tl-lresizing .tl-lrz::before,body.tl-full.tl-lresizing .tl-lrz::after,body.tl-full.tl-resizing .tl-rz::before,body.tl-full.tl-resizing .tl-rz::after{background:var(--text);}
+.tl-hrz:hover::after{background:var(--text)!important;} body.tl-full .tl-lrz::before{content:"";position:absolute;inset:0 auto 0 5px;width:1px;} body.tl-full .tl-rz::before{content:"";position:absolute;inset:5px 0 auto 0;height:1px;} body.tl-full :is(.tl-lrz,.tl-rz):hover::before,body.tl-full :is(.tl-lrz,.tl-rz):hover::after,body.tl-full.tl-lresizing .tl-lrz::before,body.tl-full.tl-lresizing .tl-lrz::after,body.tl-full.tl-resizing .tl-rz::before,body.tl-full.tl-resizing .tl-rz::after{background:var(--text);}
 body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 
 /* 메뉴 */
