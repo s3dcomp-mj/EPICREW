@@ -7453,16 +7453,28 @@
      끌어서 아이디어 보드·캐릭터 등 시트·컷·룩 가이드·필름·할 일 목록에 놓는다(libTarget). 자료는 fp*와 같은 projectFiles.
      좁은 화면(900px 이하)은 끌 수 없어 예전 큰 화면(#filepage)을 쓴다. 처음 그릴 때(renderTree)부터 불리므로 상태는 모두 var. */
   var LIB_Z=["t","r","b","l","t l c","t r c","b l c","b r c"].map(k=>'<i class="lib-z '+k+'"></i>').join(""), LIB_KEY="epicrew_lib.v1", lib=null, libHTML="", libTh=new Map(), libQ=[], libBusy=false, libEye=null, libHit=null, libPopT=0;
-  function libGet(){ if(!lib){ let d=null; try{ d=JSON.parse(Store.getItem(LIB_KEY)||"null"); }catch(_){} lib={on:!!(d&&d.on),open:new Set(d&&Array.isArray(d.open)?d.open:[]),box:d&&d.at||{},info:d&&d.info||{},dash:d&&d.dash||{}}; } return lib; }
-  function libSave(){ try{ Store.setItem(LIB_KEY,JSON.stringify({on:lib.on,open:[...lib.open],at:lib.box,info:lib.info,dash:lib.dash})); }catch(_){} }
+  function libGet(){ if(!lib){ let d=null; try{ d=JSON.parse(Store.getItem(LIB_KEY)||"null"); }catch(_){} lib={on:!!(d&&d.on),open:new Set(d&&Array.isArray(d.open)?d.open:[]),box:d&&d.at||{},info:d&&d.info||{},dash:d&&d.dash||{},view:d&&d.view==="tree"?"tree":"col",cur:d&&d.cur||null,cbox:d&&d.cbox||{}}; } return lib; }
+  function libSave(){ try{ Store.setItem(LIB_KEY,JSON.stringify({on:lib.on,open:[...lib.open],at:lib.box,info:lib.info,dash:lib.dash,view:lib.view,cur:lib.cur,cbox:lib.cbox})); }catch(_){} }
   function libOn(){ return innerWidth>900&&libGet().on; }
   function libShow(on){ if(on)binOn=dashOn=false; libGet().on=on; libSave(); libPop(null); if(on&&fpShown())flowGo("visual"); renderTree(); }
   // 창 자리: 옮긴 적이 없으면 아이콘 줄 바로 옆(CSS). 창이 작아져도 화면 밖으로 나가지 않게
   function libPlace(){ [$("#lib"),$("#bin"),$("#sinfo"),$("#dash")].forEach(el=>{ if(!el.hidden)libPut(el); }); }
-  function libBox(el){ const L=libGet(); return el.id==="sinfo"?L.info:el.id==="dash"?L.dash:L.box; }   // 라이브러리와 휴지통은 자리를 함께 쓰고, 장면 정보와 대시보드는 따로
+  function libBox(el){ const L=libGet(); return el.id==="sinfo"?L.info:el.id==="dash"?L.dash:el.id==="lib"&&L.view==="col"?L.cbox:L.box; }   // 라이브러리와 휴지통은 자리를 함께 쓰고, 장면 정보와 대시보드는 따로
   function libPut(el){ const b=libBox(el), st=el.style; st.maxHeight=b.h?"none":""; st.width=b.w?Math.min(b.w,innerWidth-16)+"px":""; st.height=b.h?Math.min(b.h,innerHeight-14)+"px":"";
     st.left=b.x==null?"":Math.max(8,Math.min(b.x,innerWidth-el.offsetWidth-8))+"px"; st.top=b.y==null?"":Math.max(8,Math.min(b.y,innerHeight-el.offsetHeight-6))+"px"; }
   function libGrow(el){ if(el.id==="sinfo")mpGrowAll(el.querySelectorAll("textarea")); else if(el.id==="dash")ppGrowLogline(); }   // 폭이 바뀌면 글칸 높이도 다시
+  /* 보기 둘(2027-01-01 사용자 요청 "맥 OS처럼"): col = 맥 파인더처럼 폴더를 누르면 오른쪽 칸에 그 안이 이어서 열린다(lib.cur = 지금 연 폴더), tree = 아래로 펼쳐지는 목록.
+     칸 보기는 창 크기를 바꾼 적이 없으면 칸 수만큼 창이 넓어진다(--cols). */
+  function libCol(){ return libGet().view==="col"; }
+  function libCols(){
+    const L=libGet(), path=fpPath(L.cur), more='<button class="lib-m" data-lm aria-haspopup="true" aria-label="메뉴">⋯</button>', nm=x=>fpRen===x.id?'<input class="fp-name-edit" value="'+fpA(x.name)+'" autocomplete="off" spellcheck="false" aria-label="새 이름">':'<span title="'+fpA(x.name)+'">'+esc(x.name)+'</span>';
+    if(!path.length)L.cur=null;
+    return [null].concat(path.map(f=>f.id)).map((par,i)=>'<div class="lib-col" role="group" data-col="'+fpA(par||"")+'" data-fpdrop="'+fpA(par||"")+'">'+(
+      fpSubFolders(par).map(f=>{ const o=!!path[i]&&path[i].id===f.id; return '<div class="lib-r dir'+(o?" open":"")+'" role="treeitem" aria-expanded="'+o+'" tabindex="0" draggable="true" data-lib="'+fpA(f.id)+'" data-fpdrop="'+fpA(f.id)+'">'+FP_ICON_FOLDER+nm(f)+more+'<svg class="lib-c" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div>'; }).join("")+
+      fpFiles(par).map(x=>'<div class="lib-r" role="treeitem" tabindex="0" draggable="true" data-lib="'+fpA(x.id)+'" data-fpdrop="'+fpA(par||"")+'"><i class="lib-t" data-mid="'+fpA(x.mid)+'">'+esc((fpExt(x.name)||"파일").toUpperCase())+'</i>'+nm(x)+more+'</div>').join("")||
+      '<p class="lib-0">'+(par?"비어 있어요":"그림이나 영상을 여기에 끌어다 놓으면 모여요. 모든 작품에서 함께 쓸 수 있어요.")+'</p>')+'</div>').join("");
+  }
+  function libGo(f){ const L=libGet(); if((L.cur||null)===(f||null))return; L.cur=f||null; libSave(); libRender(); }
   function libRows(par,d){
     const L=libGet(), pad='style="padding-left:'+(6+d*16)+'px"', padF='style="padding-left:'+(24+d*16)+'px"', nm=x=>fpRen===x.id?'<input class="fp-name-edit" value="'+fpA(x.name)+'" autocomplete="off" spellcheck="false" aria-label="새 이름">':'<span>'+esc(x.name)+'</span>', more='<button class="lib-m" data-lm aria-haspopup="true" aria-label="메뉴">⋯</button>';
     return (d>20?[]:fpSubFolders(par)).map(f=>{ const o=L.open.has(f.id), n=fpCount(f.id);
@@ -7472,12 +7484,14 @@
   }
   function libRender(){
     const el=$("#lib"); if(!el||!libTh)return; const on=libOn(); el.hidden=!on; if(!on){ if(libHTML){ el.innerHTML=libHTML=""; } return; }
-    const h='<div class="lib-h"><h2>라이브러리</h2><button class="lib-x" data-lx aria-label="라이브러리 닫기"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>'+
+    const h='<div class="lib-h"><h2>라이브러리</h2>'+[["col","칸으로 보기",'<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.2 5v14M14.8 5v14"/>'],["tree","목록으로 보기",'<path d="M4 6h16M8 12h12M8 18h12"/>']].map(v=>'<button class="lib-x lib-v" data-lview="'+v[0]+'" aria-pressed="'+(libGet().view===v[0])+'" aria-label="'+v[1]+'" title="'+v[1]+'"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true">'+v[2]+'</svg></button>').join("")+'<button class="lib-x" data-lx aria-label="라이브러리 닫기"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>'+
       '<div class="lib-b"><button class="nb sm" data-lnew>새 폴더</button><button class="nb sm" data-lup>파일 올리기</button></div>'+
-      '<div class="lib-l" role="tree" aria-label="라이브러리 파일" data-fpdrop="">'+(libRows(null,0)||'<p class="lib-0">그림이나 영상을 여기에 끌어다 놓으면 모여요. 모든 작품에서 함께 쓸 수 있어요.</p>')+'</div>'+LIB_Z;
+      (libCol()?'<div class="lib-l cols" role="tree" aria-label="라이브러리 파일" data-cur="'+fpA(libGet().cur||"")+'" data-fpdrop="'+fpA(libGet().cur||"")+'">'+libCols():'<div class="lib-l" role="tree" aria-label="라이브러리 파일" data-fpdrop="">'+(libRows(null,0)||'<p class="lib-0">그림이나 영상을 여기에 끌어다 놓으면 모여요. 모든 작품에서 함께 쓸 수 있어요.</p>'))+'</div>'+LIB_Z;
     if(h===libHTML)return;
-    const old=el.querySelector(".lib-l"), top=old?old.scrollTop:0, fo=document.activeElement, fid=fo&&el.contains(fo)&&fo.dataset.lib;
-    libHTML=h; el.innerHTML=h; libPlace(); const L=el.querySelector(".lib-l"); L.scrollTop=top;
+    const old=el.querySelector(".lib-l"), top=old?old.scrollTop:0, left=old?old.scrollLeft:0, was=old?old.dataset.cur:null, tops={}, fo=document.activeElement, fid=fo&&el.contains(fo)&&fo.dataset.lib;
+    el.querySelectorAll(".lib-col").forEach(c=>tops[c.dataset.col]=c.scrollTop);
+    libHTML=h; el.innerHTML=h; const L=el.querySelector(".lib-l"); el.classList.toggle("col",libCol()); el.style.setProperty("--cols",Math.min(5,L.querySelectorAll(".lib-col").length||1)); libPlace(); L.scrollTop=top;
+    if(libCol()){ L.querySelectorAll(".lib-col").forEach(c=>c.scrollTop=tops[c.dataset.col]||0); L.scrollLeft=left; if(was!==L.dataset.cur){ L.scrollLeft=L.scrollWidth; L.querySelectorAll(".lib-r.open").forEach(x=>{ const c=x.parentNode; if(x.offsetTop<c.scrollTop||x.offsetTop+x.offsetHeight>c.scrollTop+c.clientHeight)c.scrollTop=x.offsetTop-c.clientHeight/2; }); } }
     if(libEye)libEye.disconnect();   // 섬네일은 화면에 보이는 것만 만든다
     libEye=new IntersectionObserver(es=>es.forEach(e=>{ if(!e.isIntersecting)return; libEye.unobserve(e.target); if(!libQ.includes(e.target.dataset.mid))libQ.push(e.target.dataset.mid); libPump(); }),{root:L,rootMargin:"200px"});
     L.querySelectorAll(".lib-t").forEach(t=>{ if(!libPic(t))libEye.observe(t); });
@@ -7546,13 +7560,13 @@
     libBusy=false;
   }
   function libOrder(){ return [...document.querySelectorAll("#lib .lib-r")].map(r=>r.dataset.lib); }
-  function libToggle(id,on){ const L=libGet(); if(on===undefined)on=!L.open.has(id); if(on)L.open.add(id); else L.open.delete(id); libSave(); libRender(); }
+  function libToggle(id,on){ const L=libGet(); if(libCol()){ libGo(on===false?(fpGet(id)||{}).parent:id); return; } if(on===undefined)on=!L.open.has(id); if(on)L.open.add(id); else L.open.delete(id); libSave(); libRender(); }
   function libReveal(ids){
-    libGet().on=true; ids.forEach(id=>{ const x=fpGet(id); if(x)fpPath(fpIsFolder(id)?x.parent:x.folder).forEach(f=>lib.open.add(f.id)); }); libSave();
+    libGet().on=true; ids.forEach(id=>{ const x=fpGet(id); if(x)fpPath(fpIsFolder(id)?x.parent:x.folder).forEach(f=>lib.open.add(f.id)); }); { const x=fpGet(ids[0]); if(x)lib.cur=(fpIsFolder(ids[0])?x.parent:x.folder)||null; } libSave();
     fpSel=new Set(ids); renderTree(); const r=libRow(ids[0]); if(r)r.scrollIntoView({block:"center"});
   }
   // 새 폴더·올리기는 고른 폴더(파일을 골랐으면 그 파일이 든 폴더) 안에
-  function libAt(){ const id=[...fpSel].find(fpGet), x=id&&fpGet(id), f=x?fpIsFolder(id)?id:x.folder||null:null; if(f)fpPath(f).forEach(z=>libGet().open.add(z.id)); return f; }
+  function libAt(){ const id=[...fpSel].find(fpGet), x=id&&fpGet(id), f=x?fpIsFolder(id)?id:x.folder||null:libCol()?fpGet(libGet().cur)&&libGet().cur:null; if(x)libGet().cur=f; if(f)fpPath(f).forEach(z=>libGet().open.add(z.id)); return f; }
   // 마우스를 잠깐 올려 두면 옆에 크게
   function libPop(r){
     clearTimeout(libPopT); let p=$("#libpop"); if(!r){ if(p){ p.hidden=true; p.innerHTML=""; } return; }
@@ -7606,16 +7620,17 @@
     const el=$("#lib"), row=e=>e.target.closest&&e.target.closest(".lib-r"); if(!el)return; let anchor="", expT=0, expId="";
     el.addEventListener("click",e=>{
       if(e.target.closest("[data-lx]")){ libShow(false); return; }
+      { const v=e.target.closest("[data-lview]"); if(v){ if(libGet().view!==v.dataset.lview){ libGet().view=v.dataset.lview; libSave(); libPop(null); libRender(); } return; } }
       if(e.target.closest("[data-lnew]")){ fpFolder=libAt(); fpNewFolder(); return; }
       if(e.target.closest("[data-lup]")){ fpFolder=libAt(); $("#fp-file").click(); return; }
       if(e.target.closest(".fp-name-edit"))return;
-      const r=row(e); if(!r){ if(e.target.closest(".lib-l")&&fpSel.size){ fpSel.clear(); libPaintSel(); } return; }
+      const r=row(e); if(!r){ if(e.target.closest(".lib-l")&&fpSel.size){ fpSel.clear(); libPaintSel(); } const c=e.target.closest(".lib-col"); if(c)libGo(c.dataset.col); return; }
       const id=r.dataset.lib, dir=fpIsFolder(id), m=e.target.closest("[data-lm]"); libPop(null);
       if(m){ if(!fpSel.has(id)){ fpSel=new Set([id]); libPaintSel(); } const x=fpGet(id), n=fpSel.size, one=n<2;
         nMenu(m,(dir||!one?[]:[["크게 보기",()=>libBig(x)],["내려받기",()=>libSaveAs(x)]]).concat(one?[["이름 바꾸기",()=>libRename(id)]]:[],[[(one?"":n+"개 ")+"휴지통으로",()=>fpDelete([...fpSel])]])); return; }
-      if(e.shiftKey&&anchor){ const o=libOrder(), a=o.indexOf(anchor), b=o.indexOf(id); fpSel=new Set(a<0?[id]:o.slice(Math.min(a,b),Math.max(a,b)+1)); }
+      if(e.shiftKey&&anchor){ const o=[...r.parentNode.querySelectorAll(".lib-r")].map(x=>x.dataset.lib), a=o.indexOf(anchor), b=o.indexOf(id); fpSel=new Set(a<0?[id]:o.slice(Math.min(a,b),Math.max(a,b)+1)); }
       else if(e.ctrlKey||e.metaKey){ fpSel.has(id)?fpSel.delete(id):fpSel.add(id); anchor=id; }
-      else { fpSel=new Set([id]); anchor=id; if(dir&&e.detail<2)libToggle(id); }
+      else { fpSel=new Set([id]); anchor=id; if(dir&&e.detail<2)libToggle(id); else if(!dir&&libCol())libGo(fpGet(id).folder); }
       libPaintSel();
       if(!dir&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&/^(img|video|audio)$/.test(fpKind(fpGet(id))))libBig(fpGet(id));
     });
@@ -7631,8 +7646,10 @@
         if(on("t")){ b.y=lim(q.top+dy,8,q.bottom-mh); b.h=q.bottom-b.y; } if(on("b")){ b.h=lim(q.bottom+dy,q.top+mh,innerHeight-6)-q.top; b.y=q.top; } } else { b.x=q.left+dx; b.y=q.top+dy; } libPlace(); if(z)libGrow(el); };
       const up=()=>{ el.querySelectorAll(".lib-z.active").forEach(x=>x.classList.remove("active")); el.removeEventListener("pointermove",mv); el.removeEventListener("pointerup",up); el.removeEventListener("pointercancel",up); const p=el.getBoundingClientRect(); if(b.x!=null)b.x=p.left; if(b.y!=null)b.y=p.top; libSave(); };
       el.addEventListener("pointermove",mv); el.addEventListener("pointerup",up); el.addEventListener("pointercancel",up); }));
-    el.addEventListener("keydown",e=>{ if(!e.target.matches(".lib-r"))return; const id=e.target.dataset.lib, dir=fpIsFolder(id), o=[...el.querySelectorAll(".lib-r")], i=o.indexOf(e.target), k=e.key; let go=true;
-      if(k==="ArrowDown"||k==="ArrowUp"){ const n=o[i+(k==="ArrowDown"?1:-1)]; if(n){ n.focus(); fpSel=new Set([anchor=n.dataset.lib]); libPaintSel(); } }
+    el.addEventListener("keydown",e=>{ if(!e.target.matches(".lib-r"))return; const id=e.target.dataset.lib, dir=fpIsFolder(id), col=libCol(), o=[...(col?e.target.parentNode:el).querySelectorAll(".lib-r")], i=o.indexOf(e.target), k=e.key; let go=true;
+      if(k==="ArrowDown"||k==="ArrowUp"){ const n=o[i+(k==="ArrowDown"?1:-1)]; if(n){ n.focus(); fpSel=new Set([anchor=n.dataset.lib]); libPaintSel(); if(col)libGo(fpIsFolder(anchor)?anchor:fpGet(anchor).folder); } }
+      else if(col&&(k==="ArrowRight"&&dir||k==="ArrowLeft")){ const up=k==="ArrowLeft"&&(e.target.parentNode.dataset.col||null); if(!up&&k==="ArrowLeft"){ e.preventDefault(); return; } if(up)libGo(up); else libGo(id);
+        const c=[...el.querySelectorAll(".lib-col")].find(c=>c.dataset.col===id), n=up?libRow(up):c&&c.querySelector(".lib-r"); if(n){ n.focus(); fpSel=new Set([anchor=n.dataset.lib]); libPaintSel(); if(!up&&fpIsFolder(anchor))libGo(anchor); } }
       else if(k==="ArrowRight"&&dir)libToggle(id,true); else if(k==="ArrowLeft"&&dir)libToggle(id,false);
       else if(k==="Enter"){ dir?libToggle(id):libBig(fpGet(id)); } else if(k==="F2")libRename(id); else if(k==="Delete")fpDelete(fpSel.has(id)?[...fpSel]:[id]); else go=false;
       if(go){ e.preventDefault(); e.stopPropagation(); } });
@@ -7644,9 +7661,9 @@
       document.body.classList.add("ct-dragging","lib-drag"); e.dataTransfer.effectAllowed="copyMove"; try{ e.dataTransfer.setData("text/plain",seen.map(i=>(fpGet(i)||{}).name||"").join("\n")); }catch(_){} });
     // 라이브러리 위: 폴더로 옮기기, 또는 PC 파일 올리기. 접힌 폴더에 잠깐 머물면 펼쳐진다
     const pc=e=>!ctDrag&&e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files"), mine=e=>ctDrag&&ctDrag.type==="files";
-    const over=e=>{ const f=e.target.closest("[data-fpdrop]")||el.querySelector(".lib-l"), to=f.dataset.fpdrop; return {to,el:to?libRow(to)||f:el.querySelector(".lib-l")}; };
+    const over=e=>{ const f=e.target.closest("[data-fpdrop]")||el.querySelector(".lib-l"), to=f.dataset.fpdrop; if(libCol())return {to,el:f.classList.contains("dir")?f:f.closest(".lib-col")||el.querySelector(".lib-col:last-child")}; return {to,el:to?libRow(to)||f:el.querySelector(".lib-l")}; };
     el.addEventListener("dragover",e=>{ const p=pc(e); if(!p&&!mine(e))return; e.preventDefault(); const o=over(e), ok=p||libCanMove(ctDrag.ids,o.to); e.dataTransfer.dropEffect=p?"copy":"move"; libMark(ok?o.el:null);
-      if(expId!==o.to){ expId=o.to; clearTimeout(expT); if(ok&&o.to&&!libGet().open.has(o.to))expT=setTimeout(()=>{ if(expId===o.to){ libHit=null; libToggle(o.to,true); } },700); } });
+      if(expId!==o.to){ expId=o.to; clearTimeout(expT); if(ok&&o.to&&(libCol()?o.el.matches(".dir:not(.open)"):!libGet().open.has(o.to)))expT=setTimeout(()=>{ if(expId===o.to){ libHit=null; libToggle(o.to,true); } },700); } });
     el.addEventListener("dragleave",e=>{ if(!el.contains(e.relatedTarget)){ libMark(null); expId=""; clearTimeout(expT); } });
     el.addEventListener("drop",async e=>{ const p=pc(e); if(!p&&!mine(e))return; e.preventDefault(); e.stopPropagation(); const to=over(e).to||null; libMark(null); expId=""; clearTimeout(expT);
       if(p){ const list=await fpReadDrop(e.dataTransfer); if(to)libGet().open.add(to); await fpUpload(list,to); return; }
