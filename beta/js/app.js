@@ -2057,6 +2057,21 @@
     const how="처리 방법은 저장소의 tools/epicrew_cloud.py 맨 위 설명을 따라 줘."+(window.EPI_TRIAL?" 시험판이라 모든 명령에 --beta를 붙여야 해.":"")+" 코드는 고치지 말고, 끝나면 한국어로 짧게 알려 줘.";
     return "https://claude.ai/code?prompt="+encodeURIComponent(phrase+"\n\n"+how)+"&repositories="+encodeURIComponent(CLAUDE_REPO)+"&environment="+encodeURIComponent(CLAUDE_ENV);
   }
+  // 자동 실행: 설정해 둔 사람은 전달하기만 누르면 Claude 예약 작업이 바로 시작된다. 설정 전(404)이면 'Claude에서 열기'가 그대로 보인다.
+  // ls.auto = {url} 시작됨 / ls.err = 시작하지 못한 이유 / ls.late = 응답이 늦어 모름
+  async function ctAutoRun(ls){
+    if(!Cloud.rpc)return;
+    let id; try{ id=await Cloud.rpc("epicrew_run_claude"); }catch(e){ if(e.status!==404)ls.err=e.message; return; }
+    for(let i=0;i<12;i++){
+      await new Promise(r=>setTimeout(r,i?1200:600));
+      let r=null; try{ r=await Cloud.rpc("epicrew_run_result",{p_id:id}); }catch(_){}
+      if(!r)continue;
+      if(r.status===200)ls.auto={url:/^https:\/\/claude\.ai\//.test(r.url||"")?r.url:""};
+      else ls.err=r.status===401?"토큰이 맞지 않아요. 새 토큰으로 다시 설정해 주세요.":r.status===429?"잠깐 사이에 너무 많이 시작했어요.":(r.error||"응답 "+r.status);
+      return;
+    }
+    ls.late=true;
+  }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
   const CT_TABS=[["plan","보낼 일"],["work","하는 중"],["me","확인"],["end","끝난 일"]];   // "확인할 일" 탭은 있을 때만 보인다
   let ctTab="plan", ctTabN=0; const ctOpen=new Set();   // 지금 보는 탭 / 그 탭의 개수 / 답을 펼쳐 둔 할 일
@@ -2192,11 +2207,12 @@
     try{ if(Cloud.trial)await trialCopies(list);
       for(const t of list){ ctStampLocks(t); boardUnstamp(t); planStamp(t); await boardStamp(t); t.status="pending"; t.sentAt=now; await ctSave(t); } }
     catch(e){ hideBusy(); toast("전달하지 못했어요: "+e.message,true); pollTasks(); return; }
-    hideBusy();
     Cloud.sync({allowPull:false}).catch(()=>{});   // 지금 작품 내용도 올려 둔다(Claude가 참고할 수 있게)
     const names=list.map(t=>t.title); let sum=names.slice(0,3).join(", "); if(names.length>3)sum+=" 외 "+(names.length-3)+"개";
     ctLastSent={phrase:TASK_PHRASE+" ("+list.length+"개: "+sum+")",n:list.length};
-    ctLastSent.copied=await copyText(ctLastSent.phrase);
+    await ctAutoRun(ctLastSent);
+    hideBusy();
+    if(!ctLastSent.auto)await copyText(ctLastSent.phrase);
     ctTab="work"; ctPaint(); ctSchedule(8000); if(mpView==="video"&&!vdPlay)renderVideo();
   }
   $("#td-send").addEventListener("click",sendTodos);
@@ -2936,9 +2952,12 @@
     { const bn=$("#td-board"); if(bn)bn.hidden=!drafts.some(t=>boardFor(t).length); }
     const sent=$("#td-sent");
     if(sent){ sent.hidden=!ctLastSent;
-      if(ctLastSent)sent.innerHTML='<span>'+ctLastSent.n+'개를 전달했어요. Claude를 열고 보내기만 누르세요.</span>'+
-        '<a class="td-open" href="'+esc(claudeLink(ctLastSent.phrase))+'" target="_blank" rel="noopener">Claude에서 열기</a>'+
-        '<button class="ctk-copy" id="td-copy" title="쓰던 대화에 붙여넣을 때: '+esc(ctLastSent.phrase)+'">문구 복사</button>'; }
+      if(ctLastSent){ const a=ctLastSent.auto, url=a?a.url:claudeLink(ctLastSent.phrase);
+        sent.innerHTML='<span>'+(a?ctLastSent.n+'개를 Claude가 처리하고 있어요. 끝나면 여기로 들어와요.':
+          ctLastSent.late?'시작됐는지 확인하지 못했어요. 2분쯤 기다려도 결과가 없으면 Claude를 열고 보내기를 누르세요.':
+          (ctLastSent.err?'자동으로 시작하지 못했어요. '+esc(ctLastSent.err)+' ':ctLastSent.n+'개를 전달했어요. ')+'Claude를 열고 보내기만 누르세요.')+'</span>'+
+          (url?'<a class="'+(a?'ctk-copy':'td-open')+'" href="'+esc(url)+'" target="_blank" rel="noopener">'+(a?'진행 보기':'Claude에서 열기')+'</a>':'')+
+          (a?'':'<button class="ctk-copy" id="td-copy" title="쓰던 대화에 붙여넣을 때: '+esc(ctLastSent.phrase)+'">문구 복사</button>'); } }
     const box=$("#td-list"); if(!box)return;
     if(box.contains(document.activeElement)&&document.activeElement.classList.contains("td-memo"))return;   // 입력 중엔 다시 그리지 않음
     ctFilterOpts();

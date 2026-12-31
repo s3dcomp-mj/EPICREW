@@ -329,6 +329,10 @@
         return externalize(c, value, kvImgSt).then(function (v) { return upsert(c, [{ user_id: c.user_id, key: key, value: v, updated_at: new Date().toISOString() }]); });
       });
     },
+    // 자동 실행: 내 Supabase가 Claude 예약 작업을 대신 시작한다(beta/supabase/auto-run.sql을 설정했을 때만. 없으면 404).
+    rpc: function (name, args) {
+      return session().then(function (c) { return call("/rest/v1/rpc/" + name, { method: "POST", headers: hdr(c, { "Content-Type": "application/json" }), body: JSON.stringify(args || {}) }); });
+    },
     kvDelete: function (key) {
       return session().then(function (c) { return call("/rest/v1/" + TABLE + "?key=eq." + encodeURIComponent(guard(key)), { method: "DELETE", headers: hdr(c, { Prefer: "return=minimal" }) }); });
     },
