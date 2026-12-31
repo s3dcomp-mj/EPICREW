@@ -8912,7 +8912,8 @@
     const key=menuKey(), view=flowView(key), w=ctDrafts().length, run=ctasks.some(t=>t.status==="pending"||t.status==="done"), a=active();
     if(view==="visual")flowGo.vis=key; if(view==="idea")flowGo.idea=key;
     // 두 묶음: 작품에 한 번 하는 일 | 장면마다 하는 일. 왼쪽 장면 목록은 둘째 묶음에서만 나온다(2026-12-30 사용자 결정)
-    const fb=l=>l.filter(f=>f[0]!=="video"||!fmt().noVideo).map(([k,l])=>'<button data-flow="'+k+'"'+(view===k?' aria-current="step"':"")+'>'+l+'</button>').join(""), h='<div role="group" aria-label="작품 준비"><i>작품 준비</i>'+fb(FLOW.slice(0,3))+'</div><div role="group" aria-label="장면마다"><i>장면마다</i>'+fb(FLOW.slice(3))+'</div>';
+    const tip={idea:"글과 사진을 붙여 두는 보드예요. AI가 늘 참고해요",story:"시나리오를 쓰고 장면으로 나눠요",visual:"인물·장소·소품의 모습과 룩을 정해요",board:"장면을 "+cutWord()+"으로 나누고 그림을 만들어요",video:cutWord()+"을 영상으로 만들고 이어 봐요"};
+    const fb=l=>l.filter(f=>f[0]!=="video"||!fmt().noVideo).map(([k,l])=>'<button data-flow="'+k+'"'+(view===k?' aria-current="step"':"")+' data-tip="'+tip[k]+'" aria-description="'+tip[k]+'">'+l+'</button>').join(""), h='<div role="group" aria-label="작품 준비"><i>작품 준비</i>'+fb(FLOW.slice(0,3))+'</div><div role="group" aria-label="장면마다"><i>장면마다</i>'+fb(FLOW.slice(3))+'</div>';
     const t='<span>'+esc((projectTitle||"").trim()||"제목 없는 작품")+'</span>'+(scenarios.length>1||fmt().unit==="화"?'<small>'+esc(epLabel(a))+'</small>':"")+NI("down");
     const j=(run?'<i class="nspin"></i>':NI("list"))+'할 일'+(w?'<b>'+w+'</b>':"");
     if(h+t+j!==flowHTML||!el.firstChild){ flowHTML=h+t+j; el.innerHTML=h; $("#nproj").innerHTML=t; $("#ntodo").innerHTML=j; }

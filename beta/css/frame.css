@@ -23,16 +23,15 @@ body.vt-on #ntop{display:flex;}
 #nproj{width:var(--P);height:100%;flex:none;padding:0 14px 0 18px;display:flex;align-items:center;gap:8px;background:none;text-align:left;}
 #nproj span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;} #nproj small{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--muted);white-space:nowrap;}
 #nproj:hover,#nproj[aria-expanded=true]{background:var(--panel-2);}
-/* 단계 메뉴(2026-12-31 사용자: 화살표 상자가 촌스럽다 → 글자만, 순서는 가는 꺾쇠, 지금 화면은 밝은 글자와 아래 가는 줄) */
+/* 단계 메뉴(2026-12-31 사용자 결정): 굵은 흰 글자, 지금 화면은 흰 바탕에 검은 글씨, 마우스를 올리면 설명. 순서는 가는 꺾쇠. 라이트 모드는 반대로 */
 #vtabs{display:flex;align-self:stretch;padding-left:24px;flex:1;min-width:0;}
-#vtabs>div{display:flex;align-items:stretch;min-width:0;flex:none;} #vtabs>div+div{margin-left:28px;padding-left:28px;position:relative;} #vtabs>div+div::before{content:"";position:absolute;left:0;top:50%;height:16px;margin-top:-8px;border-left:1px solid var(--on);}
-#vtabs i{align-self:center;font-style:normal;font-size:12px;color:var(--muted-2);white-space:nowrap;margin-right:18px;}
-#vtabs button{position:relative;height:auto;display:flex;align-items:center;gap:5px;padding:0 10px;margin:0 -10px;background:none;color:var(--muted);font-size:15px;white-space:nowrap;transition:color .15s;}
-#vtabs button+button{margin-left:27px;} #vtabs button+button::before{content:"";position:absolute;left:-12px;top:50%;width:5px;height:5px;margin-top:-3px;border:solid var(--muted-2);border-width:1px 1px 0 0;transform:rotate(45deg);opacity:.75;pointer-events:none;}
-#vtabs button::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:1px;background:var(--text);transform:scaleX(0);transition:transform .18s;}
-#vtabs button:hover,#vtabs button[aria-current]{color:var(--text);} #vtabs button[aria-current]::after{transform:none;}
-#vtabs button:focus-visible{outline-offset:-8px;border-radius:12px;}
-@media(prefers-reduced-motion:reduce){#vtabs button,#vtabs button::after{transition:none;}}
+#vtabs>div{display:flex;align-items:center;flex:none;} #vtabs>div+div{margin-left:20px;padding-left:28px;position:relative;} #vtabs>div+div::before{content:"";position:absolute;left:0;top:50%;height:16px;margin-top:-8px;border-left:1px solid var(--on);}
+#vtabs i{font-style:normal;font-size:12px;color:var(--muted-2);white-space:nowrap;margin-right:8px;}
+#vtabs button{position:relative;height:34px;padding:0 14px;border-radius:8px;background:none;color:var(--text);font-size:15px;font-weight:700;white-space:nowrap;transition:background .15s;}
+#vtabs button+button{margin-left:23px;} #vtabs button+button::before{content:"";position:absolute;left:-15px;top:50%;width:5px;height:5px;margin-top:-3px;border:solid var(--muted-2);border-width:1px 1px 0 0;transform:rotate(45deg);pointer-events:none;}
+#vtabs button:hover{background:var(--fill);} #vtabs button[aria-current]{background:var(--text);color:var(--bg);}
+#vtabs button::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 9px);z-index:5;padding:8px 12px;border:1px solid var(--on);border-radius:8px;background:var(--panel-2);color:var(--text);font-size:14px;font-weight:400;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,.35);opacity:0;visibility:hidden;pointer-events:none;}
+#vtabs button:focus-visible::after{opacity:1;visibility:visible;} @media(hover:hover){#vtabs button:hover::after{opacity:1;visibility:visible;transition:opacity .12s .25s,visibility 0s .25s;}}
 #ntodo{height:36px;margin:0 16px;padding:0 13px;border-radius:8px;border:1px solid var(--line)!important;display:flex;align-items:center;gap:8px;white-space:nowrap;background:none;}
 #ntodo:hover,.todo-on #ntodo{background:var(--fill);}
 #ntodo b{font-weight:400;background:var(--claude-mark);color:white;border-radius:9px;padding:0 7px;line-height:19px;font-size:13px;}
@@ -133,16 +132,16 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 
 .ntabs{display:flex;gap:4px;margin:0 0 4px -10px!important;} .ntabs button{height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:15px;letter-spacing:inherit;cursor:pointer;} .ntabs button:hover{color:var(--text);} .ntabs button[aria-current]{background:var(--fill);color:var(--text);} .ntabs small{font-size:13px;color:var(--muted);margin-left:6px;}
 
-@media(max-width:1180px){:root{--S:190px;--P:246px;} #vtabs i{display:none;} #vtabs{padding-left:18px;} #cutpanel .cp-b,.nbig{grid-template-columns:minmax(0,1fr) 250px!important;}}
+@media(max-width:1180px){:root{--S:190px;--P:246px;} #vtabs i{display:none;} #vtabs{padding-left:12px;} #cutpanel .cp-b,.nbig{grid-template-columns:minmax(0,1fr) 250px!important;}}
 @media(max-width:900px){
   :root{--R:0px;--L:0px;--top:154px;--head:auto;} :root{--head:104px;}
-  #ntop{height:96px;flex-wrap:wrap;} #nproj{width:auto;flex:1;height:48px;min-width:0;} #vtabs{order:3;flex:0 0 100%;height:47px;align-self:auto;padding:0 18px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;box-sizing:border-box;} #vtabs button::after{bottom:0;} #ntodo{margin:0 10px;}
+  #ntop{height:96px;flex-wrap:wrap;} #nproj{width:auto;flex:1;height:48px;min-width:0;} #vtabs{order:3;flex:0 0 100%;height:47px;align-self:auto;padding:0 8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;box-sizing:border-box;} #vtabs button::after{display:none;} #ntodo{margin:0 10px;}
   #fside{top:96px;bottom:auto;right:0;width:auto;height:58px;border-right:0;border-bottom:1px solid var(--line);} #tree-body{display:flex;gap:4px;padding:8px 10px;} .nrow{width:auto;flex:none;} .nrow span{max-width:150px;}
   #nhead{flex-wrap:wrap;align-content:center;gap:4px 8px;padding:0 14px;} #nhead>div{flex:1 0 100%;} #nhead .nb.bare:first-of-type{margin-left:-10px;} #nhead .nb:last-child{margin-left:auto;}
   #cutpanel .cp-b,.nbig,#cutpanel.two .cp-b{grid-template-columns:minmax(0,1fr)!important;gap:18px!important;} #cutpanel .cp-b,.npage,.vs-list,#sb-grid:not(.list){padding-left:14px!important;padding-right:14px!important;} #nline{padding:9px 14px;}
   #ai-gut{display:none;} body.todo-on #aipanel{top:auto!important;left:0!important;width:auto!important;height:62vh;border-left:0;border-top:1px solid var(--on);z-index:200;}
 }
-@media(max-width:900px){body.no-side{--top:96px;} #nrail{display:none!important;} #nmenu .nw{display:block;} #editor{padding-left:22px!important;padding-right:22px!important;} #vtabs>div+div{margin-left:20px;padding-left:20px;} #vtabs button+button{margin-left:19px;} #vtabs button+button::before{left:-8px;} .ntabs{overflow-x:auto;} .ntabs button{flex:none;} #p-scenes,#workspace>.gutter[data-g]{display:none!important;}}
+@media(max-width:900px){body.no-side{--top:96px;} #nrail{display:none!important;} #nmenu .nw{display:block;} #editor{padding-left:22px!important;padding-right:22px!important;} #vtabs>div+div{margin-left:7px;padding-left:8px;} #vtabs button{padding:0 9px;} #vtabs button+button{margin-left:13px;} #vtabs button+button::before{left:-10px;} .ntabs{overflow-x:auto;} .ntabs button{flex:none;} #p-scenes,#workspace>.gutter[data-g]{display:none!important;}}
 @media(prefers-reduced-motion:reduce){.nspin{animation:none;}}
 .vs-im:has(.vd-none){border:1px dashed var(--on);background:none;} #nline-play .vd-none{display:grid;place-items:center;} #cutpanel.two .cam-row{margin-top:12px;}
 .sb-card.ct-mark{outline:0;animation:none;} .sb-card.ct-mark .sb-thumb{outline:2px dashed var(--claude-mark);outline-offset:-2px;} .sb-card.ct-mark.work .sb-thumb{outline-style:solid;}
