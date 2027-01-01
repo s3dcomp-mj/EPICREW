@@ -1374,11 +1374,9 @@
       if(key==="files"&&projectFiles.folders.length)h=row('data-gofolder=""',!fpFolder,"","모든 파일",projectFiles.items.length||"")+sub(null,0); }   // 대시보드·휴지통은 목록이 없다. 라이브러리는 폴더가 있을 때만
     else {   // 콘티·필름: 이 화의 장면. 오른쪽 표시 = 이 단계에서 어디까지 했는지
       const d=curId===activeId?active():scenarios.find(x=>x.id===curId), list=curId===activeId?scenes:(d&&d.scenes)||[], at=atScene[curId], cbs=curId===activeId?cutsByScene:(d&&d.cutsByScene)||{};
-      h=list.map(x=>{ const arr=cbs[x.id]||[], t=stripSlug(x.title); let m="";
-        if(key==="board")m=flowConti(x,arr)?FLOW_CHECK:"";
-        if(key==="video"){ const f=flowVids(x,arr); m=f[1]&&f[0]===f[1]?FLOW_CHECK:""; }   // 0/7 같은 숫자는 두지 않는다(2027-01-01 사용자 요청)
+      h=list.map(x=>{ const arr=cbs[x.id]||[], t=stripSlug(x.title);   // 오른쪽에는 아무 표시도 두지 않는다: 숫자·체크 삭제(2027-01-01 사용자 요청)
         if(scRen===x.id)return '<div class="nsc"><div class="nrow on"><b>'+scNo(x.number)+'</b><textarea class="nsc-ed" rows="1" spellcheck="false" aria-label="장면 이름">'+esc(t)+'</textarea></div></div>';
-        return '<div class="nsc">'+row('data-goscene="'+fpA(x.id)+'"',x.id===at,scNo(x.number),t.split("/")[0].trim()||t,m,t)+'<button class="nsc-m" data-scmenu="'+fpA(x.id)+'" aria-haspopup="true" aria-label="'+scNo(x.number)+' 메뉴">⋯</button></div>'; }).join("")||'<p>장면이 여기에 모여요</p>'; }
+        return '<div class="nsc">'+row('data-goscene="'+fpA(x.id)+'"',x.id===at,scNo(x.number),t.split("/")[0].trim()||t,"",t)+'<button class="nsc-m" data-scmenu="'+fpA(x.id)+'" aria-haspopup="true" aria-label="'+scNo(x.number)+' 메뉴">⋯</button></div>'; }).join("")||'<p>장면이 여기에 모여요</p>'; }
     if(treeBody.dataset.pg!==pg){ treeBody.dataset.pg=pg; treeBody.scrollTop=0; } if((renderTree.h!==h||!treeBody.firstChild)&&!(scRen&&treeBody.querySelector(".nsc-ed"))){ renderTree.h=h; treeBody.innerHTML=h; if(scRen)scEdit(); }
     { const k=curId+"/"+atScene[curId]; if(pg==="scenes"&&panelScene.k!==k){ panelScene.k=k; panelShow(treeBody.querySelector(".nrow.on")); } }
     $("#fside").hidden=false; libRender(); binRender(); dashRender(); renderFlow();
@@ -8997,12 +8995,9 @@
      상태는 저장하지 않고 작품 내용에서 센다. 저장하는 것은 두 가지뿐:
        scene.ok (예전 확정 버튼으로 확정한 때. 컷이 통째로 바뀌면 지워진다) / projectMeta.noSheet (시트 없이 만들기로 함) */
   const FLOW=[["idea","아이디어"],["story","스토리"],["visual","어셋"],["board","콘티"],["video","필름"]];
-  const FLOW_CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg>';
   function flowFilm(sc,arr){ const g=sc.vg&&sc.vg.nodes, on=arr.filter(c=>!c.off); if(!on.length)return false;
     if(g&&g.length){ const f=g.filter(n=>vgInFin(n,arr)); return f.length>0&&f.every(vgCur); }
     return on.every(c=>(c.vids||[]).length); }
-  // [만든 영상, 만들 영상]. 영상 칸을 아직 안 나눈 장면은 처음 나눌 모양으로 센다(저장하지 않음)
-  function flowVids(sc,arr){ if(!arr.length)return [0,0]; const has=sc.vg&&Array.isArray(sc.vg.nodes), g=!has?vgDefault(arr):sc.vg.sp?sc.vg:vgGet({id:sc.id,vg:JSON.parse(JSON.stringify(sc.vg))},arr), f=g.nodes.filter(n=>vgInFin(n,arr)); return [f.filter(vgCur).length,f.length]; }
   function flowHasVid(sc,arr){ return ((sc.vg&&sc.vg.nodes)||[]).some(n=>(n.vids||[]).length)||arr.some(c=>(c.vids||[]).length); }
   // 콘티를 마친 장면: 켜 둔 컷마다 그림이 있거나 이미 영상을 만든 장면. 확정 버튼은 없앴다(2026-12-31 사용자 요청. 예전에 확정한 sc.ok는 그대로 인정)
   function flowConti(sc,arr){ return arr.length>0&&(!!sc.ok||flowHasVid(sc,arr)||arr.some(c=>!c.off)&&arr.every(c=>c.off||!!tlPic(c))); }
