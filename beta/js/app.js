@@ -9714,11 +9714,11 @@
         (p?'<button class="'+(np?"off":"")+'" data-vmat="noP:'+c.cid+'" title="'+(np?"다시 넣기":"이 영상에서 빼기")+'">그림</button>':'<button class="add" data-vpic="'+c.cid+'"'+(pt?' disabled':' title="그림 만들기를 할 일에 담기"')+'>'+(pt?(pt.status==="draft"?"그림 담음":"그림 만드는 중"):"＋ 그림")+'</button>')+
         (g?'<button class="'+(n3?"off":"")+'" data-vmat="no3:'+c.cid+'" title="'+(n3?"다시 넣기":"이 영상에서 빼기")+'">3D'+(g3Stale(c)?" · 바뀜":"")+'</button>':'<button class="add" data-g3="'+c.cid+'" title="3D Previz에서 카메라 잡기">＋ 3D</button>')+'</div>'+
         (k<cs.length-1?'<button class="vs-ar" data-vsplit="'+c.cid+'" aria-label="'+no+' 뒤에서 나누기">여기서 나누기</button>':'')+'</div>'; };
-    return '<article class="vs-row'+(vgOpen===n.id?" on":"")+'" id="vs-'+n.id+'" data-vn="'+n.id+'"><div class="vs-r">'+(url?'<video src="'+url+'#t=0.1" preload="metadata" playsinline controls></video>':'<div class="vs-none">'+(bz||(v?"영상 파일을 아직 받지 못했어요":"아직 영상이 없어요"))+'</div>')+'<div class="vs-h"><span>영상 '+(i+1)+'</span><span class="s">'+(cs.length?vgSec(cs)+"초":cw+"을 골라 주세요")+(n.out===false?" · 이어 보기에서 뺌":"")+'</span><span class="grow"></span><button class="vs-pk" data-vpick="1">＋ '+cw+' 넣기</button></div>'+
+    return '<article class="vs-row'+(vgOpen===n.id?" on":"")+'" id="vs-'+n.id+'" data-vn="'+n.id+'"><div class="vs-r"><div class="vs-fr">'+(url?'<video src="'+url+'#t=0.1" preload="metadata" playsinline controls></video>':'<div class="vs-none">'+(bz||(v?"영상 파일을 아직 받지 못했어요":"No video"))+'</div>')+'</div><div class="vs-h"><span>영상 '+(i+1)+'</span><span class="s">'+(cs.length?vgSec(cs)+"초":cw+"을 골라 주세요")+(n.out===false?" · 이어 보기에서 뺌":"")+'</span><span class="grow"></span><button class="vs-pk" data-vpick="1">＋ '+cw+' 넣기</button></div>'+
         (n.vids.length>1?'<div class="vs-v">'+n.vids.map((y,k)=>'<button data-vsel="'+y.id+'" aria-pressed="'+(y===v)+'" title="'+fpA(y.name||"")+'">'+verLabel(k+1)+'</button>').join("")+'</div>':'')+
         '<p>'+(v?(n.vids.length>1?"":"V01 · ")+esc(vgMade(arr,v))+(url&&bz?'<b>'+bz+'</b>':ch?'<b>만든 뒤 바뀜: '+esc(ch)+'</b>':''):cs.length?use+(use==="글만으로"?"":"로")+" 만들어요":"")+'</p>'+
         '<div class="vs-b">'+(bz?'':'<button class="btn'+(!v||ch?" go":"")+'" data-vgask="1"'+(cs.length?'':' disabled')+'>'+(v?"다시 만들기":"이것만 만들기")+'</button>')+'<button class="btn" data-vgopen="1">글 보기</button></div></div><div class="vs-cs">'+cs.map(cut).join("")+(cs.length?'<i class="vs-t end">'+vgSec(cs)+'초</i>':'')+'</div></article>'+
-      (nx&&cs.length&&vgCuts(nx,arr).length?'<div class="vs-sp"><button class="vs-mg" data-vmerge="'+n.id+'" title="두 영상을 하나로 합치기">합치기</button></div>':'<div class="vs-gap"></div>');
+      (nx&&cs.length&&vgCuts(nx,arr).length?'<div class="vs-sp"><button class="vs-mg" data-vmerge="'+n.id+'" aria-label="두 영상을 하나로 합치기" data-t="하나로 합치기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>':'<div class="vs-gap"></div>');
   }
   // 옆 창: 컷 하나(그림·3D·글) 또는 영상 하나(글·더 바라는 점·끝 그림·올리기)
   function vgSideHTML(x,ord){
@@ -9964,8 +9964,6 @@
       if(t.dataset.vgt){ const id=nodeAt(t), x=vgCtx(true), n=x&&x.g.nodes.find(k=>k.id===id); if(n){ n.text=t.value; persistLocal(); vgLater(x,n); const as=t.closest("[data-vn]").querySelector(".vg-as"); if(as)as.innerHTML=vgAssetRow(x.sc,apUsed(x.sc,n.text)); } return; }
     });
     const undrop=c=>mp.querySelectorAll(".drop").forEach(x=>x!==c&&x.classList.remove("drop"));
-    // 합치기는 구분선에 마우스를 올린 자리에만 나온다
-    mp.addEventListener("pointerover",e=>{ const l=e.target.closest(".vs-sp"); if(!l||l.contains(e.relatedTarget))return; const q=l.getBoundingClientRect(); l.style.setProperty("--y",Math.max(46,Math.min(q.height-46,e.clientY-q.top))+"px"); });
     // 영상을 옆으로 늘어놓았으니 마우스 휠도 옆으로 움직인다. 위아래로 더 볼 것이 있으면 그쪽이 먼저
     mp.addEventListener("wheel",e=>{ const l=mpView==="video"&&!e.ctrlKey&&!e.shiftKey&&!e.deltaX&&!e.target.closest("#vs-pick,.vs-side")&&mp.querySelector(".vs-list"); if(!l||l.scrollWidth<=l.clientWidth+1)return;
       if(e.deltaY>0?l.scrollTop+l.clientHeight<l.scrollHeight-1:l.scrollTop>0)return; glideX(l,e); e.preventDefault(); },{passive:false});
