@@ -8567,6 +8567,18 @@
     // 전체 보기: 그림 아래에 컷 요약(컷 설명)을 자막처럼. 그림이 없으면 화면 안에 이미 설명이 보이므로 비워 둔다.
     if(cap&&pic)cap.textContent=s.cut?(s.cut.description||""):(s.sc.summary||"");
   }
+  // 휠로 옆 넘기기: 한 번에 뛰지 않고 갈 자리까지 미끄러지듯. 다른 것이 자리를 옮기면(막대 끌기·다시 그리기) 그만둔다
+  function glideX(el,e){
+    const d=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?el.clientWidth:1), max=el.scrollWidth-el.clientWidth;
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches){ el.scrollLeft+=d; return; }
+    let g=el._glide; if(g&&Math.abs(el.scrollLeft-g.at)>2)g=null;
+    if(g){ if((g.to-g.x)*d<0)g.to=g.x; g.to=Math.max(0,Math.min(max,g.to+d)); return; }
+    g=el._glide={x:el.scrollLeft,at:el.scrollLeft,to:Math.max(0,Math.min(max,el.scrollLeft+d)),t:performance.now()};
+    const step=now=>{ if(el._glide!==g)return; if(!el.isConnected||Math.abs(el.scrollLeft-g.at)>2){ el._glide=null; return; }
+      const dt=Math.max(0,Math.min(50,now-g.t)); g.t=now; g.x+=(g.to-g.x)*(1-Math.exp(-dt/110)); const end=Math.abs(g.to-g.x)<.4; if(end)g.x=g.to;
+      el.scrollLeft=g.x; g.at=el.scrollLeft; if(end)el._glide=null; else requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
   function tlFollow(){ const sc=$("#tl-scroll"), x=tlT*tlLoadUI().pps; if(x<sc.scrollLeft+20||x>sc.scrollLeft+sc.clientWidth-40)sc.scrollLeft=Math.max(0,x-60); }
   function tlTick(now){
     if(!tlPlaying)return;
@@ -8846,7 +8858,7 @@
     // Ctrl(⌘)+휠: 확대·축소
     // 그냥 휠: 위아래로 넘칠 게 없으면 좌우로 이동(캡컷처럼)
     sc.addEventListener("wheel",e=>{
-      if(!(e.ctrlKey||e.metaKey)){ if(!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&sc.scrollHeight<=sc.clientHeight+1){ e.preventDefault(); sc.scrollLeft+=e.deltaY; } return; }
+      if(!(e.ctrlKey||e.metaKey)){ if(!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&sc.scrollHeight<=sc.clientHeight+1){ e.preventDefault(); glideX(sc,e); } return; }
       e.preventDefault(); tlZoom(tlLoadUI().pps*(e.deltaY<0?1.2:1/1.2),e.clientX); },{passive:false});
     // 확대 막대 · − · + · 맞추기
     $("#tl-zr").addEventListener("input",e=>{ const v=+e.target.value; tlZoom(TL_PPS_MIN*Math.pow(TL_PPS_MAX/TL_PPS_MIN,v/100)); });
@@ -9956,7 +9968,7 @@
     mp.addEventListener("pointerover",e=>{ const l=e.target.closest(".vs-sp"); if(!l||l.contains(e.relatedTarget))return; const q=l.getBoundingClientRect(); l.style.setProperty("--y",Math.max(46,Math.min(q.height-46,e.clientY-q.top))+"px"); });
     // 영상을 옆으로 늘어놓았으니 마우스 휠도 옆으로 움직인다. 위아래로 더 볼 것이 있으면 그쪽이 먼저
     mp.addEventListener("wheel",e=>{ const l=mpView==="video"&&!e.ctrlKey&&!e.shiftKey&&!e.deltaX&&!e.target.closest("#vs-pick,.vs-side")&&mp.querySelector(".vs-list"); if(!l||l.scrollWidth<=l.clientWidth+1)return;
-      if(e.deltaY>0?l.scrollTop+l.clientHeight<l.scrollHeight-1:l.scrollTop>0)return; l.scrollLeft+=e.deltaY*(e.deltaMode===1?32:1); e.preventDefault(); },{passive:false});
+      if(e.deltaY>0?l.scrollTop+l.clientHeight<l.scrollHeight-1:l.scrollTop>0)return; glideX(l,e); e.preventDefault(); },{passive:false});
     mp.addEventListener("dragover",e=>{ if(mpView!=="video"||![...(e.dataTransfer.types||[])].includes("Files"))return; e.preventDefault(); const c=e.target.closest("[data-vn]"); undrop(c); if(c)c.classList.add("drop"); });
     mp.addEventListener("dragleave",e=>{ const c=e.target.closest("[data-vn]"); if(c&&!c.contains(e.relatedTarget))c.classList.remove("drop"); });
     mp.addEventListener("drop",e=>{ if(mpView!=="video"||!e.dataTransfer.files.length)return; e.preventDefault(); undrop(); const id=nodeAt(e.target); if(id)vdAdd(id,e.dataTransfer.files); else toast("영상 파일을 넣을 영상 줄 위에 놓아 주세요."); });
