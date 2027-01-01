@@ -254,13 +254,16 @@ body.lib-drag #aipanel:not(.td-drop) #ai-pane-todo::after{display:none;} body.li
 .lb-stage .lb-av{max-width:100%;max-height:calc(86vh - 86px);display:block;border-radius:10px;} .lb-stage video.lb-av{width:100%;} .lbi-title{overflow-wrap:anywhere;}
 @media(max-width:900px){#sinfo{left:8px!important;right:8px!important;top:calc(var(--top) + var(--head) + 8px)!important;width:auto!important;height:auto!important;max-height:calc(100vh - var(--top) - var(--head) - var(--line-h) - 20px)!important;} #sinfo .lib-z{display:none;}}
 
-/* 필름: 영상을 왼쪽에서 오른쪽으로(2027-01-01 사용자 요청). 카드 하나 = 위 컷, 아래 영상. 좁은 화면에서는 예전처럼 세로 */
+/* 필름: 영상을 왼쪽에서 오른쪽으로(2027-01-01 사용자 요청). 세로 칸 하나 = 위 컷, 아래 영상. 칸 사이 구분선은 화면 위에서 아래 끝까지. 좁은 화면에서는 예전처럼 세로로 쌓은 카드 */
 @media(min-width:901px){
-  .vs-list{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;align-content:start;overflow:auto;padding:20px 24px;scrollbar-width:thin;}
-  .vs-row{flex:none;width:478px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;padding:14px;scroll-margin:24px;}
-  .vs-row .vs-c{width:132px;} .vs-row .vs-ar{height:74px;} .vs-row .vs-c:nth-child(3n) .vs-ar{width:14px;}
-  .vs-r{border:0;padding:0;margin-top:auto;} .vs-r video,.vs-r .vs-none{max-height:min(300px,34vh);}
-  .vs-mg{flex:none;align-self:center;width:28px;height:auto;margin:0 2px;padding:14px 0;writing-mode:vertical-rl;letter-spacing:2px;} .vs-gap{flex:none;width:32px;height:auto;}
-  .vs-add{flex:none;width:170px;flex-direction:column;flex-wrap:nowrap;justify-content:center;margin:0;padding:14px;box-sizing:border-box;border:1px dashed var(--on);border-radius:12px;text-align:center;}
+  .vs-list{--c:150px;--ca:84px;display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:auto 1fr;overflow:auto;padding:0 0 0 8px;scrollbar-width:thin;}
+  .vs-row,.vs-row.on{grid-row:1/3;display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start;width:calc(var(--c)*2 + 58px);box-sizing:border-box;padding:16px 16px 20px;border:0!important;border-radius:0;background:none;} .vs-row.w3{width:calc(var(--c)*3 + 84px);}
+  .vs-row.on{background:color-mix(in srgb,var(--text) 5%,transparent);}
+  .vs-row .vs-c{width:var(--c);} .vs-row .vs-ar{height:var(--ca);} .vs-row:not(.w3) .vs-c:nth-child(2n) .vs-ar,.vs-row.w3 .vs-c:nth-child(3n) .vs-ar{width:14px;}
+  .vs-r{border:0!important;padding:0;align-self:start;} .vs-r video,.vs-r .vs-none{max-height:min(420px,50vh);}
+  .vs-sp,.vs-gap{grid-row:1/3;position:relative;width:1px;height:auto;background:var(--line);}
+  .vs-mg{position:absolute;left:50%;top:54px;transform:translateX(-50%);z-index:3;width:26px;height:auto;margin:0;padding:10px 0;writing-mode:vertical-rl;letter-spacing:2px;border:1px solid var(--on);background:var(--panel-2);color:var(--text);opacity:0;} .vs-mg:hover{background:var(--fill);}
+  :is(.vs-row:hover+.vs-sp,.vs-sp:hover,.vs-sp:has(+.vs-row:hover),.vs-sp:focus-within) .vs-mg{opacity:1;}
+  .vs-add{grid-row:1/3;width:150px;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:flex-start;margin:0;padding:16px;box-sizing:border-box;}
 }
-@media(min-width:2000px) and (min-height:1000px){ .vs-row{width:616px;} .vs-row .vs-c{width:178px;} .vs-row .vs-ar{height:100px;} .vs-r video,.vs-r .vs-none{max-height:min(420px,36vh);} }
+@media(min-width:901px) and (hover:none){ .vs-mg{opacity:1;} }
