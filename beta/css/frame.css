@@ -257,24 +257,30 @@ body.lib-drag #aipanel:not(.td-drop) #ai-pane-todo::after{display:none;} body.li
 /* 필름(2027-01-01 사용자 요청): 칸 하나 = 맨 위 영상, 그 아래 컷을 길이만큼 쌓은 세로 타임라인(높이 = --d초 × --u). */
 .vs-row,.vs-row.on{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;}
 .vs-r{border:0!important;padding:0;align-self:start;} .vs-r video,.vs-r .vs-none{max-height:min(420px,50vh);} .vs-h{margin-top:12px;gap:8px;}
-.vs-cs{--u:30px;display:flex;flex-direction:column;flex-wrap:nowrap;gap:3px;margin:0 0 12px;padding-left:46px;position:relative;align-self:start;} .vs-cs:empty{display:none;}
+.vs-list{--u:32px;} .vs-ru{display:none;}
+.vs-cs{display:flex;flex-direction:column;flex-wrap:nowrap;gap:0;margin:0 0 12px;padding-left:46px;position:relative;align-self:start;} .vs-cs:empty{display:none;}
 .vs-cs::before{content:"";position:absolute;left:38px;top:0;bottom:0;width:1px;background:var(--on);}
-.vs-row .vs-c{width:auto;height:max(76px,calc(var(--d)*var(--u)));flex:none;}
+.vs-row .vs-c{width:auto;height:max(32px,calc(var(--d)*var(--u)));flex:none;}
 .vs-t{position:absolute;left:-46px;top:-1px;width:34px;text-align:right;font-style:normal;font-size:13px;line-height:16px;color:var(--muted);} .vs-t::after{content:"";position:absolute;left:38px;top:0;width:8px;height:1px;background:var(--cur);} .vs-t.end{left:0;top:auto;bottom:-15px;} .vs-t.end::after{top:0;}
-.vs-row .vs-im{height:100%;aspect-ratio:auto;max-height:none;border-radius:6px;} .vs.tall .vs-im img{object-fit:contain;} .vs-row .vs-im .vd-none{display:grid;place-items:center;height:100%;box-sizing:border-box;padding-bottom:30px;}
-.vs-c .vs-n{position:absolute;left:6px;bottom:6px;margin:0;padding:0 8px;line-height:26px;border-radius:6px;background:rgba(0,0,0,.72);color:white;pointer-events:none;} .vs-c .vs-n .s{color:rgba(255,255,255,.72);}
-.vs-c .vs-ch{position:absolute;right:6px;bottom:6px;max-width:calc(100% - 96px);justify-content:flex-end;} .vs-c:not(.no) .vs-ch button{background:rgba(0,0,0,.72)!important;border-color:transparent;color:white!important;} .vs-c:not(.no) .vs-ch .off{color:rgba(255,255,255,.5)!important;} .vs-c:not(.no) .vs-ch .add{border-color:rgba(255,255,255,.4);}
+.vs-row .vs-im{height:calc(100% - 2px);aspect-ratio:auto;max-height:none;border-radius:6px;} .vs.tall .vs-im img{object-fit:contain;} .vs-row .vs-im .vd-none{display:grid;place-items:center;height:100%;box-sizing:border-box;padding-bottom:30px;}
+.vs-c .vs-n{position:absolute;left:5px;bottom:5px;margin:0;padding:0 8px;line-height:26px;border-radius:6px;background:rgba(0,0,0,.72);color:white;pointer-events:none;} .vs-c .vs-n .s{color:rgba(255,255,255,.72);}
+.vs-c .vs-ch{position:absolute;right:5px;bottom:5px;max-width:calc(100% - 96px);justify-content:flex-end;} .vs-c:not(.no) .vs-ch button{background:rgba(0,0,0,.72)!important;border-color:transparent;color:white!important;} .vs-c:not(.no) .vs-ch .off{color:rgba(255,255,255,.5)!important;} .vs-c:not(.no) .vs-ch .add{border-color:rgba(255,255,255,.4);}
 .vs-c.no .vs-n{background:none;color:var(--text);} .vs-c.no .vs-n .s{color:var(--muted);}
-.vs-row .vs-ar{left:50%;top:calc(100% + 1.5px);transform:translate(-50%,-50%);width:auto;height:26px;padding:0 10px;border:1px solid var(--on);border-radius:7px;background:var(--panel-2);color:var(--text);font-size:14px;white-space:nowrap;opacity:0;pointer-events:none;} .vs-ar:hover{background:var(--fill)!important;} .vs-ar:hover::after{content:none;}
+.vs-row .vs-ar{left:50%;top:calc(100% - 1px);transform:translate(-50%,-50%);width:auto;height:26px;padding:0 10px;border:1px solid var(--on);border-radius:7px;background:var(--panel-2);color:var(--text);font-size:14px;white-space:nowrap;opacity:0;pointer-events:none;} .vs-ar:hover{background:var(--fill)!important;} .vs-ar:hover::after{content:none;}
 .vs-c:hover>.vs-ar,.vs-ar:focus-visible{opacity:1;pointer-events:auto;} @media(hover:none){.vs-row .vs-ar{opacity:1;pointer-events:auto;}}
 /* 넓은 화면: 영상을 왼쪽에서 오른쪽으로, 칸 사이 구분선은 화면 위에서 아래 끝까지. 좁은 화면에서는 카드로 쌓는다 */
 @media(min-width:901px){
-  .vs-list{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:auto 1fr;overflow:auto;padding:0 0 0 8px;scrollbar-width:thin;}
+  .vs-list{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:auto 1fr;overflow:auto;padding:0;scroll-padding-left:54px;scrollbar-width:thin;}
+  .vs-ru{grid-row:1/3;display:grid;grid-template-rows:subgrid;gap:20px;position:sticky;left:0;z-index:4;width:54px;box-sizing:border-box;padding:16px 0 0;border-right:1px solid var(--line);background:var(--panel);user-select:none;}
+  .vs-ru>div{grid-row:2;position:relative;overflow:hidden;contain:size;background:repeating-linear-gradient(var(--cur) 0 1px,transparent 1px var(--u)) right top/5px 100% no-repeat;}
+  .vs-ru i{position:absolute;right:0;top:calc(var(--t)*var(--u));width:100%;box-sizing:border-box;padding:3px 10px 0 0;text-align:right;font-style:normal;font-size:13px;line-height:16px;color:var(--muted);} .vs-ru i::before{content:"";position:absolute;right:0;top:0;width:12px;height:1px;background:var(--muted);}
+  .vs-cs{padding-left:0;} .vs-cs::before,.vs-t{display:none;}
   .vs-row,.vs-row.on{grid-row:1/3;grid-template-rows:subgrid;width:358px;box-sizing:border-box;padding:16px 16px 20px;border:0!important;border-radius:0;background:none;}
   .vs-row.on{background:color-mix(in srgb,var(--text) 5%,transparent);}
   .vs-sp,.vs-gap{grid-row:1/3;position:relative;width:1px;height:auto;background:var(--line);}
-  .vs-mg{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:3;width:26px;height:auto;margin:0;padding:10px 0;writing-mode:vertical-rl;letter-spacing:2px;border:1px solid var(--on);background:var(--panel-2);color:var(--text);opacity:0;} .vs-mg:hover{background:var(--fill);}
-  :is(.vs-row:hover+.vs-sp,.vs-sp:hover,.vs-sp:has(+.vs-row:hover),.vs-sp:focus-within) .vs-mg{opacity:1;}
+  .vs-sp{z-index:2;} .vs-sp::before{content:"";position:absolute;inset:0 -15px;}
+  .vs-mg{position:absolute;left:50%;top:var(--y,90px);transform:translate(-50%,-50%);z-index:3;width:26px;height:auto;margin:0;padding:10px 0;writing-mode:vertical-rl;letter-spacing:2px;border:1px solid var(--on);background:var(--panel-2);color:var(--text);opacity:0;} .vs-mg:hover{background:var(--fill);}
+  :is(.vs-sp:hover,.vs-sp:has(:focus-visible)) .vs-mg{opacity:1;}
   .vs-add{grid-row:1/3;width:150px;flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:flex-start;margin:0;padding:16px;box-sizing:border-box;}
 }
 @media(min-width:901px) and (hover:none){ .vs-mg{opacity:1;} }

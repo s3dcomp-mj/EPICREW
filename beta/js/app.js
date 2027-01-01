@@ -9688,6 +9688,7 @@
     const ord=vgOrder(g,arr), full=ord.filter(n=>vgInFin(n,arr)), done=full.filter(vgCur).length, todo=ord.filter(n=>vgCuts(n,arr).length&&!vgCur(n)&&!vgTask(sc,n,arr)&&!veTask(sc,n)), used=new Set([].concat(...g.nodes.map(n=>n.cuts))), free=arr.filter(c=>!c.off&&!used.has(c.cid)), undo=(vgUndos[sc.id]||[]).length;
     if(vgOpen&&!g.nodes.some(n=>n.id===vgOpen))vgOpen=""; if(vgCutAt&&!arr.some(c=>c.cid===vgCutAt))vgCutAt=""; if(vgPickId&&!g.nodes.some(n=>n.id===vgPickId))vgPickId="";
     mp.innerHTML='<div class="vs'+(f=>f.h>f.w?" tall":"")(frameAspect(sc))+'" data-sc="'+sc.id+'"><div class="vs-list">'+   // 이어 보기·되돌리기·남은 영상 만들기는 새 틀(#nline, #nhead)에 있다
+      '<div class="vs-ru" aria-hidden="true"><div>'+Array.from({length:37},(_,i)=>'<i style="--t:'+i*5+'">'+i*5+'초</i>').join("")+'</div></div>'+   // 시간 눈금 하나를 모든 영상이 함께 쓴다. 옆으로 넘겨도 왼쪽에 남는다
       ord.map((n,i)=>vgRowHTML(x,n,i,ord)).join("")+
       '<div class="vs-add"><button class="btn" data-vgadd="1">＋ 영상 추가</button>'+(free.length?'<span class="s">아직 영상에 안 넣은 '+cw+': '+free.map(c=>cutNo(c.number)).join(", ")+'</span>':'')+'</div><div id="vs-pick" hidden></div></div>'+vgSideHTML(x,ord)+'<div class="vd-player" id="vd-player" hidden></div></div>';
     { const l=mp.querySelector(".vs-list"), o=l.querySelector(".vs-row.on"), k=vgOpen||vgCutAt; l.scrollTop=top; l.scrollLeft=lft; if(o&&renderVideo.at!==k)o.scrollIntoView({block:"nearest",inline:"nearest"}); renderVideo.at=k; } const s2=mp.querySelector(".vs-sb"); if(s2){ s2.scrollTop=stop; s2.querySelectorAll("textarea").forEach(mpGrow); } if(vgPickId)vgPickShow(x,ord); flowSoon();
@@ -9951,6 +9952,8 @@
       if(t.dataset.vgt){ const id=nodeAt(t), x=vgCtx(true), n=x&&x.g.nodes.find(k=>k.id===id); if(n){ n.text=t.value; persistLocal(); vgLater(x,n); const as=t.closest("[data-vn]").querySelector(".vg-as"); if(as)as.innerHTML=vgAssetRow(x.sc,apUsed(x.sc,n.text)); } return; }
     });
     const undrop=c=>mp.querySelectorAll(".drop").forEach(x=>x!==c&&x.classList.remove("drop"));
+    // 합치기는 구분선에 마우스를 올린 자리에만 나온다
+    mp.addEventListener("pointerover",e=>{ const l=e.target.closest(".vs-sp"); if(!l||l.contains(e.relatedTarget))return; const q=l.getBoundingClientRect(); l.style.setProperty("--y",Math.max(46,Math.min(q.height-46,e.clientY-q.top))+"px"); });
     // 영상을 옆으로 늘어놓았으니 마우스 휠도 옆으로 움직인다. 위아래로 더 볼 것이 있으면 그쪽이 먼저
     mp.addEventListener("wheel",e=>{ const l=mpView==="video"&&!e.ctrlKey&&!e.shiftKey&&!e.deltaX&&!e.target.closest("#vs-pick,.vs-side")&&mp.querySelector(".vs-list"); if(!l||l.scrollWidth<=l.clientWidth+1)return;
       if(e.deltaY>0?l.scrollTop+l.clientHeight<l.scrollHeight-1:l.scrollTop>0)return; l.scrollLeft+=e.deltaY*(e.deltaMode===1?32:1); e.preventDefault(); },{passive:false});
