@@ -51,14 +51,14 @@
     root.innerHTML='<div class="pv-main"><div class="pv-stage"><canvas></canvas><div class="pv-labels"></div>'+
         '<div class="pv-add">'+Object.keys(KIND).map(k=>'<button data-add="'+k+'">＋ '+KIND[k]+'</button>').join("")+(opt.pick?'<button data-add="glb">＋ 블렌더 파일</button>':'')+'</div>'+
         '<div class="pv-undo"><button data-u="undo" title="Ctrl+Z">되돌리기</button></div>'+
-        '<div class="pv-mask" hidden></div>'+(opt.pic||opt.text?'<div class="pv-bd"><span>스토리보드</span>'+(opt.pic?'<img alt="스토리보드 그림" draggable="false">':'<em>아직 그림이 없어요</em>')+'<div class="pv-tx">'+(opt.text||[]).map(t=>'<p>'+esc(t)+'</p>').join("")+'</div></div><i class="pv-rs" data-rs="bd" title="끌어서 크기 조절"></i>':'')+
-        '<button class="pv-in"><span></span><i>눌러서 크게</i></button><i class="pv-rs" data-rs="in" title="끌어서 크기 조절"></i>'+(opt.pic&&opt.match?'<button class="pv-mt" data-match="1" title="스토리보드 그림대로 카메라와 인물 자리를 맞춰요">그림에 맞추기</button>':'')+'<div class="pv-tip"></div></div>'+
+        '<div class="pv-mask" hidden></div>'+(opt.pic||opt.text?'<div class="pv-bd"><span>콘티</span>'+(opt.pic?'<img alt="콘티 그림" draggable="false">':'<em>아직 그림이 없어요</em>')+'<div class="pv-tx">'+(opt.text||[]).map(t=>'<p>'+esc(t)+'</p>').join("")+'</div></div><i class="pv-rs" data-rs="bd" title="끌어서 크기 조절"></i>':'')+
+        '<button class="pv-in"><span></span><i>눌러서 크게</i></button><i class="pv-rs" data-rs="in" title="끌어서 크기 조절"></i>'+(opt.pic&&opt.match?'<button class="pv-mt" data-match="1" title="콘티 그림대로 카메라와 인물 자리를 맞춰요">그림에 맞추기</button>':'')+'<div class="pv-tip"></div></div>'+
       '<div class="pv-time"><div class="pv-bar"><button class="pv-play" data-play="1" aria-label="재생"></button><b class="pv-now"></b><span class="pv-hint"></span><button data-kdel="1" hidden>◆ 지우기</button><label class="pv-dur"><input type="number" min="1" max="30" step="1" aria-label="길이">초</label></div>'+
         '<div class="pv-tl"><div class="pv-rul" tabindex="0" role="slider" aria-label="시점" aria-valuemin="0"><span></span><div class="pv-tr"></div></div><div class="pv-rows"></div><div class="pv-phb"><i class="pv-ph"></i></div></div></div></div>'+
       '<div class="pv-side"></div>';
     const $=q=>root.querySelector(q), stage=$(".pv-stage"), cv=$("canvas"), side=$(".pv-side"), inset=$(".pv-in"), mask=$(".pv-mask"), labels=$(".pv-labels"), bd=$(".pv-bd"), mt=$(".pv-mt"); if(opt.pic)bd.querySelector("img").src=opt.pic;
     // 스토리보드와 카메라 화면의 폭. 이 컴퓨터에만 기억한다.
-    const VIEW="epicrew.previz.v1", view={bd:300,in:300}; try{ Object.assign(view,JSON.parse(localStorage.getItem(VIEW)||"{}")); }catch(e){}
+    const VIEW="epicrew2.previz.v1", view={bd:300,in:300}; try{ Object.assign(view,JSON.parse(localStorage.getItem(VIEW)||"{}")); }catch(e){}
 
     /* ----- 3D 무대 ----- */
     const R=new T.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});   // preserve…: Alt+C 화면 캡처에 3D가 검게 비지 않게

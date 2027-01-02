@@ -1,15 +1,15 @@
 /* 다크 / 라이트 모드
- * - 고른 모드는 브라우저에 저장(localStorage "epicrew.theme.v1")하고 <html data-theme="..."> 로 표시한다.
+ * - 고른 모드는 브라우저에 저장(localStorage "epicrew2.theme.v1")하고 <html data-theme="..."> 로 표시한다.
  * - 색 변수(--text, --panel 등)는 style.css 의 html[data-theme=light] 에서 바꾼다.
  * - style.css 에 직접 적힌 어두운 회색(#1c1c1c 같은 것)은 이 파일이 읽어서 밝은 색으로 바꾼 규칙을 자동으로 만든다.
  *   그래서 나중에 style.css 를 고쳐도 라이트 모드가 따로 손볼 필요 없이 따라간다.
  *   빨강·초록·주황 같은 색 있는 색은 그대로 두고, 무채색(회색)만 바꾼다.
  */
 (function(){
-  var KEY="epicrew.theme.v1";
+  var KEY="epicrew2.theme.v1";
   var root=document.documentElement;
   var theme="dark";
-  try{ theme=localStorage.getItem(KEY)==="light"?"light":"dark"; }catch(e){}
+  try{ theme=(localStorage.getItem(KEY)||localStorage.getItem("epicrew.theme.v1"))==="light"?"light":"dark"; }catch(e){}
   root.setAttribute("data-theme",theme);
 
   function clamp(v){ return Math.max(0,Math.min(255,Math.round(v))); }
@@ -126,7 +126,7 @@
     if(document.getElementById("theme-light-gen"))return;
     var out=[];
     for(var i=0;i<document.styleSheets.length;i++){var sh=document.styleSheets[i];
-      if(!sh.href||sh.href.indexOf("/css/style.css")<0)continue;
+      if(!sh.href||!/\/css\/(style|frame)\.css/.test(sh.href))continue;
       try{ walk(sh.cssRules,out); }catch(e){ return; }
     }
     if(!out.length)return;
