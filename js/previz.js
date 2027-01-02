@@ -51,8 +51,8 @@
     root.innerHTML='<div class="pv-main"><div class="pv-stage"><canvas></canvas><div class="pv-labels"></div>'+
         '<div class="pv-add">'+Object.keys(KIND).map(k=>'<button data-add="'+k+'">＋ '+KIND[k]+'</button>').join("")+(opt.pick?'<button data-add="glb">＋ 블렌더 파일</button>':'')+'</div>'+
         '<div class="pv-undo"><button data-u="undo" title="Ctrl+Z">되돌리기</button></div>'+
-        '<div class="pv-mask" hidden></div>'+(opt.pic||opt.text?'<div class="pv-bd"><span>스토리보드</span>'+(opt.pic?'<img alt="스토리보드 그림" draggable="false">':'<em>아직 그림이 없어요</em>')+'<div class="pv-tx">'+(opt.text||[]).map(t=>'<p>'+esc(t)+'</p>').join("")+'</div></div><i class="pv-rs" data-rs="bd" title="끌어서 크기 조절"></i>':'')+
-        '<button class="pv-in"><span></span><i>눌러서 크게</i></button><i class="pv-rs" data-rs="in" title="끌어서 크기 조절"></i>'+(opt.pic&&opt.match?'<button class="pv-mt" data-match="1" title="스토리보드 그림대로 카메라와 인물 자리를 맞춰요">그림에 맞추기</button>':'')+'<div class="pv-tip"></div></div>'+
+        '<div class="pv-mask" hidden></div>'+(opt.pic||opt.text?'<div class="pv-bd"><span>콘티</span>'+(opt.pic?'<img alt="콘티 그림" draggable="false">':'<em>아직 그림이 없어요</em>')+'<div class="pv-tx">'+(opt.text||[]).map(t=>'<p>'+esc(t)+'</p>').join("")+'</div></div><i class="pv-rs" data-rs="bd" title="끌어서 크기 조절"></i>':'')+
+        '<button class="pv-in"><span></span><i>눌러서 크게</i></button><i class="pv-rs" data-rs="in" title="끌어서 크기 조절"></i>'+(opt.pic&&opt.match?'<button class="pv-mt" data-match="1" title="콘티 그림대로 카메라와 인물 자리를 맞춰요">그림에 맞추기</button>':'')+'<div class="pv-tip"></div></div>'+
       '<div class="pv-time"><div class="pv-bar"><button class="pv-play" data-play="1" aria-label="재생"></button><b class="pv-now"></b><span class="pv-hint"></span><button data-kdel="1" hidden>◆ 지우기</button><label class="pv-dur"><input type="number" min="1" max="30" step="1" aria-label="길이">초</label></div>'+
         '<div class="pv-tl"><div class="pv-rul" tabindex="0" role="slider" aria-label="시점" aria-valuemin="0"><span></span><div class="pv-tr"></div></div><div class="pv-rows"></div><div class="pv-phb"><i class="pv-ph"></i></div></div></div></div>'+
       '<div class="pv-side"></div>';
@@ -146,7 +146,7 @@
       floor.visible=!G.some(([it,g])=>g.box.min.y*(it.s||1)+(it.y||0)<-.1); floor.position.y=G.length?-.02:0; grid.visible=!G.length; const far=Math.max(25,...G.map(([it,g])=>g.box.getSize(new T.Vector3()).length()*(it.s||1)*1.2)); S.fog.near=far; S.fog.far=far*2.8;
     }
     // 카메라 모양·보는 곳·고른 것 표시
-    const camG=new T.Group(), dark=new T.MeshStandardMaterial({color:"#f0f0f0",roughness:.5}); const cb=mesh(new T.BoxGeometry(.26,.26,.42),dark,camG,0,0,-.12), cl=mesh(new T.CylinderGeometry(.09,.12,.18,16),new T.MeshStandardMaterial({color:"#2a2a2a"}),camG,0,0,.16); cl.rotation.x=Math.PI/2; const hit=mesh(new T.SphereGeometry(.42,8,8),new T.MeshBasicMaterial({visible:false}),camG); [cb,cl].forEach(o=>o.castShadow=false); H.add(only(camG));
+    const camG=new T.Group(), dark=new T.MeshStandardMaterial({color:"#f0f0f0",roughness:.5}); const cb=mesh(new T.BoxGeometry(.26,.26,.42),dark,camG,0,0,-.12), cl=mesh(new T.CylinderGeometry(.09,.12,.18,16),new T.MeshStandardMaterial({color:"#2a2a2a"}),camG,0,0,.16); cl.rotation.x=Math.PI/2; mesh(new T.SphereGeometry(.42,8,8),new T.MeshBasicMaterial({visible:false}),camG); [cb,cl].forEach(o=>o.castShadow=false); H.add(only(camG));
     const line=(c,dash)=>{ const l=new T[dash?"Line":"LineSegments"](new T.BufferGeometry(),dash?new T.LineDashedMaterial({color:c,dashSize:.16,gapSize:.11}):new T.LineBasicMaterial({color:c})); l.frustumCulled=false; H.add(only(l)); return l; };
     const put=(l,a)=>{ l.geometry.setAttribute("position",new T.Float32BufferAttribute(a,3)); l.geometry.attributes.position.needsUpdate=true; if(l.computeLineDistances&&l.material.isLineDashedMaterial)l.computeLineDistances(); };
     const frus=line("#e8e8e8"), aim=line("#e8e8e8",true), camPath=line("#c96236",true), paths=new Map();

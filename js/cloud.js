@@ -13,6 +13,9 @@
    - 동기화 규칙: 키(데이터 묶음)마다 "마지막으로 맞춘 시각"을 기억해 두고,
        · 이 브라우저만 바뀌었으면 올리고, · 클라우드만 바뀌었으면 내려받고,
        · 둘 다 바뀌었으면 더 최근 것을 쓴다. 덮어쓰기 전에는 항상 스냅샷을 남긴다.
+   - 작품 데이터 속 그림은 이 브라우저에서는 짧은 표시(store.js slim)로 떼어 두지만, 클라우드에는 예전과 같은 모양
+     (epicrew-img:파일)으로 올린다. 올릴 때 outward, 받을 때 inward가 서로 바꾼다. 그래서 tools/epicrew_cloud.py는 표시를 몰라도 된다.
+   - 영상·소리·라이브러리 파일은 다른 기기에서 올린 것을 미리 받지 않는다. 화면이 필요로 할 때 하나씩 받아 이 브라우저에 남긴다.
      앱이 열려 있는 동안 다른 기기의 변경이 보이면 바로 덮어쓰지 않고 "불러올까요?"라고 묻는다. */
 (function () {
   var CFG_KEY = "epicrew_cloud", STATE_KEY = "__cloudSync", TABLE = "epicrew_kv", BUCKET = "epicrew", IMG_PREFIX = "epicrew-img:";
@@ -33,7 +36,9 @@
   function setStatus(st, msg) { status = { state: st, msg: msg || "", at: Date.now() }; listeners.forEach(function (fn) { try { fn(status); } catch (_) {} }); }
   // epicrew_task.* = "Claude에게 맡기기" 할 일. 클라우드에만 두고 앱이 직접 읽고 쓴다(자동 동기화 대상 아님).
   var TASK_PREFIX = "epicrew_task.";
-  function syncable(k) { return k && k.slice(0, 2) !== "__" && k.indexOf(TASK_PREFIX) !== 0 && Store.SECRET_KEYS.indexOf(k) < 0; }
+  // epicrew_media.* = 영상·소리·라이브러리 파일(한 번 만들면 내용이 바뀌지 않는다). epicrew_pic.* = 작품 속 그림(작품과 함께 올라간다).
+  function isFile(k) { return k.indexOf("epicrew_media.") === 0; }
+  function syncable(k) { return k && k.slice(0, 2) !== "__" && k.indexOf(TASK_PREFIX) !== 0 && k.indexOf("epicrew_pic.") !== 0 && Store.SECRET_KEYS.indexOf(k) < 0; }
   function isOn() { var c = cfg(); return !!(c.url && c.key && c.refresh_token && c.enabled !== false); }
 
   function base() { return cfg().url.replace(/\/+$/, ""); }
@@ -74,7 +79,7 @@
             function () { throw new Error("서버에 연결할 수 없습니다. Project URL을 확인하세요."); })
       .then(function (b) {
         var prev = cfg();
-        if (prev.user_id && b.user && (prev.user_id !== b.user.id || prev.url !== c.url)) saveState({}); // 다른 계정·창고면 동기화 기록을 새로 시작
+        if (prev.user_id && b.user && (prev.user_id !== b.user.id || prev.url !== c.url)) { saveState({}); kvImgSt = {}; } // 다른 계정·창고면 동기화 기록을 새로 시작
         return applySession(c, b);
       });
   }
@@ -108,7 +113,7 @@
   // 값 속 이미지를 Storage로 올리고 참조로 바꾼 문자열을 돌려준다.
   function externalize(c, value, st) {
     var found = [], m; IMG_RE.lastIndex = 0;
-    while ((m = IMG_RE.exec(value))) found.push({ full: m[0], type: m[1], b64: m[2] });
+    while ((m = IMG_RE.exec(value))) if (!isToken(value, m.index + m[0].length)) found.push({ full: m[0], type: m[1], b64: m[2] });
     if (!found.length) return Promise.resolve(value);
     st.uploaded = st.uploaded || {};
     var map = {};
@@ -123,20 +128,46 @@
             .then(function () { st.uploaded[path] = 1; });
         });
       });
-    }, Promise.resolve()).then(function () { return value.replace(IMG_RE, function (full) { return map[full] || full; }); });
+    }, Promise.resolve()).then(function () { return value.replace(IMG_RE, function (full, type, b64, at) { return !isToken(value, at + full.length) && map[full] || full; }); });
   }
-  var kvImgSt = { uploaded: {} };   // 할 일(kv) 그림: 이번 실행 중 이미 올린 파일
+  // 떼어 둔 그림의 표시("…#k.키")인지. 그 앞의 투명 그림을 진짜 그림으로 알고 올리지 않게 한다.
+  function isToken(s, end) { return s.substr(end, 3) === "#k."; }
+  // 클라우드로 보낼 글: 떼어 둔 그림 표시를 파일 참조로 바꾼다. 한 번 올린 그림은 st.pics에 적어 두고 다시 읽지 않는다.
+  function outward(c, value, st) {
+    st.pics = st.pics || {};
+    return Store.expand(value, function (k) {
+      if (st.pics[k]) return Promise.resolve(st.pics[k]);
+      return Store.load(k).then(function (v) { return v && externalize(c, v, st); }).then(function (v) { if (v && v.length < 4000) st.pics[k] = v; return v; });
+    }).then(function (v) { return externalize(c, v, st); });
+  }
+  // 클라우드에서 받은 글: 참조를 그림으로 되돌리고, 작품이면 그림을 다시 떼어 표시로 바꾼다.
+  function inward(c, key, value, st) {
+    var paths = {}, m; REF_RE.lastIndex = 0;
+    while ((m = REF_RE.exec(value))) paths[m[1]] = 1;
+    return knownImages(c, Store.getItem(key), paths, st).then(function (known) { return internalize(c, value, st, known); }).then(function (v) {
+      if (key.indexOf("epicrew_project.") !== 0) return v;
+      try { return JSON.stringify(Store.slim(JSON.parse(v))); } catch (_) { return v; }
+    });
+  }
+  var kvImgSt = {};   // 할 일(kv) 그림: 이번 실행 중 이미 올린 파일
   var REF_RE = /epicrew-img:([A-Za-z0-9_\-]+\/[A-Za-z0-9]+\.[a-z0-9]+)/g;
-  // 이 브라우저에 이미 있는 그림: 예전 값 속 그림의 Storage 경로(내용 해시) → 그림 데이터.
-  // 작품 하나가 조금 바뀌어도 그림 수십 장을 다시 받지 않도록, 같은 그림은 여기서 꺼내 쓴다.
-  function knownImages(c, oldValue) {
-    var known = {};
-    if (!oldValue || oldValue.indexOf("data:") < 0) return Promise.resolve(known);
-    var found = {}, m; IMG_RE.lastIndex = 0;
-    while ((m = IMG_RE.exec(oldValue))) found[m[0]] = m[1];
-    return Object.keys(found).reduce(function (p, full) {
-      return p.then(function () { return hashText(full).then(function (h) { known[c.user_id + "/" + h + "." + extFor(found[full])] = full; }); });
-    }, Promise.resolve()).then(function () { return known; }, function () { return known; });
+  // 이 브라우저에 이미 있는 그림: Storage 경로(내용 해시) → 그림 데이터. want = 필요한 경로들.
+  // 작품 하나가 조금 바뀌어도 그림 수십 장을 다시 받지 않도록, 예전 값(oldValue)과 올린 기록(st.pics)에 있는 그림은 여기서 꺼내 쓴다.
+  function knownImages(c, oldValue, want, st) {
+    var known = {}, pics = st.pics || {}, first = [], rest = {};
+    function left() { return Object.keys(want).some(function (p) { return !known[p]; }); }
+    function look(text) {
+      var m, seen = {}; IMG_RE.lastIndex = 0;
+      while ((m = IMG_RE.exec(text || ""))) if (!isToken(text, m.index + m[0].length)) seen[m[0]] = m[1];
+      return Promise.all(Object.keys(seen).map(function (full) {
+        return hashText(full).then(function (h) { var p = c.user_id + "/" + h + "." + extFor(seen[full]); if (want[p]) known[p] = full; });
+      }));
+    }
+    (String(oldValue || "").match(/epicrew_pic\.[0-9a-z-]+/g) || []).forEach(function (k) { if (!pics[k]) rest[k] = 1; });
+    Object.keys(pics).forEach(function (k) { REF_RE.lastIndex = 0; var m; while ((m = REF_RE.exec(pics[k]))) if (want[m[1]]) { first.push(k); break; } });
+    return look(oldValue).then(function () {
+      return first.concat(Object.keys(rest)).reduce(function (p, k) { return p.then(function () { return left() ? Store.load(k).then(look) : null; }); }, Promise.resolve());
+    }).then(function () { return known; }, function () { return known; });
   }
   function internalize(c, value, st, known) {
     var paths = {}, m; REF_RE.lastIndex = 0;
@@ -150,7 +181,11 @@
         .then(function (r) { return r.blob(); })
         .then(function (b) { return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { res(""); }; fr.readAsDataURL(b); }); })
         .then(function (d) { if (d) { map[p] = d; st.uploaded = st.uploaded || {}; st.uploaded[p] = 1; } })
-        .catch(function (e) { console.warn("[Cloud] 이미지 받기 실패", p, e); });
+        .catch(function (e) {
+          // 파일이 정말 없으면(404) 빈 칸으로 둔다. 연결 문제면 멈춘다: 그림이 빠진 작품을 받은 것으로 치면 다음에 클라우드까지 덮어쓴다.
+          if (e.status !== 404 && e.status !== 400) throw e;
+          console.warn("[Cloud] 이미지 받기 실패", p, e);
+        });
     })).then(function () { return value.replace(REF_RE, function (full, p) { return map[p] || ""; }); });
   }
 
@@ -185,11 +220,10 @@
     st.remoteAt = st.remoteAt || {};
     return keys.reduce(function (p, k) {
       return p.then(function () {
-        var v = Store.getItem(k); if (v == null) return;
-        var at = Store.modTime(k) || Date.now();
-        return externalize(c, v, st).then(function (cv) {
-          var iso = new Date(at).toISOString();
-          return upsert(c, [{ user_id: c.user_id, key: k, value: cv, updated_at: iso }]).then(function () { st.remoteAt[k] = ms(iso); });
+        var iso = new Date(Store.modTime(k) || Date.now()).toISOString();
+        return Store.load(k).then(function (v) {
+          if (v == null) return;
+          return outward(c, v, st).then(function (cv) { return upsert(c, [{ user_id: c.user_id, key: k, value: cv, updated_at: iso }]); }).then(function () { st.remoteAt[k] = ms(iso); });
         });
       });
     }, Promise.resolve());
@@ -203,11 +237,24 @@
     st.remoteAt = st.remoteAt || {};
     return remoteValues(c, keys).then(function (rows) {
       return rows.reduce(function (p, r) {
-        return p.then(function () { return knownImages(c, Store.getItem(r.key)); })
-          .then(function (known) { return internalize(c, r.value || "", st, known); })
+        return p.then(function () { return inward(c, r.key, r.value || "", st); })
           .then(function (v) { Store.rawSet(r.key, v); Store.setModTime(r.key, ms(r.updated_at)); st.remoteAt[r.key] = ms(r.updated_at); });
       }, Promise.resolve()).then(function () { Store.flush(); return rows.length; });
     });
+  }
+
+  // 클라우드에만 있는 파일 하나를 지금 받는다(Store.load가 부른다). 받은 것은 이 브라우저에 남긴다.
+  var fetching = {};
+  function fetchFile(k) {
+    return fetching[k] || (fetching[k] = session().then(function (c) {
+      return remoteValues(c, [k]).then(function (rows) {
+        if (!rows.length) return null;
+        return internalize(c, rows[0].value || "", {}).then(function (v) {
+          if (v) { Store.rawSet(k, v); Store.setModTime(k, ms(rows[0].updated_at)); Store.flush(); }
+          return v || null;
+        });
+      });
+    }).then(function (v) { delete fetching[k]; return v; }, function (e) { delete fetching[k]; throw e; }));
   }
 
   /* 한 번 맞추기. allowPull=false면(앱 실행 중) 내려받을 것이 있어도 적용하지 않고 목록만 돌려준다. */
@@ -227,10 +274,12 @@
       if (!st.uid || st.uid !== c.user_id) { var e = new Error("FIRST_SYNC"); e.remoteCount = (rows || []).length; throw e; }
       st.remoteAt = st.remoteAt || {};
       var remote = {}; (rows || []).forEach(function (r) { remote[r.key] = ms(r.updated_at); });
-      var local = Store.keys().filter(syncable), push = [], pull = [];
+      var local = Store.keys().filter(syncable), here = {}, push = [], pull = [], files = [];
       local.forEach(function (k) {
         var localAt = localTime(k), seen = st.remoteAt[k] || 0, rAt = remote[k];
+        here[k] = 1;
         if (rAt == null) { push.push(k); return; }
+        if (isFile(k)) { st.remoteAt[k] = rAt; return; }   // 같은 이름이면 내용도 같다
         var localChanged = localAt > seen, remoteChanged = rAt !== seen;
         if (remoteChanged && (!localChanged || rAt >= localAt)) pull.push(k);
         else if (localChanged && (!remoteChanged || localAt > rAt)) push.push(k);
@@ -238,10 +287,11 @@
       // 이 브라우저에서 지운 데이터(작품 삭제 등)는 클라우드에서도 지운다. 클라우드 쪽이 더 최근에 바뀌었으면 다시 받는다.
       var del = [];
       Object.keys(remote).forEach(function (k) {
-        if (!syncable(k) || Store.getItem(k) != null) return;
+        if (!syncable(k) || here[k]) return;
         var goneAt = localTime(k);
-        if (goneAt && goneAt > remote[k]) del.push(k); else pull.push(k);
+        if (goneAt && goneAt > remote[k]) del.push(k); else (isFile(k) ? files : pull).push(k);
       });
+      Store.expectFiles(files, fetchFile);
       var p = Promise.resolve();
       if (pull.length) {
         if (opts.allowPull && (opts.force || opts.startup || !appStarted)) p = p.then(function () { return Store.takeSnapshot("클라우드에서 받기 전", { keys: pull }); }).then(function () { return pullKeys(c, pull, st); }).then(function (n) { result.pulled = n; result.pulledKeys = pull; });
@@ -250,6 +300,7 @@
       // 받을 것을 다 받았으면 알린다(앱 시작은 여기까지만 기다리고, 올리기·지우기는 앱이 열린 뒤 이어서 한다).
       return p.then(function () { if (opts.onPulled) try { opts.onPulled(result); } catch (_) {} return pushKeys(c, push, st); }).then(function () { result.pushed = push.length; return deleteKeys(c, del, st); });
     }).then(function () {
+      Object.keys(st.pics || {}).forEach(function (k) { if (!Store.has(k)) delete st.pics[k]; });
       st.lastSyncAt = Date.now(); saveState(st);
       setStatus(result.pending.length ? "pending" : "ok", result.pending.length ? "다른 기기에서 바뀐 내용이 있습니다." : "동기화 완료");
       if (result.pending.length) listeners.forEach(function (fn) { try { fn({ state: "remoteNewer", keys: result.pending }); } catch (_) {} });
@@ -266,12 +317,12 @@
     var c, st = { uid: null, remoteAt: {}, uploaded: {} };
     return session().then(function (s) { c = s; st.uid = c.user_id; return remoteList(c); }).then(function (rows) {
       if (direction === "down") {
-        var keys = (rows || []).map(function (r) { return r.key; }).filter(syncable);
+        var keys = (rows || []).map(function (r) { return r.key; }).filter(function (k) { return syncable(k) && !isFile(k); });   // 파일은 필요할 때 받는다
         return Store.takeSnapshot("클라우드에서 받기 전").then(function () {
           return remoteValues(c, keys).then(function (vals) {
             var data = {}, times = {};
-            return vals.reduce(function (p, r) { return p.then(function () { return internalize(c, r.value || "", st).then(function (v) { data[r.key] = v; times[r.key] = ms(r.updated_at); }); }); }, Promise.resolve())
-              .then(function () { return Store.replaceAll(data, Store.SCHEMA_VERSION, "클라우드에서 받기 전"); })
+            return vals.reduce(function (p, r) { return p.then(function () { return inward(c, r.key, r.value || "", st).then(function (v) { data[r.key] = v; times[r.key] = ms(r.updated_at); }); }); }, Promise.resolve())
+              .then(function () { return Store.replaceAll(data, Store.SCHEMA_VERSION, "클라우드에서 받기 전", { keepMedia: true }); })
               .then(function () { Object.keys(times).forEach(function (k) { Store.setModTime(k, times[k]); st.remoteAt[k] = times[k]; }); });
           });
         });
@@ -280,7 +331,7 @@
     }).then(function () {
       st.lastSyncAt = Date.now(); saveState(st); Store.flush();
       setStatus("ok", "동기화 완료"); running = false; return { direction: direction };
-    }, function (e) { running = false; setStatus("error", e.message); throw e; });
+    }, function (e) { running = false; Store.unlock(); setStatus("error", e.message); throw e; });   // 다 받기 전에는 아무것도 바꾸지 않으므로 그대로 이어서 쓰면 된다
   }
 
   function schedule(delay) { clearTimeout(timer); timer = setTimeout(function () { sync({ allowPull: !appStarted }).catch(function () {}); }, delay == null ? 8000 : delay); }
@@ -326,7 +377,7 @@
     },
     kvPut: function (key, value) {
       return session().then(function (c) {
-        return externalize(c, value, kvImgSt).then(function (v) { return upsert(c, [{ user_id: c.user_id, key: key, value: v, updated_at: new Date().toISOString() }]); });
+        return outward(c, value, kvImgSt).then(function (v) { return upsert(c, [{ user_id: c.user_id, key: key, value: v, updated_at: new Date().toISOString() }]); });
       });
     },
     kvDelete: function (key) {

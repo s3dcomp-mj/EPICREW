@@ -126,7 +126,7 @@
     if(document.getElementById("theme-light-gen"))return;
     var out=[];
     for(var i=0;i<document.styleSheets.length;i++){var sh=document.styleSheets[i];
-      if(!sh.href||sh.href.indexOf("/css/style.css")<0)continue;
+      if(!sh.href||!/\/css\/(style|frame)\.css/.test(sh.href))continue;
       try{ walk(sh.cssRules,out); }catch(e){ return; }
     }
     if(!out.length)return;
