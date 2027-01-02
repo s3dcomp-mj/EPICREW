@@ -231,7 +231,7 @@
         if (res && res.pending && res.pending.length) { cwMsg("새 내용을 불러오는 중…", "busy"); saveNow(); return C.applyRemote(); }
         closeWelcome(); toast("로그인했어요. 클라우드와 연결되었습니다.");
       })
-      .catch(function (e) { cwMsg("연결하지 못했어요: " + e.message, "err"); })
+      .catch(function (e) { C.signOut(); $("#cw-pw").value = pw; cwMsg("연결하지 못했어요: " + e.message + " 다시 눌러 주세요.", "err"); })   // 로그인한 채로 두면 다음에 이 창이 뜨지 않고 작품이 없는 것처럼 보인다
       .then(done, done);
   }
   if (cw && C) {

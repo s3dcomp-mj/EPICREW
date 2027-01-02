@@ -331,7 +331,7 @@
     }).then(function () {
       st.lastSyncAt = Date.now(); saveState(st); Store.flush();
       setStatus("ok", "동기화 완료"); running = false; return { direction: direction };
-    }, function (e) { running = false; setStatus("error", e.message); throw e; });
+    }, function (e) { running = false; Store.unlock(); setStatus("error", e.message); throw e; });   // 다 받기 전에는 아무것도 바꾸지 않으므로 그대로 이어서 쓰면 된다
   }
 
   function schedule(delay) { clearTimeout(timer); timer = setTimeout(function () { sync({ allowPull: !appStarted }).catch(function () {}); }, delay == null ? 8000 : delay); }

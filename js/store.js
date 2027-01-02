@@ -478,6 +478,7 @@
     onChange: function (fn) { listeners.push(fn); },
     // 가져오기·복원 직후 새로고침할 때, 화면에 남은 옛 데이터가 다시 저장되지 않도록 잠근다.
     lock: function () { locked = true; },
+    unlock: function () { locked = false; },
     exportBackup: exportBackup, importBackup: importBackup, validateBackup: validateBackup, replaceAll: replaceAll,
     listSnapshots: listSnapshots, takeSnapshot: takeSnapshot, restoreSnapshot: restoreSnapshot,
     // 브라우저가 저장소를 함부로 지우지 않도록 요청(가능한 브라우저에서만).
