@@ -5,7 +5,7 @@
 html[data-theme=light]{--todo:#e4e4df;--todo-card:#f6f6f3;--todo-in:#d6d6d0;--on:#cbcbc6;--cur:#b3b3ad;--fill:#dcdcd8;}
 body.line-on{--line-h:69px;} body.no-side{--L:var(--R);} body.no-side #fside{display:none!important;}
 .ni{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
-#topbar,#p-tree,.workspace>.gutter[data-g="1"],#p-scenes .fold,#p-scenes .picon,#p-scenes .collabel,#scn-next,#cutdim,#aipanel .collabel,#sw .sb-controls,#sw .sb-top,#btn-analyze,#p-scenario .phead,#ctask-pill,#sw-treegut,.ovl-treegut,#pp-resize{display:none!important;}
+#cutdim{display:none!important;}
 body:not(.tl-full) #tl{display:block!important;visibility:hidden;pointer-events:none;left:-9999px;right:auto;width:900px;}
 
 /* 버튼: 흰 버튼(go)은 화면에 하나 */
@@ -73,8 +73,9 @@ body[data-view=g3] #mpage{top:var(--top)!important;}
 #planpage .pp-panel{margin:0;border-radius:0;}
 /* 스토리: 왼쪽 시나리오(글 도구 줄 포함), 오른쪽 장면 카드. 지금 앱과 같은 배치(2026-12-30 사용자 요청). 경계선을 끌면 폭이 바뀐다 */
 #workspace{display:flex!important;}
-#workspace>:is(#p-scenario,#p-scenes){flex-grow:1!important;flex-shrink:1!important;min-width:0;height:auto!important;margin:0!important;border:0!important;border-radius:0!important;background:var(--bg)!important;transition:none;}
-#workspace>.gutter[data-g="2"]{display:block!important;margin:0!important;} #workspace>.gutter[data-g="2"]::before{content:"";position:absolute;inset:0 auto 0 50%;width:1px;background:var(--line);}
+#workspace>:is(#p-scenario,#p-scenes){flex:calc(var(--wsl,.5)*100) 1 0;min-width:min(220px,48%);height:auto!important;margin:0!important;border:0!important;border-radius:0!important;background:var(--bg)!important;transition:none;}
+#workspace>#p-scenes{flex-grow:calc(100 - var(--wsl,.5)*100);}
+#workspace>#ws-gut{display:block!important;margin:0!important;} #workspace>#ws-gut::before{content:"";position:absolute;inset:0 auto 0 50%;width:1px;background:var(--line);}
 #p-scenario .editor-toolbar{padding-left:24px;border-top:1px solid var(--line);}
 #editor{padding:8px clamp(56px,7.5cqw,120px) 42vh!important;}
 /* 오른쪽: 할 일. 닫으면 자리를 차지하지 않는다 */
@@ -107,8 +108,8 @@ body.ct-dragging #ai-pane-todo::after{border-radius:14px;inset:6px 8px 8px;}
 #side-gut::after{content:"";position:absolute;top:50%;left:50%;width:4px;transform:translate(-50%,-50%);border-radius:3px;}
 /* 폭·높이 조절선: 올리거나 끄는 동안 긴 선과 가운데 짧은 손잡이가 흰색으로(2026-12-31 사용자 요청. 라이트 모드는 검은색). 새 조절선도 여기에 넣을 것 */
 #ai-gut::before,#side-gut::before{content:"";position:absolute;inset:0 auto 0 4px;width:2px;}
-:is(#ai-gut,#side-gut,#workspace>.gutter[data-g="2"]):is(:hover,.active,:focus-visible)::before{background:var(--text);} :is(#ai-gut,#side-gut,#workspace>.gutter[data-g="2"]):is(:hover,.active,:focus-visible)::after{background:var(--text);height:56px;}
-#workspace>.gutter[data-g="2"]:is(:hover,.active,:focus-visible)::before{width:2px;margin-left:-1px;} body.col-drag,body.col-drag *{cursor:col-resize!important;}
+:is(#ai-gut,#side-gut,#workspace>#ws-gut):is(:hover,.active,:focus-visible)::before{background:var(--text);} :is(#ai-gut,#side-gut,#workspace>#ws-gut):is(:hover,.active,:focus-visible)::after{background:var(--text);height:56px;}
+#workspace>#ws-gut:is(:hover,.active,:focus-visible)::before{width:2px;margin-left:-1px;} body.col-drag,body.col-drag *{cursor:col-resize!important;}
 .tl-hrz:hover::after{background:var(--text)!important;} body.tl-full .tl-lrz::before{content:"";position:absolute;inset:0 auto 0 5px;width:1px;} body.tl-full .tl-rz::before{content:"";position:absolute;inset:5px 0 auto 0;height:1px;} body.tl-full :is(.tl-lrz,.tl-rz):hover::before,body.tl-full :is(.tl-lrz,.tl-rz):hover::after,body.tl-full.tl-lresizing .tl-lrz::before,body.tl-full.tl-lresizing .tl-lrz::after,body.tl-full.tl-resizing .tl-rz::before,body.tl-full.tl-resizing .tl-rz::after{background:var(--text);}
 body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 
@@ -180,7 +181,7 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
   #cutpanel .cp-b,.nbig,#cutpanel.two .cp-b{grid-template-columns:minmax(0,1fr)!important;gap:18px!important;} #cutpanel .cp-b,.npage,.vs-list,#sb-grid:not(.list){padding-left:14px!important;padding-right:14px!important;} #nline{padding:9px 14px;}
   #ai-gut{display:none;} #side-gut{display:none!important;} body.todo-on #aipanel{top:auto!important;left:0!important;width:auto!important;height:66vh;padding:0;z-index:200;} #aipanel .ai-shell{border-left:0;border-top:1px solid var(--line);}
 }
-@media(max-width:900px){body.no-side{--top:96px;} #nrail{display:none!important;} #nmenu .nw{display:block;} #editor{padding-left:22px!important;padding-right:22px!important;} #vtabs>div+div{margin-left:7px;padding-left:8px;} #vtabs button{padding:0 9px;} #vtabs button+button{margin-left:13px;} #vtabs button+button::before{left:-10px;} #p-scenes,#workspace>.gutter[data-g]{display:none!important;}}
+@media(max-width:900px){body.no-side{--top:96px;} #nrail{display:none!important;} #nmenu .nw{display:block;} #editor{padding-left:22px!important;padding-right:22px!important;} #vtabs>div+div{margin-left:7px;padding-left:8px;} #vtabs button{padding:0 9px;} #vtabs button+button{margin-left:13px;} #vtabs button+button::before{left:-10px;} #p-scenes,#workspace>#ws-gut{display:none!important;}}
 @media(prefers-reduced-motion:reduce){.nspin{animation:none;}}
 .vs-im:has(.vd-none){border:1px dashed var(--on);background:none;} #nline-play .vd-none{display:grid;place-items:center;} #cutpanel.two .cam-row{margin-top:12px;}
 .sb-card.ct-mark{outline:0;animation:none;} .sb-card.ct-mark .sb-thumb{outline:2px dashed var(--claude-mark);outline-offset:-2px;} .sb-card.ct-mark.work .sb-thumb{outline-style:solid;}
@@ -193,7 +194,6 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 .trial-in h2{margin:0 0 4px;font-size:16px;font-weight:400;} .trial-in p{margin:0 0 10px;color:var(--muted);}
 .trial-in label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;} .trial-in input{margin-top:4px;}
 .trial-in small{display:block;font-size:13px;color:var(--muted);} .trial-in>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
-#workspace>.panel.active-pane::after{display:none!important;}
 html[data-theme=light] #aipanel .td-tabs button.on{background:var(--todo-card);} html[data-theme=light] .sb-card.ct-mark{outline:0!important;}
 
 /* 라이브러리: 화면 위에 뜨는 창. 왼쪽 메뉴와 가운데 화면은 그대로. 옮기기 전 자리는 아이콘 줄 바로 옆, 장면 목록 위에 겹쳐 세로로 길게(2026-12-31 사용자 요청: 컷을 가리지 않게) */

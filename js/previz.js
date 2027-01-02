@@ -146,7 +146,7 @@
       floor.visible=!G.some(([it,g])=>g.box.min.y*(it.s||1)+(it.y||0)<-.1); floor.position.y=G.length?-.02:0; grid.visible=!G.length; const far=Math.max(25,...G.map(([it,g])=>g.box.getSize(new T.Vector3()).length()*(it.s||1)*1.2)); S.fog.near=far; S.fog.far=far*2.8;
     }
     // 카메라 모양·보는 곳·고른 것 표시
-    const camG=new T.Group(), dark=new T.MeshStandardMaterial({color:"#f0f0f0",roughness:.5}); const cb=mesh(new T.BoxGeometry(.26,.26,.42),dark,camG,0,0,-.12), cl=mesh(new T.CylinderGeometry(.09,.12,.18,16),new T.MeshStandardMaterial({color:"#2a2a2a"}),camG,0,0,.16); cl.rotation.x=Math.PI/2; const hit=mesh(new T.SphereGeometry(.42,8,8),new T.MeshBasicMaterial({visible:false}),camG); [cb,cl].forEach(o=>o.castShadow=false); H.add(only(camG));
+    const camG=new T.Group(), dark=new T.MeshStandardMaterial({color:"#f0f0f0",roughness:.5}); const cb=mesh(new T.BoxGeometry(.26,.26,.42),dark,camG,0,0,-.12), cl=mesh(new T.CylinderGeometry(.09,.12,.18,16),new T.MeshStandardMaterial({color:"#2a2a2a"}),camG,0,0,.16); cl.rotation.x=Math.PI/2; mesh(new T.SphereGeometry(.42,8,8),new T.MeshBasicMaterial({visible:false}),camG); [cb,cl].forEach(o=>o.castShadow=false); H.add(only(camG));
     const line=(c,dash)=>{ const l=new T[dash?"Line":"LineSegments"](new T.BufferGeometry(),dash?new T.LineDashedMaterial({color:c,dashSize:.16,gapSize:.11}):new T.LineBasicMaterial({color:c})); l.frustumCulled=false; H.add(only(l)); return l; };
     const put=(l,a)=>{ l.geometry.setAttribute("position",new T.Float32BufferAttribute(a,3)); l.geometry.attributes.position.needsUpdate=true; if(l.computeLineDistances&&l.material.isLineDashedMaterial)l.computeLineDistances(); };
     const frus=line("#e8e8e8"), aim=line("#e8e8e8",true), camPath=line("#c96236",true), paths=new Map();

@@ -46,23 +46,6 @@
     </div>
   </div>
 
-  <div id="ideapop">
-    <div class="ideapop-panel">
-      <div class="ideapop-head">
-        <span class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18 14l.7 1.9L20.5 16l-1.8.6L18 18.5l-.7-1.9L15.5 16l1.8-.6z"/></svg></span>
-        <div class="idea-title">아이디어 스튜디오<small>함께 이야기를 다듬고 로그라인까지.</small></div>
-        <span class="grow"></span>
-        <button class="ideapop-close" id="ideapop-close" aria-label="닫기">✕</button>
-      </div>
-      <div class="idea-log" id="idea-log"></div>
-      <div class="idea-input">
-        <textarea class="idea-ta" id="idea-ta" placeholder="메시지 보내기" rows="1"></textarea>
-        <button class="idea-send" id="idea-send" aria-label="보내기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>
-      </div>
-      <button class="idea-start" id="idea-start">✦ 이 아이디어로 시작하기</button>
-    </div>
-  </div>
-
   <div id="skilljob">
     <div class="sj-panel">
       <div class="sj-head" id="sj-head">콘티 덱 만드는 중…</div>
@@ -95,9 +78,7 @@
       <div class="tt-field"><label>작품 유형 <span class="pi-hint" id="pi-format-tree"></span></label><select id="pi-format" class="pi-sel"></select></div>
       <div class="pi-grid">
         <div class="tt-field"><label>장르</label><input type="text" id="pi-genre" placeholder="예: 드라마 · 멜로" autocomplete="off"></div>
-        <div class="tt-field gone"><label>러닝타임</label><input type="text" id="pi-runtime" placeholder="예: 14분 30초" autocomplete="off"></div>
         <div class="tt-field"><label>화면비</label><select id="pi-aspect"></select></div>
-        <div class="tt-field gone"><label>해상도</label><input type="text" id="pi-res" list="sf-res" placeholder="예: 3840×2160" autocomplete="off"></div>
       </div>
       <div class="tt-foot">
         <button class="tt-btn danger" id="pi-delete">작품 삭제</button>
@@ -140,57 +121,9 @@
     </div>
   </div>
 
-  <div class="topbar" id="topbar">
-    <div class="topbar-row">
-      <div class="top-titlewrap">
-        <span class="top-title tb-crumb" id="top-title" data-tb="proj" title="대시보드로">프로젝트</span>
-        <span class="tt-sep" id="tt-sep1" hidden>&rsaquo;</span>
-        <span class="tb-crumb" id="tb-scn" data-tb="scn" hidden></span>
-        <span class="tb-crumb tt-dd" id="tb-scn-dd" data-tb="scn" aria-hidden="true" hidden>▾</span>
-        <span class="tt-sep" id="tt-sep2" hidden>&rsaquo;</span>
-        <span class="tt-scene tb-crumb" id="tt-scene" data-tb="scene" hidden></span>
-        <span class="tb-crumb tt-dd" id="tt-dd" data-tb="scene" aria-hidden="true" hidden>▾</span>
-      </div>
-      <div class="spacer"></div>
-      <div class="ai-fab-wrap">
-        <button class="ai-fab" id="ask-claude" style="display:none" aria-label="클로드 AI 채팅" title="클로드 AI 채팅"><svg class="claude-mark" viewBox="0 0 24 24" width="20" height="20"><g fill="currentColor"><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(0 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(30 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(60 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(90 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(120 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(150 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(180 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(210 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(240 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(270 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(300 12 12)"/><path d="M12 2 L12.95 8.7 L11.05 8.7 Z" transform="rotate(330 12 12)"/></g></svg></button>
-      </div>
-    </div>
-  </div>
-
   <div class="workspace" id="workspace">
 
-    <section class="panel" id="p-tree">
-      <div class="phead">
-        <button class="fold" data-panel="tree" data-side="left" aria-label="패널 접기">‹</button>
-      </div>
-      <div class="collabel">구조</div>
-      <!-- 1차 메뉴: 아이콘만. 이름은 마우스를 올리면 보인다(aria-label). 옆 목록은 #fside(renderTree) -->
-      <div class="tree-rail" id="tree-rail">
-        <button class="trail-ic" data-rail="plan" aria-label="기획"></button>
-        <button class="trail-ic" data-rail="files" aria-label="라이브러리"></button>
-        <button class="trail-ic" data-rail="trash" aria-label="휴지통"></button>
-        <div class="trail-end" id="trail-end">
-          <button class="trail-ic adv" data-rail="aichat" aria-label="AI 채팅"></button>
-          <button class="trail-ic" data-rail="home" aria-label="프로젝트 목록"></button>
-          <button class="trail-ic" data-rail="settings" aria-label="설정"></button>
-        </div>
-      </div>
-    </section>
-
-    <div class="gutter" data-g="1" role="separator" aria-orientation="vertical" tabindex="0" aria-label="구조/스토리 너비 조절"></div>
-
     <section class="panel" id="p-scenario">
-      <div class="phead">
-        <span class="t" id="scn-title"></span>
-        <span class="grow"></span>
-        <button class="iconbtn" id="btn-expand" title="확대" style="color:#fff">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M21 9V3h-6M3 15v6h6M15 21h6v-6"/></svg>
-        </button>
-        <button class="fold" data-panel="scenario" data-side="left" aria-label="패널 접기">‹</button>
-        <span class="picon" data-panel="scenario" data-side="left">📝</span>
-      </div>
-      <div class="collabel">스토리</div>
       <div class="editor-toolbar" id="editor-toolbar">
         <div class="tgrp">
           <button class="etool" id="ed-dec" title="글자 작게">A−</button>
@@ -229,10 +162,9 @@ S#1. 장소 / 시간
         </div>
       </div>
       <input type="file" id="file-load" accept="application/json,.json,.txt" style="display:none">
-      <button class="fab" id="btn-analyze"><span class="fab-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h9"/><path d="M17.5 16.5l1.6 1.6 3-3.2"/></svg></span><span class="fab-lbl">장면으로 나누기</span></button>
     </section>
 
-    <div class="gutter" data-g="2" role="separator" aria-orientation="vertical" tabindex="0" aria-label="스토리/장면 너비 조절"></div>
+    <div class="gutter" id="ws-gut" role="separator" aria-orientation="vertical" tabindex="0" aria-label="스토리/장면 너비 조절"></div>
 
     <section class="panel" id="p-scenes">
       <div class="phead">
@@ -241,10 +173,7 @@ S#1. 장소 / 시간
         <span class="grow"></span>
         <div class="sb-viewtoggle" id="scn-view"><button data-scview="card" class="on" title="카드 보기"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3" width="11" height="4" rx="1"/><rect x="2.5" y="9" width="11" height="4" rx="1"/></svg></button>
           <button data-scview="list" title="목록 보기"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 4h9M5 8h9M5 12h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="2.4" cy="4" r="1" fill="currentColor"/><circle cx="2.4" cy="8" r="1" fill="currentColor"/><circle cx="2.4" cy="12" r="1" fill="currentColor"/></svg></button></div>
-        <button class="fold" data-panel="scenes" data-side="left" aria-label="패널 접기">‹</button>
-        <span class="picon" data-panel="scenes" data-side="left">🎬</span>
       </div>
-      <div class="collabel">장면 리스트 <span class="num" id="cl-scenes">0</span></div>
       <div class="pbody" id="scenes-body">
         <div class="empty">
           <div class="big">아직 분석된 장면이 없습니다</div>
@@ -267,7 +196,6 @@ S#1. 장소 / 시간
 
 
   <div id="planpage">
-    <div class="pp-resize" id="pp-resize"></div>
     <div class="pp-panel">
     <div class="pp-container">
       <div class="db-head">
@@ -285,24 +213,9 @@ S#1. 장소 / 시간
       </div>
       <div id="db-scenes"></div>
       <div id="pp-assets"></div>
-      <div class="pp-section gone">
-        <div class="pp-sec-title">프로젝트 정보</div>
-        <div class="pp-format"><span class="k">작품 유형</span><select id="pp-format"></select><span class="pp-format-tree" id="pp-format-tree"></span></div>
-        <div class="pp-info-grid">
-          <div class="pp-info-f"><span class="k">장르</span><input id="pp-genre" placeholder="예: 드라마 · 멜로" autocomplete="off"></div>
-          <div class="pp-info-f"><span class="k">러닝타임</span><input id="pp-runtime" placeholder="예: 14분 30초" autocomplete="off"></div>
-          <div class="pp-info-f"><span class="k">화면비</span><select id="pp-aspect" class="pp-aspect-sel"></select></div>
-          <div class="pp-info-f"><span class="k">해상도</span><input id="pp-res" list="sf-res" placeholder="예: 3840×2160 (4K UHD)" autocomplete="off"></div>
-        </div>
-      </div>
       <div class="db-look">
         <div class="db-h">룩 가이드</div>
         <div class="pp-look" id="pp-look"></div>
-      </div>
-      <div class="pp-section gone">
-        <div class="pp-sec-title">등장인물</div>
-        <div class="pp-cast-grid" id="pp-cast"></div>
-        <input type="file" id="pp-char-file" accept="image/*" hidden>
       </div>
       <div class="pp-section">
         <div class="db-h">내보낸 파일</div>
@@ -332,22 +245,9 @@ S#1. 장소 / 시간
   <div id="mpage"></div>
 
   <div id="sw">
-    <datalist id="sf-aspect"><option value="2.39:1 (시네마스코프)"></option><option value="1.85:1"></option><option value="16:9"></option><option value="9:16 (세로)"></option><option value="4:3"></option><option value="1:1"></option><option value="21:9"></option></datalist>
     <datalist id="sf-res"><option value="3840×2160 (4K UHD)"></option><option value="4096×2160 (DCI 4K)"></option><option value="1920×1080 (FHD)"></option><option value="1080×1920 (세로 FHD)"></option><option value="1280×720 (HD)"></option></datalist>
     <div class="sw-body sb-mode">
       <div class="sb-panel">
-      <div class="sb-top">
-        <div class="sw-stepper gone" id="sw-stepper"><button class="sw-step" data-stage="storyboard"><span class="dot">1</span><span class="lb">콘티</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="image"><span class="dot">2</span><span class="lb">이미지</span></button><span class="sw-steparrow">→</span><button class="sw-step" data-stage="video"><span class="dot">3</span><span class="lb">영상</span></button></div>
-      </div>
-      <div class="sb-controls">
-        <div class="sb-actions" id="sb-actions"></div>
-        <span class="grow"></span>
-        <div class="sb-viewtoggle" id="sb-viewtoggle">
-          <button data-sbview="card" class="on" title="카드 보기"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3" width="11" height="4" rx="1"/><rect x="2.5" y="9" width="11" height="4" rx="1"/></svg></button>
-          <button data-sbview="list" title="리스트 보기"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M5 4h9M5 8h9M5 12h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="2.4" cy="4" r="1" fill="currentColor"/><circle cx="2.4" cy="8" r="1" fill="currentColor"/><circle cx="2.4" cy="12" r="1" fill="currentColor"/></svg></button><button class="gone" data-sbview="cuts" title="컷 리스트 보기"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2.3" width="12" height="5" rx="1"/><path d="M4.2 4.8h3.4"/><rect x="2" y="8.9" width="12" height="5" rx="1"/><path d="M4.2 11.4h3.4"/></svg></button>
-        </div>
-        <button class="sb-topbtn accent" id="sw-export">덱 내보내기</button>
-      </div>
       <div class="sb-grid" id="sb-grid"></div>
       <div id="sbup">
         <div class="tt-panel sbup-panel">
@@ -482,39 +382,12 @@ S#1. 장소 / 시간
   </div>
 
   <div id="castpage">
-    <div class="cst-top">
-      <span class="cst-kind">인물</span>
-      <div class="cst-tabs">
-        <button class="cst-tab" data-castview="casting">캐릭터 생성</button>
-        <button class="cst-tab" data-castview="board">캐릭터 보드</button>
-        <button class="cst-tab" data-castview="rel">관계도</button>
-      </div>
-      <span class="grow"></span>
-      <button class="cst-close" id="cst-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg> 닫기</button>
-    </div>
     <div class="cst-view" id="cst-view"></div>
-    <input type="file" id="cst-file" accept="image/*" multiple style="display:none">
-  </div>
-
-  <div id="locpage">
-    <div class="cst-top">
-      <span class="cst-kind">장소</span>
-      <div class="cst-tabs">
-        <button class="cst-tab" data-locview="gen">장소 생성</button>
-        <button class="cst-tab" data-locview="board">장소 보드</button>
-      </div>
-      <span class="grow"></span>
-      <button class="cst-close" id="loc-close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg> 닫기</button>
-    </div>
-    <div class="cst-view" id="loc-view"></div>
   </div>
 
   <aside id="aipanel">
     <div id="ai-gut" title="끌어서 폭 바꾸기"></div>
     <div class="ai-shell">
-    <div class="ai-rail">
-      <button class="fold" id="ai-expand" title="AI 어시스턴트 펼치기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-    </div>
     <div class="ai-full">
       <!-- 윗줄 하나: 탭 · 거르기(꺾쇠) · 모델(고급) · 닫기 -->
       <div class="ai-tabs" id="ai-tabs">
@@ -581,7 +454,7 @@ S#1. 장소 / 시간
         <button class="tl-btn txt" id="tl-all" title="이 스토리의 장면을 모두 순서대로 올리기">모든 장면<span class="tl-lg">올리기</span></button>
         <button class="tl-btn txt" id="tl-clear" title="타임라인 비우기">비우기</button>
       </span>
-      <span class="tl-zoom" id="tl-zoom">
+      <span class="tl-zoom">
         <button class="tl-zb" id="tl-zout" title="축소 (Ctrl -)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
         <input type="range" id="tl-zr" min="0" max="100" step="1" title="타임라인 확대·축소 (Ctrl + 마우스 휠)">
         <button class="tl-zb" id="tl-zin" title="확대 (Ctrl +)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg></button>
@@ -612,28 +485,6 @@ S#1. 장소 / 시간
   </div>
 
 
-  <div id="scnfull">
-    <div class="sf-head">
-      <button class="sf-back" id="sf-back">‹ 돌아가기</button>
-      <span class="sf-title" id="sf-title">스토리</span>
-      <span class="grow"></span>
-      <div class="sf-tools">
-        <span class="para-label">테마</span>
-        <select id="ed-theme" class="ed-theme" title="스토리 에디터 테마">
-          <option value="dark">다크</option>
-          <option value="pc">PC통신</option>
-          <option value="letter">편지</option>
-        </select>
-        <span class="edivider"></span>
-        <button class="etool" id="sf-dec" title="글자 작게">A−</button>
-        <span class="esize" id="sf-size">14</span>
-        <button class="etool" id="sf-inc" title="글자 크게">A+</button>
-      </div>
-    </div>
-    <div class="sf-body">
-      <div id="sf-editor" spellcheck="false" aria-label="시나리오" data-ph="여기에 시나리오를 작성하세요."></div>
-    </div>
-  </div>
   <div id="cutopts">
     <div class="co-h" id="co-h">컷 생성 옵션</div>
     <div class="co-row"><label>컷 개수</label><input id="co-count" type="number" min="1" max="40" placeholder="자동"></div>
@@ -652,77 +503,10 @@ S#1. 장소 / 시간
   <div id="lightbox"><button class="lb-close" id="lb-close" aria-label="닫기">✕</button><div class="lb-main" id="lb-main"><div class="lb-view"><div class="lb-stage" id="lb-stage"></div><button class="fp-nav prev" id="lb-prev" title="이전 버전 (←)" hidden>‹</button><button class="fp-nav next" id="lb-next" title="다음 버전 (→)" hidden>›</button></div><div class="lb-strip" id="lb-strip" hidden></div></div><aside class="lb-info" id="lb-info" hidden></aside></div>
   <div id="confirm"><div class="cf-box"><div class="cf-msg" id="confirm-msg"></div><div class="cf-btns"><button class="cf-no" id="confirm-no">취소</button><button class="cf-ok" id="confirm-ok">계속</button></div></div></div>
   <div id="tip"></div>
-  <!-- Claude에게 맡기기: 할 일 목록 -->
-  <button id="ctask-pill" hidden title="Claude에게 맡긴 일"><span class="ct-dot"></span><span id="ctask-pill-t">Claude 할 일</span></button>
-  <div id="aichat">
-    <div class="ac-panel">
-      <div class="ac-rail">
-        <button class="ac-railbtn active" data-rail="friends" aria-label="친구" title="친구"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg></button>
-        <button class="ac-railbtn" data-rail="chats" aria-label="채팅" title="채팅"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-4 3.5V16H4z"/></svg></button>
-      </div>
-      <div class="ac-main">
-        <div class="ac-head" id="ac-head">
-          <button class="ac-back" id="ac-back" aria-label="뒤로" hidden>‹</button>
-          <span class="ic" id="ac-ic"></span>
-          <div class="ac-title" id="ac-title">친구</div>
-          <button class="ac-headadd" id="ac-headadd" aria-label="새 AI 친구" title="새 AI 친구"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.2"/><path d="M4.5 19a5.5 5.5 0 0 1 11 0"/><path d="M18.5 8.5v5M16 11h5"/></svg></button>
-          <span class="ac-opwrap" title="창 투명도"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg><input type="range" id="ac-oprange" min="30" max="100" value="100" aria-label="창 투명도"></span>
-          <button class="ac-close" id="ac-close" aria-label="닫기">✕</button>
-        </div>
-        <div class="ac-view ac-friends" id="ac-friends"></div>
-        <div class="ac-view ac-chats" id="ac-chats" hidden></div>
-        <div class="ac-view ac-chatview" id="ac-chatview" hidden>
-          <div class="idea-log" id="ac-log"></div>
-          <div class="ac-attach" id="ac-attach"></div>
-          <div class="ac-toolbar">
-            <button class="ac-cap" id="ac-cap" aria-label="화면 캡처"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.4-2h7.2L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg><span>화면 캡처</span></button>
-            <div class="ac-capmenu" id="ac-capmenu">
-              <div class="ac-capmenu-h">캡처할 패널</div>
-              <button data-cap="scenario">스토리</button>
-              <button data-cap="scenes">장면</button>
-              <div class="ac-capmenu-sep"></div>
-              <button data-cap="region">영역 직접 지정 ✦</button>
-            </div>
-          </div>
-          <div class="idea-input">
-            <textarea class="idea-ta" id="ac-ta" placeholder="메시지 보내기" rows="1"></textarea>
-            <button class="idea-send" id="ac-send" aria-label="보내기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>
-          </div>
-        </div>
-        <div class="ac-view ac-editor" id="ac-editor" hidden>
-          <div class="ac-erow">
-            <div class="ac-ef" style="flex:0 0 70px"><label>이모지</label><input id="ac-e-ic" maxlength="2" placeholder="🙂"></div>
-            <div class="ac-ef" style="flex:1;min-width:0"><label>이름</label><input id="ac-e-name" placeholder="예: 액션 연출 전문가"></div>
-          </div>
-          <div class="ac-ef"><label>한 줄 소개</label><input id="ac-e-tag" placeholder="이 친구를 한 줄로 소개해주세요"></div>
-          <div class="ac-ef"><label>말투·전문성 (이 AI가 어떻게 답하면 좋을지)</label><textarea id="ac-e-sys" placeholder="예: 박진감 있는 액션 장면 연출 전문가. 카메라 무빙과 합 위주로 짧고 구체적으로 제안."></textarea></div>
-          <div class="ac-ef"><label>색상</label><div class="ac-swatches" id="ac-e-sw"></div></div>
-          <label class="ac-echk"><input type="checkbox" id="ac-e-web"> 웹 검색으로 최신 정보·레퍼런스 찾기</label>
-          <div class="ac-ebtns">
-            <button class="ac-esave" id="ac-e-save">저장</button>
-            <button class="ac-ecancel" id="ac-e-cancel">취소</button>
-            <button class="ac-edel" id="ac-e-del" hidden>삭제</button>
-          </div>
-        </div>
-      </div>
-      <div class="ac-rz ac-rz-n" data-rz="n"></div>
-      <div class="ac-rz ac-rz-s" data-rz="s"></div>
-      <div class="ac-rz ac-rz-e" data-rz="e"></div>
-      <div class="ac-rz ac-rz-w" data-rz="w"></div>
-      <div class="ac-rz ac-rz-ne" data-rz="ne"></div>
-      <div class="ac-rz ac-rz-nw" data-rz="nw"></div>
-      <div class="ac-rz ac-rz-se" data-rz="se"></div>
-      <div class="ac-rz ac-rz-sw" data-rz="sw"></div>
-    </div>
-  </div>
-  <div id="ac-region">
-    <div class="ac-region-box" id="ac-region-box"></div>
-    <div class="ac-region-hint">드래그하여 캡처할 영역을 선택하세요 · ESC 취소</div>
-  </div>
   <div id="newepic">
     <div class="ne-box">
       <button class="ne-close" id="ne-close" aria-label="닫기">✕</button>
-      <div class="ne-step" id="ne-step2">
+      <div class="ne-step">
         <div class="ne-h">새 작품 만들기</div>
         <div class="ne-form">
           <div class="ne-field">

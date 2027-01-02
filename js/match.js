@@ -74,7 +74,7 @@
     }
     const prior=(c,mm)=>[(c[0]-1.55)/.45,c[1]/.2,Math.log(mm/40)/.45,c[0]<.25?(.25-c[0])*12:0,Math.abs(c[1])>1.1?(Math.abs(c[1])-1.1)*12:0], sum=a=>a.reduce((s,v)=>s+v*v,0);
     function one(i,cam,F,pose){ let best=null; const O=obs[i]; for(let d=-1;d<=3;d+=.25)for(let k=0;k<12;k++){ const m=[O.cx/F,d,k*Math.PI/6], out=[]; res(i,cam,F,m,pose,out); const s=sum(out); if(!best||s<best.s)best={s,m}; } return best; }
-    function fit(cam,men,poses,mm){ const F=mm/36, n=2+men.length*3; let v=[...cam,...[].concat(...men)], lam=.01; const un=v=>[v.slice(0,2),men.map((_,i)=>v.slice(2+i*3,5+i*3))];
+    function fit(cam,men,poses,mm){ const F=mm/36; let v=[...cam,...[].concat(...men)], lam=.01; const un=v=>[v.slice(0,2),men.map((_,i)=>v.slice(2+i*3,5+i*3))];
       const all=v=>{ const [c,M]=un(v), out=prior(c,mm); M.forEach((m,i)=>res(i,c,F,m,poses[i],out)); return out; }; let R=all(v), S=sum(R);
       for(let it=0;it<40;it++){ const J=v.map((x,j)=>{ const h=1e-4, w=v.slice(); w[j]+=h; return all(w).map((q,i)=>(q-R[i])/h); }), A=J.map(a=>J.map(b=>a.reduce((s,q,i)=>s+q*b[i],0))), g=J.map(a=>-a.reduce((s,q,i)=>s+q*R[i],0)); let ok=false, gain=0;
         for(let t=0;t<7;t++){ const dv=lin(A.map((a,i)=>a.map((q,j)=>i===j?q*(1+lam)+1e-9:q)),g), w=v.map((x,i)=>x+Math.max(-.5,Math.min(.5,dv[i]))), Q=all(w), s=sum(Q); if(s<S){ gain=S-s; v=w; R=Q; S=s; lam=Math.max(1e-6,lam/4); ok=true; break; } lam*=5; } if(!ok||gain<1e-4*S)break; }
