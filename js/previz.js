@@ -58,7 +58,7 @@
       '<div class="pv-side"></div>';
     const $=q=>root.querySelector(q), stage=$(".pv-stage"), cv=$("canvas"), side=$(".pv-side"), inset=$(".pv-in"), mask=$(".pv-mask"), labels=$(".pv-labels"), bd=$(".pv-bd"), mt=$(".pv-mt"); if(opt.pic)bd.querySelector("img").src=opt.pic;
     // 스토리보드와 카메라 화면의 폭. 이 컴퓨터에만 기억한다.
-    const VIEW="epicrew2.previz.v1", view={bd:300,in:300}; try{ Object.assign(view,JSON.parse(localStorage.getItem(VIEW)||"{}")); }catch(e){}
+    const VIEW="epicrew.previz.v1", view={bd:300,in:300}; try{ Object.assign(view,JSON.parse(localStorage.getItem(VIEW)||"{}")); }catch(e){}
 
     /* ----- 3D 무대 ----- */
     const R=new T.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});   // preserve…: Alt+C 화면 캡처에 3D가 검게 비지 않게

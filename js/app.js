@@ -580,7 +580,7 @@
      - 쓰는 중: 글을 누르거나 쓰거나 리스트에서 장면을 고른 뒤. 그 장면만 또렷하고, 장면 리스트에 그 장면이 표시된다.
      접은 장면(foldIds)은 화면에서만 감춘다. 저장하는 글과 데이터에는 아무것도 남기지 않는다. */
   var stPropFor=null, stKind="prop", stDraw=false, scView="card", foldHit=false, edRead=true, foldIds=new Set(), rdAt=0, rdRaf=0;
-  try{ if(localStorage.getItem("epicrew2.scview.v1")==="list")scView="list"; }catch(_){}
+  try{ if(localStorage.getItem("epicrew.scview.v1")==="list")scView="list"; }catch(_){}
   function applyFolds(){
     const heads=sceneHeaderPositions(editor.value), ok=heads.length&&heads.length===scenes.length;
     editor.setFolds(ok?scenes.map(s=>({shut:foldIds.has(s.id),sum:s.summary||""})):null);
@@ -2002,7 +2002,7 @@
      할 일 형식: {v:1,id,kind,status,order,createdAt,sentAt,projectId,projectTitle,docId,docLabel,sceneId,sceneNumber,sceneTitle,
                  title,memo(사용자 추가 요청),guide(지침),prompt(입력),output(결과 형식),result,error,doneAt,appliedAt}
      새 작업 종류: TASK_KINDS에 {label, apply(task)→설명}을 추가하고 할 일을 담는 버튼만 만들면 된다. */
-  const TASK_PREFIX="epicrew_task.", TASK_PHRASE=window.EPI_TRIAL?"EPICREW 시험판 할 일 처리해줘":"EPICREW 할 일 처리해줘";
+  const TASK_PREFIX="epicrew_task.", TASK_PHRASE="EPICREW 할 일 처리해줘";
   const TASK_KINDS={ cuts:{label:"컷 생성", apply:applyCutsTask}, scenes:{label:"장면 나누기", apply:applyScenesTask},
     split:{label:"컷 나누기", apply:applySplitTask}, frames:{label:"그림 생성", apply:applyFramesTask},
     sceneinfo:{label:"장면 정리", apply:applySceneInfoTask}, sceneset:{label:"장면 설정", apply:applySceneSetTask}, imgprompts:{label:"프롬프트", apply:applyImgPromptsTask}, draft:{label:"스토리 초안", apply:applyDraftTask}, note:{label:"요청", apply:applyNoteTask}, asset:{label:"어셋 묘사", apply:applyAssetTask}, assetimg:{label:"어셋 그림", apply:applyAssetImgTask}, endimg:{label:"끝 그림", apply:applyEndImgTask}, lookdesc:{label:"룩 설명", apply:applyLookDescTask}, looken:{label:"룩 영문", apply:applyLookEnTask}, looktest:{label:"룩 테스트", apply:applyLookTestTask} };
@@ -2075,7 +2075,7 @@
   // 새 대화는 프로젝트의 기억을 모를 수 있어 처리 방법이 적힌 파일을 함께 알려 준다.
   const CLAUDE_REPO="s3dcomp-mj/EPICREW", CLAUDE_ENV="Default";
   function claudeLink(phrase){
-    const how="처리 방법은 저장소의 tools/epicrew_cloud.py 맨 위 설명을 따라 줘."+(window.EPI_TRIAL?" 시험판이라 모든 명령에 --beta를 붙여야 해.":"")+" 코드는 고치지 말고, 끝나면 한국어로 짧게 알려 줘.";
+    const how="처리 방법은 저장소의 tools/epicrew_cloud.py 맨 위 설명을 따라 줘. 코드는 고치지 말고, 끝나면 한국어로 짧게 알려 줘.";
     return "https://claude.ai/code?prompt="+encodeURIComponent(phrase+"\n\n"+how)+"&repositories="+encodeURIComponent(CLAUDE_REPO)+"&environment="+encodeURIComponent(CLAUDE_ENV);
   }
   let ctasks=[], ctPollT=null, ctBusy=false, ctLastSent=null, ctMarkRaf=0;
@@ -2200,7 +2200,6 @@
   $("#td-input").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); addNote(); } });
   // 전달하기: 담아 둔 일을 모두 'Claude 대기'로 바꾸고 문구를 한 번에 복사한다.
   async function sendTodos(){
-    if(Cloud.trial&&!Cloud.canSend()){ toast("Claude에게 전달하려면 한 번만 로그인해 주세요."); if(window.EPIData&&EPIData.openTab)EPIData.openTab("cloud"); return; }
     if($("#td-input").value.trim()){ await addNote(); if($("#td-input").value.trim())return; }   // 적어 둔 글도 함께 보낸다
     await vgFlush();   // 영상 칸을 막 고쳤으면 할 일 내용부터 맞춘다
     const list=ctDrafts(); if(!list.length)return;
@@ -2210,8 +2209,7 @@
     const now=Date.now();
     saveActiveFromUI();
     showBusy("Claude에게 전달하는 중…");
-    try{ if(Cloud.trial)await trialCopies(list);
-      for(const t of list){ ctStampLocks(t); boardUnstamp(t); planStamp(t); await boardStamp(t); t.status="pending"; t.sentAt=now; await ctSave(t); } }
+    try{ for(const t of list){ ctStampLocks(t); boardUnstamp(t); planStamp(t); await boardStamp(t); t.status="pending"; t.sentAt=now; await ctSave(t); } }
     catch(e){ hideBusy(); toast("전달하지 못했어요: "+e.message,true); pollTasks(); return; }
     hideBusy();
     Cloud.sync({allowPull:false}).catch(()=>{});   // 지금 작품 내용도 올려 둔다(Claude가 참고할 수 있게)
@@ -2221,17 +2219,6 @@
     ctTab="work"; ctPaint(); ctSchedule(8000); if(mpView==="video")renderVideo();
   }
   $("#td-send").addEventListener("click",sendTodos);
-  document.addEventListener("epicrew-trial-login",()=>pollTasks());
-  // 시험판: 작품이 클라우드에 없으므로 할 일을 전달할 때 Claude가 읽을 사본을 함께 올린다.
-  // 글과 어셋 대표 그림만 담고, 컷 그림·예전 버전·휴지통은 뺀다(크기 때문에).
-  async function trialCopies(list){
-    for(const pid of new Set(list.map(t=>t.projectId).filter(Boolean))){
-      let d=null; if(pid===curProjectId)d=projectPayload(); else try{ d=JSON.parse(Store.getItem(PDATA_PREFIX+pid)||"null"); }catch(_){}
-      if(!d)continue;
-      await Cloud.putCopy("project."+pid,await Store.expand(JSON.stringify({...d,trash:[]},(k,v)=>k==="vers"?undefined:typeof v!=="string"?v:k==="svg"&&(v.length>300||Lazy.is(v))?"(그림 있음)":k!=="img"&&v.startsWith("data:")?"(파일)":v)));
-    }
-    for(const t of list)for(const f of t.files||[]){ const m=await Store.load(FP_MEDIA+f.mid); if(m)await Cloud.putCopy("media."+f.mid,m); }
-  }
   // 전달할 때 그 이야기(문서)의 잠긴 컷 목록을 할 일에 함께 담는다 → Claude가 바꾸기 전에 사용자에게 한 번 더 확인
   function ctStampLocks(t){
     delete t.locks;
@@ -8219,7 +8206,7 @@
      떠나기 직전 지금 화면(작품·화·페이지·장면)을 이 탭의 sessionStorage에 적어 두고, 다시 열리면 그 화면으로 돌아간다. */
   let mpRestore=null;   // 기획·장면 정리·영상 생성은 이 아래에서 준비되는 코드를 쓰므로, 맨 끝에서 다시 연다
   (function(){
-    const RK=(window.EPI_TRIAL&&EPI_TRIAL.routeKey)||"epicrew.route.v1";
+    const RK="epicrew.route.v1";
     const shown=sel=>{ const e=$(sel); return !!(e&&e.classList.contains("show")); };
     function snapRoute(){
       try{
@@ -8953,7 +8940,7 @@
     window.addEventListener("resize",tlSoon);
     tlRender();
     // 새로고침 전에 전체 보기였으면 다시 전체 보기로
-    try{ const r=JSON.parse(sessionStorage.getItem((window.EPI_TRIAL&&EPI_TRIAL.routeKey)||"epicrew.route.v1")||"null"); if(r&&r.tlf)tlFull(true); }catch(_){}
+    try{ const r=JSON.parse(sessionStorage.getItem("epicrew.route.v1")||"null"); if(r&&r.tlf)tlFull(true); }catch(_){}
   })();
   /* ===== 세 묶음 메뉴와 새 화면 (2026-12-22 절충안) =====
      메뉴: 1차(아이콘 줄) = 기획 · 스토리 · 어셋 · 라이브러리 · 휴지통, 2차(옆 목록) = 고른 묶음의 메뉴와 목록(renderTree)
@@ -9147,11 +9134,8 @@
     const eps=scenarios.map(d=>'<div class="nep">'+(renamingDocId===d.id?'<input class="docname-edit" autocomplete="off" placeholder="'+esc(unitNoLabel(epNo(d)))+'">':'<button data-epgo="'+fpA(d.id)+'">'+(d.id===activeId?NI("ok"):'<i></i>')+'<span>'+esc(epLabel(d)||unitNoLabel(epNo(d)))+'</span></button>')+
         '<button class="nepm" data-docmenu="'+fpA(d.id)+'" aria-label="'+fpA(epLabel(d))+' 메뉴" title="이름·순서·삭제">⋯</button></div>').join("")+'<button data-w="add"><i>＋</i><span>새 '+esc(u)+'</span></button>'; if(ep){ m.innerHTML=eps; return; }
     m.innerHTML=(epMany()?"":eps+'<hr>')+'<div class="nw">'+
-      it("home","dash","대시보드")+it("files","file","라이브러리")+it("trash","bin","휴지통")+'<hr></div>'+it("list","home","다른 작품 열기")+'<div class="nw">'+it("set","set","설정")+it("look","look",light?"다크 모드로":"라이트 모드로")+'</div>'+
-      (window.EPI_TRIAL?'<hr><p>시험판이에요. 지금 쓰는 앱의 작품은 바뀌지 않아요.</p>'+it("copy","copy","작품 다시 가져오기")+it("real","ex","지금 쓰는 앱으로"):"");
+      it("home","dash","대시보드")+it("files","file","라이브러리")+it("trash","bin","휴지통")+'<hr></div>'+it("list","home","다른 작품 열기")+'<div class="nw">'+it("set","set","설정")+it("look","look",light?"다크 모드로":"라이트 모드로")+'</div>';
   }
-  if(window.EPI_TRIAL){ const d=document.createElement("div"); d.className="idx-trial"; d.innerHTML='<span>시험판이에요. 지금 쓰는 앱의 작품을 복사해 왔고, 여기서 바꿔도 원래 작품은 그대로예요.</span><button class="nb sm">작품 다시 가져오기</button><button class="nb sm">지금 쓰는 앱으로</button>';
-    const b=d.querySelectorAll("button"); b[0].onclick=trialRecopy; b[1].onclick=()=>{ location.href="../"; }; $("#index").prepend(d); }
   $("#nproj").addEventListener("click",()=>workMenu(!$("#nmenu").classList.contains("show")||!!$("#nmenu").dataset.ep));
   document.addEventListener("click",e=>{ if(e.target.closest("[data-eppick]"))workMenu(!$("#nmenu").classList.contains("show")||!$("#nmenu").dataset.ep,true); });
   $("#nmenu").addEventListener("click",e=>{
@@ -9164,7 +9148,6 @@
     if(k==="add"){ flowLeave(); addScenario(); navSync(); }
     else if(k==="home"){ if(innerWidth>900)dashShow(!dashOn); else goAssetMenu("home"); } else if(k==="files"){ if(innerWidth>900)libShow(!libOn()); else { fpFolder=null; openFilePage(); } } else if(k==="trash"){ if(innerWidth>900)binShow(!binOn); else openTrashPage(); }
     else if(k==="list")goIndex(); else if(k==="set")openSettings(); else if(k==="look")EpiTheme.set(EpiTheme.get()==="light"?"dark":"light");
-    else if(k==="copy")trialRecopy(); else if(k==="real")location.href="../";
   }
   // 왼쪽 목록 폭: 경계선을 끌어 조절(두 번 누르면 처음 폭). 가운데 작업 화면은 늘 560 이상 남긴다. --S 하나로 모든 화면 자리가 따라온다
   (function(){
@@ -9184,11 +9167,6 @@
   $("#nrail").querySelectorAll("button").forEach(b=>{ b.addEventListener("mouseenter",()=>showTip(b,b.getAttribute("aria-label"))); b.addEventListener("mouseleave",hideTip); });
   document.addEventListener("mousedown",e=>{ if(!e.target.closest("#nmenu,#nproj,[data-eppick],#docmenu"))workMenu(false); if(!e.target.closest("#npop,[aria-haspopup]"))$("#npop").classList.remove("show"); });
   document.addEventListener("keydown",e=>{ if(e.key!=="Escape")return; if($("#nline-play").firstChild){ linePlay(); e.stopPropagation(); return; } workMenu(false); $("#npop").classList.remove("show"); if(cp&&!$("#lightbox").classList.contains("show"))cpClose(); },true);
-  async function trialRecopy(){
-    if(!(await confirmDialog("지금 쓰는 앱의 작품을 다시 가져올까요?\n시험판에서 바꾼 내용은 사라져요. 지금 쓰는 앱은 그대로예요.","다시 가져오기")))return;
-    showBusy("작품을 가져오는 중…"); try{ await EPI_TRIAL.recopy(); }catch(err){ hideBusy(); toast("가져오지 못했어요: "+err.message,true); }
-  }
-
   /* ----- 아래 이어 보기 줄: 콘티에만 있다. 필름은 세로 구분선을 끝까지 쓰고 이어 보기는 더 보기 메뉴에 둔다(2027-01-01 사용자 요청) ----- */
   function lineScene(){ const k=menuKey(), sc=scenes.find(s=>s.id===(k==="video"?vdScene:k==="board"?swSceneId:"")); return sc&&!cp&&!g3&&(cutsByScene[sc.id]||[]).some(c=>!c.off)?sc:null; }
   function renderLine(){
@@ -10123,7 +10101,7 @@
   (function(){
     const mp=$("#mpage");
     
-    $("#scn-view").addEventListener("click",e=>{ const b=e.target.closest("[data-scview]"); if(!b||b.dataset.scview===scView)return; scView=b.dataset.scview; try{ localStorage.setItem("epicrew2.scview.v1",scView); }catch(_){} renderScenes(); markRow(true); });
+    $("#scn-view").addEventListener("click",e=>{ const b=e.target.closest("[data-scview]"); if(!b||b.dataset.scview===scView)return; scView=b.dataset.scview; try{ localStorage.setItem("epicrew.scview.v1",scView); }catch(_){} renderScenes(); markRow(true); });
     const fi=document.createElement("input"); fi.type="file"; fi.accept="video/*,.mp4,.mov,.webm"; fi.multiple=true; fi.hidden=true; document.body.appendChild(fi);
     fi.addEventListener("change",()=>{ const fs=[...(fi.files||[])], c=vdUp; vdUp=null; fi.value=""; if(c&&fs.length)vdAdd(c,fs); });   // c = 영상 칸 id
     const fe=document.createElement("input"); fe.type="file"; fe.accept="image/*,.jpg,.jpeg,.png,.webp"; fe.hidden=true; document.body.appendChild(fe); let veFor=null;   // 끝 그림 올리기

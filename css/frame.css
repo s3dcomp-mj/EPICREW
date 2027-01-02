@@ -1,4 +1,4 @@
-/* ===== 새 틀: 순서 중심 전체 화면 (시험판) =====
+/* ===== 새 틀: 순서 중심 전체 화면 =====
    위 #ntop(작품 준비 | 장면마다), 왼쪽 끝 #nrail(작품·앱 아이콘), 그 옆 #fside(이 단계의 목록. 스토리·대시보드처럼 목록이 없으면 body.no-side), 가운데(#nhead + 화면 + #nline), 오른쪽 #aipanel(할 일, 평소 닫힘).
    화면(#sw·#mpage…)의 자리는 모두 여기서 정한다. style.css의 옛 자리 값은 쓰지 않는다. */
 :root{--todo:#1e1e1e;--todo-card:#2a2a2a;--todo-in:#141414;--R:56px;--S:232px;--L:calc(var(--R) + var(--S));--P:288px;--top:56px;--head:86px;--line-h:0px;--on:#3b3b3b;--cur:#5a5a5a;--fill:#292929;}
@@ -188,7 +188,11 @@ body.tl-full :is(#ntop,#nrail,#fside,#nhead,#nline){display:none!important;}
 #tp-close,#trashpage .tp-title{display:none!important;}
 .ncard{border:0!important;} #editor,#editor:focus{outline:0!important;border:0!important;} .editor-wrap{outline:0!important;border:0!important;box-shadow:none!important;}
 #lookpage [data-lktest]{background:var(--panel-2)!important;color:var(--text)!important;border:1px solid var(--line)!important;}
-.idx-trial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;padding:10px 20px;border-bottom:1px solid var(--line);color:var(--muted);font-size:14px;}
+/* 시험판에서 만든 작품 가져오기 (js/trial-import.js) */
+.trial-in{max-width:760px;margin:0 auto 28px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);font-size:14px;}
+.trial-in h2{margin:0 0 4px;font-size:16px;font-weight:400;} .trial-in p{margin:0 0 10px;color:var(--muted);}
+.trial-in label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;} .trial-in input{margin-top:4px;}
+.trial-in small{display:block;font-size:13px;color:var(--muted);} .trial-in>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
 #workspace>.panel.active-pane::after{display:none!important;}
 html[data-theme=light] #aipanel .td-tabs button.on{background:var(--todo-card);} html[data-theme=light] .sb-card.ct-mark{outline:0!important;}
 

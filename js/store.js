@@ -17,8 +17,7 @@
    2) 자동 스냅샷: 하루 한 번, 그리고 가져오기·이주·클라우드 덮어쓰기 직전에 전체 데이터를 복사해 둔다(최근 SNAP_KEEP개).
    3) 전체 백업 내보내기 / 가져오기: Store.exportBackup() / Store.importBackup(). */
 (function () {
-  var TRIAL = window.EPI_TRIAL || null;   // 시험판이면 저장 이름을 따로 쓴다(js/trial.js)
-  var DB_NAME = TRIAL ? TRIAL.db : "epicrew", STORE_NAME = "kv", SNAP_STORE = "snapshots", DB_VERSION = 2;
+  var DB_NAME = "epicrew", STORE_NAME = "kv", SNAP_STORE = "snapshots", DB_VERSION = 2;
   var MIGRATED_KEY = "__migratedFromLocalStorage", SCHEMA_KEY = "__schemaVersion", MODTIME_KEY = "__modTimes";
   var SCHEMA_VERSION = 6, SNAP_KEEP = 5, BACKUP_FORMAT = "epicrew-backup";
   // 백업/클라우드에서 기본으로 빼는 키: API 키(비밀)와 내부 관리용 키.
@@ -91,7 +90,7 @@
 
   // 창을 닫거나 새로고침하는 순간에는 IndexedDB 쓰기가 끝나기 전에 페이지가 사라질 수 있다.
   // 그래서 그때 아직 저장이 끝나지 않은 값을 localStorage(즉시 저장됨)에 임시로 적어 두고, 다음 실행 때 다시 반영한다.
-  var JOURNAL_KEY = TRIAL ? TRIAL.journalKey : "__epicrew_pending";
+  var JOURNAL_KEY = "__epicrew_pending";
   var cache = new Map(), dirty = new Map(), pending = new Map(), db = null, timer = null, mode = "indexeddb";
   var listeners = [], locked = false, modTimes = {};
 
@@ -120,62 +119,27 @@
 
   // 큰 파일(isLazy)은 이름만 lazy에 적어 두고 내용은 읽지 않는다.
   var lazy = new Set();
-  function loadAll() { return readSmall(db, function (k) { lazy.add(k); }, function (k, v) { cache.set(k, v); }); }
-  function readSmall(d, big, small) {
-    var os = d.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
+  function loadAll() {
+    var os = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
     return req(os.getAllKeys()).then(function (keys) {
-      var os2 = d.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
-      return Promise.all(keys.map(String).map(function (k) { if (isLazy(k)) { big(k); return; } return req(os2.get(k)).then(function (v) { small(k, v); }); }));
+      var os2 = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME);
+      return Promise.all(keys.map(String).map(function (k) { if (isLazy(k)) { lazy.add(k); return; } return req(os2.get(k)).then(function (v) { cache.set(k, v); }); }));
     });
   }
-  function has(k) { k = String(k); return mode === "local" ? getRaw(k) != null : cache.has(k) || lazy.has(k); }
+  // 클라우드에만 있고 아직 이 브라우저로 받지 않은 파일(js/cloud.js가 뒤에서 하나씩 받는다). 먼저 필요하면 load가 바로 받는다.
+  // 화면에는 있는 파일로 보이지만(has), 동기화·백업이 세는 목록(allKeys)에는 다 받은 뒤에 들어간다.
+  var coming = new Map();
+  function expectFiles(keys, fetchOne) { keys.forEach(function (k) { if (!has(k)) coming.set(k, fetchOne); }); }
+  function has(k) { k = String(k); return mode === "local" ? getRaw(k) != null : cache.has(k) || lazy.has(k) || coming.has(k); }
   // 큰 파일 하나를 지금 읽는다(없으면 null). 읽은 것을 여기 쌓아 두지 않는다.
   function load(k) {
-    k = String(k); if (mode === "local" || cache.has(k) || !db) return Promise.resolve(getRaw(k));
+    k = String(k); if (coming.has(k)) return coming.get(k)(k);
+    if (mode === "local" || cache.has(k) || !db) return Promise.resolve(getRaw(k));
     return req(db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(k)).then(function (v) { return v == null ? null : String(v); });
   }
 
-  /* 시험판 전용: 진짜 앱 저장소의 내용을 읽기만 해서 복사해 온다. 진짜 앱 저장소가 이 브라우저에 없으면 아무것도 하지 않는다.
-     replace = 시험판에 있던 내용을 비우고 새로 복사. 복사한 묶음 수를 돌려준다. */
-  function copyFromMain(replace) {
-    return new Promise(function (res, rej) {
-      var r = indexedDB.open(TRIAL.mainDb), missing = false;   // 버전을 적지 않는다 = 지금 있는 그대로 연다
-      r.onupgradeneeded = function () { missing = true; r.transaction.abort(); };   // 없던 저장소면 만들지 않고 그만둔다
-      r.onerror = function (e) { if (missing) { e.preventDefault(); res(null); } else rej(r.error); };
-      r.onsuccess = function () {
-        var d = r.result, got = [], big = [];
-        d.onversionchange = function () { d.close(); };
-        if (!d.objectStoreNames.contains(STORE_NAME)) { d.close(); res(null); return; }
-        readSmall(d, function (k) { big.push(k); }, function (k, v) { got.push([k, v]); }).then(function () { res({ d: d, got: got, big: big }); }, function (e) { d.close(); rej(e); });
-      };
-    }).then(function (o) {
-      if (!o) return 0;
-      if (replace) allKeys().forEach(function (k) { if (!isInternal(k) && !isLazy(k) && TRIAL.skipKeys.indexOf(k) < 0) rawSet(k, null); });   // 시험판 로그인은 남긴다
-      var n = 0;
-      o.got.forEach(function (e) {
-        var k = e[0]; if ((isInternal(k) && k !== SCHEMA_KEY) || TRIAL.skipKeys.indexOf(k) >= 0) return;
-        rawSet(k, e[1]); n++;
-      });
-      // 큰 파일은 한 번에 하나씩 옮긴다. 이미 있는 이름은 내용도 같다(한 번 만든 파일은 바뀌지 않는다).
-      return o.big.reduce(function (p, k) {
-        return p.then(function () {
-          n++; if (lazy.has(k)) return;
-          return req(o.d.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(k))
-            .then(function (v) { return req(db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(v, k)); })
-            .then(function () { lazy.add(k); });
-        });
-      }, Promise.resolve()).then(function () { o.d.close(); return n; }, function (e) { o.d.close(); throw e; });
-    });
-  }
-  function firstCopy() {
-    if (!TRIAL || !db || cache.has(MIGRATED_KEY)) return;
-    return copyFromMain(false).then(function (n) {
-      if (!n) return;   // 복사할 작품이 아직 없으면 다음에 열 때 다시 찾아본다
-      rawSet(MIGRATED_KEY, new Date().toISOString()); flush();
-    });
-  }
   function migrateFromLocalStorage() {
-    if (TRIAL || cache.has(MIGRATED_KEY)) return;
+    if (cache.has(MIGRATED_KEY)) return;
     try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
@@ -237,6 +201,7 @@
   }
   // 내부 쓰기(이주·가져오기·클라우드 반영용). 변경 알림은 보내지 않는다.
   function rawSet(k, v) {
+    coming.delete(k);
     if (mode === "local") { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} return; }
     if (v === null) cache.delete(k); else cache.set(k, v);
     if (isLazy(k)) { if (v === null) lazy.delete(k); else lazy.add(k); }
@@ -337,7 +302,7 @@
   // 백업 파일에는 원본을 모두 넣는다: 라이브러리 파일은 그대로, 작품 속 그림 표시는 다시 그림으로(예전 앱에서도 열리는 형식).
   function exportBackup(opts) {
     opts = opts || {};
-    var out = backupHead(opts), keys = Object.keys(out.data).concat(allKeys().filter(isMedia));
+    var out = backupHead(opts), keys = Object.keys(out.data).concat(allKeys().filter(isMedia), Array.from(coming.keys()));
     return keys.reduce(function (p, k) {
       return p.then(function () { return isMedia(k) ? load(k) : expand(out.data[k]); }).then(function (v) { if (v != null) out.data[k] = v; });
     }, Promise.resolve()).then(function () { return out; });
@@ -445,17 +410,22 @@
       else if (v && typeof v === "object") slim(v); }
     return o;
   }
-  // 저장된 글(JSON) 속 표시를 다시 그림으로. 백업 파일과 클라우드로 보내는 사본에 쓴다.
-  function expand(s) {
+  // 저장된 글(JSON) 속 표시를 다시 그림으로. 백업 파일과 클라우드로 보내는 글에 쓴다.
+  // get(키) = 표시 자리에 넣을 글(기본 = 원본 그림). 클라우드는 이미 올린 그림이면 파일 이름(epicrew-img:…)을 준다.
+  function expand(s, get) {
     if (typeof s !== "string" || s.indexOf("#k.") < 0) return Promise.resolve(s);
     var ks = {}, m, q = function (t) { return JSON.stringify(t).slice(1, -1); };
     PIC_KEY_RE.lastIndex = 0; while ((m = PIC_KEY_RE.exec(s))) ks[m[0]] = "";
-    return Object.keys(ks).reduce(function (p, k) { return p.then(function () { return load(k); }).then(function (v) { ks[k] = v || ""; }); }, Promise.resolve()).then(function () {
+    return Object.keys(ks).reduce(function (p, k) { return p.then(function () { return (get || load)(k); }).then(function (v) { ks[k] = v || ""; }); }, Promise.resolve()).then(function () {
       s = s.replace(/<img class=\\?"up-img sv\\?" alt=\\?"\\?" src=\\?"[^"\\]*#k\.(epicrew_pic\.[0-9a-z-]+)\\?">/g, function (t, k) { return ks[k] ? (t.indexOf("\\") < 0 ? ks[k] : q(ks[k])) : t; });
-      return s.replace(/data:image\/gif;base64,R0lGOD[A-Za-z0-9+\/=]*#k\.(epicrew_pic\.[0-9a-z-]+)/g, function (t, k) { return ks[k] && !/-svg$/.test(k) ? ks[k] : t; });
+      // 태그 밖에 혼자 쓰인 컷 그림(svg) 표시는 svg 그림 파일 주소로 바꾼다.
+      var bare = {}, RE = /data:image\/gif;base64,R0lGOD[A-Za-z0-9+\/=]*#k\.(epicrew_pic\.[0-9a-z-]+)/g, t;
+      while ((t = RE.exec(s))) if (/-svg$/.test(t[1]) && ks[t[1]]) bare[t[1]] = 1;
+      return Promise.all(Object.keys(bare).map(function (k) { return load(k).then(function (v) { ks[k] = v ? "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(v))) : ""; }); }))
+        .then(function () { return s.replace(RE, function (t, k) { return ks[k] || t; }); });
     });
   }
-  // 시작할 때: 아직 그림이 통째로 든 작품(예전 데이터, 진짜 앱에서 복사, 백업·스냅샷 복원)을 한 번 옮긴다.
+  // 시작할 때: 아직 그림이 통째로 든 작품(예전 데이터, 백업·스냅샷 복원)을 한 번 옮긴다.
   // 그림과 고친 작품은 같은 저장 묶음(flush)으로 들어가므로 하나만 저장되는 일은 없다.
   function slimAll() {
     if (mode === "local" || Store.newerData) return;
@@ -490,17 +460,17 @@
       k = String(k); v = String(v);
       if (mode === "local") { localStorage.setItem(k, v); touch(k); return; }
       if (cache.get(k) === v) return; // 값이 그대로면 저장·동기화하지 않는다.
-      cache.set(k, v); if (isLazy(k)) lazy.add(k); dirty.set(k, v); touch(k); schedule();
+      cache.set(k, v); if (isLazy(k)) { lazy.add(k); coming.delete(k); } dirty.set(k, v); touch(k); schedule();
     },
     removeItem: function (k) {
       if (locked) return;
       k = String(k);
       if (mode === "local") { try { localStorage.removeItem(k); } catch (_) {} touch(k); return; }
       if (!has(k)) return;
-      cache.delete(k); lazy.delete(k); dirty.set(k, null); touch(k); schedule();
+      cache.delete(k); lazy.delete(k); coming.delete(k); dirty.set(k, null); touch(k); schedule();
     },
     has: has, load: load, slim: slim, expand: expand, TOKEN: TOKEN, backupInfo: backupInfo,
-    flush: flush, copyFromMain: copyFromMain,
+    expectFiles: expectFiles, flush: flush,
     // 데이터 보호용 공개 기능
     SCHEMA_VERSION: SCHEMA_VERSION, SECRET_KEYS: SECRET_KEYS,
     keys: allKeys, collect: collect, modTime: function (k) { return modTimes[k] || 0; },
@@ -525,12 +495,9 @@
 
   Store.ready = openDB()
     .then(function (d) { db = d; return loadAll(); })
-    .then(firstCopy)
     .then(migrateFromLocalStorage)
     .then(replayJournal)
     .catch(function (e) {
-      // 시험판은 localStorage(진짜 앱과 함께 쓰는 곳)로 넘어가지 않는다. 이 탭에서만 잠깐 써 볼 수 있다.
-      if (TRIAL) { console.warn("[Store] 시험판 저장소를 열 수 없어 이 탭에서만 동작합니다.", e); return; }
       console.warn("[Store] IndexedDB를 쓸 수 없어 localStorage로 동작합니다.", e); mode = "local"; })
     .then(function () { try { modTimes = JSON.parse(getRaw(MODTIME_KEY) || "{}") || {}; } catch (_) { modTimes = {}; } })
     .then(runMigrations)
