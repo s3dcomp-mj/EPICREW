@@ -239,7 +239,7 @@
   function fmtKey(){ const k=(typeof projectMeta!=="undefined"&&projectMeta&&projectMeta.format)||""; return FORMATS[k]?k:""; }
   function fmt(){ return FORMATS[fmtKey()]||FORMATS.drama_long; }
   function cutWord(){ return fmt().cut; }
-  // 화면에 보이는 번호 표기(2026-12-16 사용자 결정): 장면 S01, 컷 C01 (웹툰은 칸 01). 데이터·시나리오 글의 'S#1.' 제목 줄은 그대로.
+  // 화면에 보이는 번호 표기(2026-12-16 사용자 결정): 장면 S01, 컷 C01 (웹툰은 칸 01). 시나리오 글의 제목 줄도 'S01.'로 쓴다(2027-01-02 사용자 요청). 예전 글의 'S#1.'·'S1.'도 제목 줄로 알아보고, 번호를 다시 매길 때 S01로 바뀐다.
   function scNo(n){ return "S"+String(n==null||n===""?"":n).padStart(2,"0"); }
   function cutNo(n){ return (cutWord()==="칸"?"칸 ":"C")+String(n==null?"":n).padStart(2,"0"); }
   function scLabelText(t){ return String(t||"").replace(/S#\s*(\d+)/g,(m,n)=>scNo(n)); }
@@ -534,7 +534,7 @@
     editor.setFolds(ok?scenes.map(s=>({shut:foldIds.has(s.id),sum:s.summary||""})):null);
   }
   function setRead(on){ if(edRead===on)return; edRead=on; if(on&&highlightOn){ selectedSceneId=null; highlightOn=false; } editor.setDim(null); renderThings(); if(!on)updateHighlight(); }
-  function readAt(){ rdRaf=0; editor.stickHead(); const y=editor.scrollTop, k=editor.headAt(y+Math.min(y,editor.clientHeight*.35)); if(k!==rdAt){ rdAt=k; if(edRead&&scenes.length){ stId=scenes[Math.max(0,k)].id; renderThings(); markRow(true); } } }
+  function readAt(){ rdRaf=0; editor.stickHead(); const y=editor.scrollTop, k=editor.headAt(y+Math.min(y,editor.clientHeight*.35)); if(k!==rdAt){ rdAt=k; if(edRead&&scenes.length){ stId=scenes[Math.min(Math.max(0,k),scenes.length-1)].id; renderThings(); markRow(true); } } }
   editor.addEventListener("scroll",()=>{ if(!rdRaf)rdRaf=requestAnimationFrame(readAt); });
   editor.addEventListener("wheel",()=>setRead(true),{passive:true});
   // 제목 줄 왼쪽 화살표: 접기·펴기 (커서는 건드리지 않는다)
@@ -595,7 +595,7 @@
     return t.split("\n").map(line=>{
       if(!isHdrLine(line))return line;
       k++;
-      return line.replace(/^(\s*)(s\s*#?\s*|장면\s*|씬\s*|#\s*)(\d+)/i,(m,a,b)=>a+b+k);
+      return line.replace(/^(\s*)(s\s*#?\s*|장면\s*|씬\s*|#\s*)(\d+)/i,(m,a,b)=>a+(/^s/i.test(b)?scNo(k):b+k));
     }).join("\n");
   }
   function applyParaType(type){
@@ -612,7 +612,7 @@
       if(type==="body")return base(line);
       if(type==="dlg")return "\t"+base(line);
       if(type==="note")return "\t※ "+base(line);
-      let l=stripNote(stripTab(line)); if(!isHdrLine(l))l="S#1. "+l; return l;
+      let l=stripNote(stripTab(line)); if(!isHdrLine(l))l=scNo(1)+". "+l; return l;
     });
     let full=renumberScenesInText(before+out.join("\n")+after);
     const st=ta.scrollTop;
@@ -673,12 +673,12 @@
 
   /* ===== Scene analysis ===== */
   const SCENE_SYS="너는 영화 스토리를 장면 단위로 분해하는 분석가다. 입력 스토리를 장면별로 나눠라. "+
-    "각 객체 키: number(정수), title(슬러그라인, 예 'S#1. 장소 / 시간'), summary(한 문장 요약), "+
+    "각 객체 키: number(정수), title(슬러그라인, 예 'S01. 장소 / 시간'), summary(한 문장 요약), "+
     "description(2문장 이내의 핵심 인물·동선), "+
     "characters(이 장면에 등장하는 인물 이름들을 쉼표로), location(이 장면의 장소/로케이션), "+
-    "startText(이 장면의 시작 = 슬러그라인(제목 줄)의 첫 글자다. 제목 줄(예 'S#1. …')의 첫 8~16자를 공백·줄바꿈 포함 원문 그대로 발췌하라. 본문이 아니라 반드시 제목 줄에서 시작. 절대 수정·요약 금지). "+
+    "startText(이 장면의 시작 = 슬러그라인(제목 줄)의 첫 글자다. 제목 줄(예 'S01. …')의 첫 8~16자를 공백·줄바꿈 포함 원문 그대로 발췌하라. 본문이 아니라 반드시 제목 줄에서 시작. 절대 수정·요약 금지). "+
     "반드시 JSON 배열만 출력. 마크다운·코드펜스·여분 텍스트 금지.";
-  function normScenes(arr){ return (Array.isArray(arr)?arr:[]).filter(s=>s&&typeof s==="object").map((s,i)=>({id:nid("s"),number:s.number||i+1,title:s.title||("S#"+(s.number||i+1)),
+  function normScenes(arr){ return (Array.isArray(arr)?arr:[]).filter(s=>s&&typeof s==="object").map((s,i)=>({id:nid("s"),number:s.number||i+1,title:s.title||scNo(s.number||i+1),
     summary:s.summary||"",description:s.description||"",characters:s.characters||"",location:s.location||"",
     status:"준비",startText:s.startText||""})); }
   function splitStory(anchor){
@@ -845,13 +845,16 @@
   }
   editor.addEventListener("blur",()=>setTimeout(()=>{ if(document.activeElement!==editor)renumberHeadsNow(); },0));
   // 새 초안을 통째로 붙여 넣었을 때: 바로 맞춰 보고, 한 번 확인받는다(취소하면 붙여넣기 전으로).
+  // 편집기의 붙여넣기 처리가 글을 먼저 바꾸므로, 넣기 전 글을 잡으려고 capture로 먼저 듣는다.
   editor.addEventListener("paste",e=>{
-    const a=active(); if(!a)return;
+    const a=active(); if(!a)return; dupSoon();
     const pasted=(e.clipboardData&&e.clipboardData.getData("text"))||"";
     if(pasted.length<300||!sceneHeaderPositions(pasted).length)return;
     const before={text:editor.value,scenes:JSON.stringify(a.scenes||[]),gone:a.gone||[],sync:a.sync,cuts:a.cutsByScene};
     if(!(a.scenes||[]).length)return;
+    clearTimeout(dupT);   // 아래에서 바로 확인한다
     setTimeout(async()=>{
+      const dup=dupFresh(a); if(dup.length){ await dupAsk(a,dup); return; }   // 물음은 한 번만
       const st=syncActive(true); if(!st)return;
       const goneCuts=(a.gone||[]).length;
       const msg="붙여 넣은 글을 지금 장면과 맞춰 봤어요.\n\n그대로 "+st.same+" · 글 바뀜 "+st.changed+" · 새 장면 "+st.added+" · 사라짐 "+goneCuts+
@@ -861,7 +864,33 @@
       scenes=a.scenes; cutsByScene=a.cutsByScene; lastSyncKey=""; lastSyncSig="";
       setEditorText(before.text); lastSyncKey=a.id+"\u0000"+editor.value; renderScenes(); renderCuts();       toast("붙여넣기를 취소했어요.");
     },0);
-  });
+  },true);
+  /* 같은 장면이 글에 두 번 들어갔는지 (2027-01-02: 시나리오를 두 번 붙여 넣으면 S06~S10이 S01~S05의 복사본이 됨)
+     제목(번호 빼고)과 본문이 모두 똑같은 장면만 겹친 것으로 본다. 제목만 있는 장면은 세지 않는다.
+     doc.dupOk = 사용자가 '그대로 두기'를 고른 겹친 장면 수. 그보다 늘어날 때만 다시 묻는다. */
+  let dupT=null;
+  function dupScenes(full){
+    const seen=new Map(), out=[];
+    textBlocks(full).forEach((b,i)=>{ if(b.body.replace(/\s/g,"").length<20)return; const k=cmpKey(b.text);
+      if(seen.has(k))out.push({i,of:seen.get(k),start:b.start,end:b.end}); else seen.set(k,i); });
+    return out;
+  }
+  function dupFresh(a){ const d=dupScenes(editor.value); if(d.length<(a.dupOk||0))a.dupOk=d.length; return d.length>(a.dupOk||0)?d:[]; }
+  function dupSoon(){ clearTimeout(dupT); dupT=setTimeout(()=>{ const a=active(); if(!a||uiStale||editor.disabled||navKey().tab!=="scn"||$("#confirm").classList.contains("show"))return;
+    const d=dupFresh(a); if(d.length)dupAsk(a,d); else if(document.activeElement!==editor)renumberHeadsNow();   // 예전 글의 S1·S#1도 열면 S01로 보이게
+  },500); }
+  // 겹친 장면을 뺄지 묻는다. 뺐으면 true
+  async function dupAsk(a,d){
+    const run=f=>{ const n=d.map(f), on=n.every((x,i)=>!i||x===n[i-1]+1); return on&&n.length>1?scNo(n[0]+1)+"~"+scNo(n[n.length-1]+1):[...new Set(n)].map(x=>scNo(x+1)).join(", "); };
+    const full=editor.value;
+    const yes=await confirmDialog("같은 장면이 두 번 들어 있어요.\n\n"+run(x=>x.i)+"의 글이 "+run(x=>x.of)+"의 글과 똑같아요.\n겹친 장면을 뺄까요?","겹친 장면 빼기","그대로 두기");
+    if(active()!==a||editor.value!==full)return false;   // 묻는 사이에 글이 바뀌었으면 건드리지 않는다
+    if(!yes){ a.dupOk=d.length; persistLocal(); return false; }
+    syncActive(true);   // 빼기 전에 한 번 맞춰야 장면마다 제 글을 기억해, 남는 장면의 컷이 그대로 이어진다
+    let t=full; for(let i=d.length-1;i>=0;i--)t=t.slice(0,d[i].start)+t.slice(d[i].end);
+    setEditorText(renumberScenesInText(t.replace(/\s+$/,""))); syncActive(true); persistLocal();
+    toast("겹친 장면 "+d.length+"개를 뺐어요."); return true;
+  }
   // 장면으로 나누기: 글에 제목 줄이 있으면 AI 없이 바로 제목 줄로 나눈다(지금 장면·컷은 짝지어 그대로 둔다).
   async function splitByHeads(){
     const a=active(); if(!a)return false;
@@ -869,7 +898,7 @@
     if((a.scenes||[]).length&&!a.sync){
       const snap=JSON.stringify(a.scenes), gsnap=a.gone;
       const t=syncDoc(a,editor.value,{dry:true}); a.scenes=JSON.parse(snap); a.gone=gsnap; scenes=a.scenes;
-      const msg="글의 제목 줄(S#) "+blocks.length+"개로 장면을 나눌게요.\n\n그대로 "+t.same+" · 글 바뀜 "+t.changed+" · 새 장면 "+t.added+" · 사라짐 "+t.gone.length+
+      const msg="글의 제목 줄(S01…) "+blocks.length+"개로 장면을 나눌게요.\n\n그대로 "+t.same+" · 글 바뀜 "+t.changed+" · 새 장면 "+t.added+" · 사라짐 "+t.gone.length+
         "\n\n지금 "+cutWord()+"과 그림은 짝이 맞는 장면에 그대로 남아요."+(t.gone.length?" 짝이 없는 장면은 장면 칸에 남겨 둬요.":"");
       if(!(await confirmDialog(msg,"나누기")))return true;
     }
@@ -884,7 +913,7 @@
     if(pos.some(p=>p<0))return null;
     for(let i=1;i<pos.length;i++)if(pos[i]<=pos[i-1])return null;
     let out="",last=0;
-    list.forEach((s,i)=>{ const t=String(s.title||"").trim(); const h=HEAD_NUM_RE.test(t)?t:("S#"+(i+1)+". "+t); out+=full.slice(last,pos[i])+(pos[i]>0&&full[pos[i]-1]!=="\n"?"\n":"")+h+"\n"; last=pos[i]; });
+    list.forEach((s,i)=>{ const t=String(s.title||"").trim(); const h=HEAD_NUM_RE.test(t)?t:(scNo(i+1)+". "+t); out+=full.slice(last,pos[i])+(pos[i]>0&&full[pos[i]-1]!=="\n"?"\n":"")+h+"\n"; last=pos[i]; });
     return renumberScenesInText(out+full.slice(last));
   }
   function adoptAISplit(doc,list){
@@ -900,7 +929,7 @@
     const a=active(); if(!a||!a.sync||a.id!==activeId)return false;
     if(!v||v===sc.title)return true;
     const i=scenes.indexOf(sc), bl=textBlocks(editor.value)[i]; if(!bl)return false;
-    const head=HEAD_NUM_RE.test(v)?v:("S#"+sc.number+" "+v);
+    const head=HEAD_NUM_RE.test(v)?v:(scNo(sc.number)+". "+v);
     const full=editor.value, nl=full.indexOf("\n",bl.start), he=(nl<0||nl>bl.end)?bl.end:nl;
     sc.title=head; setEditorText(full.slice(0,bl.start)+head+full.slice(he));
     return true;
@@ -949,10 +978,10 @@
     renderTree();
     sceneCount.textContent=scenes.length;
     const ad=active(), synced=!!(ad&&ad.sync), goneList=synced?(ad.gone||[]):[];
-    if(!scenes.length&&!goneList.length){scenesBody.innerHTML='<div class="empty"><div class="big">아직 장면이 없어요</div><div class="sub">왼쪽에 스토리를 쓰고 ‘장면으로 나누기’를 누르세요.<br>글에 ‘S#1 장소 - 밤’ 같은 제목 줄이 있으면 그 줄로 바로 나눠요.</div></div>';return;}
+    if(!scenes.length&&!goneList.length){scenesBody.innerHTML='<div class="empty"><div class="big">아직 장면이 없어요</div><div class="sub">왼쪽에 스토리를 쓰고 ‘장면으로 나누기’를 누르세요.<br>글에 ‘S01. 장소 / 밤’ 같은 제목 줄이 있으면 그 줄로 바로 나눠요.</div></div>';return;}
     const wrap=document.createElement("div");wrap.className="list"+(scView==="list"?" slist":"");
     $("#scn-view").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.scview===scView));
-    if(synced){ const h=document.createElement("div"); h.className="sync-hint"; h.textContent="장면은 글의 S# 제목 줄로 저절로 나뉘어요. 글은 시나리오에서 고쳐요."; wrap.appendChild(h); }
+    if(synced){ const h=document.createElement("div"); h.className="sync-hint"; h.textContent="장면은 글의 S01 같은 제목 줄로 저절로 나뉘어요. 글은 시나리오에서 고쳐요."; wrap.appendChild(h); }
     const goneCard=g=>{
       const s=g.scene, n=(ad.cutsByScene[s.id]||[]).length, c=document.createElement("div");
       c.className="scene card lost"; c.dataset.goneId=s.id;
@@ -1090,6 +1119,7 @@
     if(bootInitDone)renderThings();   // 앞 화의 장면이 '지금 장면'으로 남지 않게
     if(loadActiveIntoUI.id!==a.id){ loadActiveIntoUI.id=a.id; editor.scrollTop=0; }   // 앞 화에서 내려 둔 자리가 남지 않게
     if(at)atScene[a.id]=at; if(bootInitDone)storyAt(sceneAt());
+    dupSoon();
   }
   // uiStale: 데이터를 새로 불러왔지만 아직 편집기에 띄우기 전. 이때 편집기의 빈 값을 저장하면 글이 지워지므로 건너뛴다.
   let uiStale=false;
@@ -1303,7 +1333,7 @@
     if(!doc||!sc||!v||v===stripSlug(sc.title||""))return false;
     const isA=doc.id===activeId;
     const pm=String(sc.title||"").match(HEAD_NUM_RE), prefix=pm?pm[0]:"";
-    const tries=[prefix+v]; if(!prefix)tries.push("S#"+sc.number+". "+v);
+    const tries=[prefix+v]; if(!prefix)tries.push(scNo(sc.number)+". "+v);
     let head=tries[0];
     if(doc.sync){
       const full=isA?editor.value:(doc.text||""), blocks=textBlocks(full), i=(doc.scenes||[]).indexOf(sc), bl=blocks[i];
@@ -2479,7 +2509,7 @@
     await ctAdd({kind:"sceneinfo",projectId:curProjectId,projectTitle:(projectTitle||"").trim()||"(제목 없음)",docId:doc.id,docLabel:ep,
       sceneId:sc.id,sceneNumber:sc.number,sceneTitle:"(새 장면)",
       title:((projectTitle||"").trim()||"작품")+" · "+(ep?ep+" ":"")+scNo(sc.number)+" 새 장면 정리",
-      guide:"선택한 스토리 구간을 한 장면으로 정리한다. 결과는 아래 결과 형식의 JSON 객체 하나로 낸다. title은 슬러그라인(예 'S#1. 장소 / 시간'), summary는 한 문장 요약, description은 2문장 이내 핵심, characters는 등장인물 쉼표 구분, location은 장소.",
+      guide:"선택한 스토리 구간을 한 장면으로 정리한다. 결과는 아래 결과 형식의 JSON 객체 하나로 낸다. title은 슬러그라인(예 'S01. 장소 / 시간'), summary는 한 문장 요약, description은 2문장 이내 핵심, characters는 등장인물 쉼표 구분, location은 장소.",
       prompt:"다음 스토리 구간을 한 장면으로 정리해줘:\n「"+span+"」",
       output:"JSON 객체 {\"title\", \"summary\", \"description\", \"characters\", \"location\"}"});
   }
@@ -3173,7 +3203,7 @@
     // 장면은 바로 추가하고, 제목·요약 정리는 할 일 목록(기본) 또는 API로
     openRoute($("#sel-addscene"),"장면 추가 · 정리",{todo:()=>addSceneFromSel(sel,"todo"),api:()=>addSceneFromSel(sel,"api")});
   });
-  const SCENEINFO_SYS='다음 JSON만 출력(코드펜스·여분 텍스트 금지): {"title":"슬러그라인 예 S#1. 장소 / 시간","summary":"한 문장 요약","description":"2문장 이내 핵심","characters":"등장인물 쉼표구분","location":"장소"}.';
+  const SCENEINFO_SYS='다음 JSON만 출력(코드펜스·여분 텍스트 금지): {"title":"슬러그라인 예 S01. 장소 / 시간","summary":"한 문장 요약","description":"2문장 이내 핵심","characters":"등장인물 쉼표구분","location":"장소"}.';
   async function addSceneFromSel(sel,how){
     seltool.classList.remove("show");
     if(!sel||!sel.target||sel.target.kind!=="textarea")return;
@@ -3182,7 +3212,7 @@
     if(active()&&active().sync){
       // 제목 줄 방식: 고른 글 앞에 새 제목 줄을 넣는다. 그 줄이 곧 새 장면.
       const v=editor.value, ls=v.lastIndexOf("\n",sel.target.start-1)+1;
-      const nt=renumberScenesInText(v.slice(0,ls)+"S#0 새 장면\n"+v.slice(ls));
+      const nt=renumberScenesInText(v.slice(0,ls)+"S00. 새 장면\n"+v.slice(ls));
       setEditorText(nt,ls); syncActive(true); persistLocal();
       const bl=textBlocks(editor.value), k=bl.findIndex(b=>b.start===ls), ns=scenes[k];
       if(ns){ selectedSceneId=null; selectScene(ns.id,false); }
@@ -3190,7 +3220,7 @@
       return;
     }
     const id=nid("s");
-    const sceneObj={id,number:0,title:"S#0. (새 장면)",summary:"",description:span.trim().slice(0,140),
+    const sceneObj={id,number:0,title:"S00. (새 장면)",summary:"",description:span.trim().slice(0,140),
       characters:"",location:"",status:"준비",startText:span.slice(0,14),spanText:span};
     // 문서 순서에 맞춰 삽입
     let at=scenes.length;
@@ -3501,8 +3531,8 @@
     else openMp("idea");   // 새 작품은 빈 아이디어 보드에서 시작
   }
   const DRAFT_SYS="너는 한국어 스토리 작가다. 주어진 기획 정보를 바탕으로 사용자가 '이어서 쓸 수 있는' 시작 초안을 작성하라.\n"+
-    "구성: 1) 첫 줄에 로그라인 한 문장, 2) 빈 줄 뒤 3~5문장 시놉시스, 3) 빈 줄 뒤 도입부 주요 장면 3개를 'S#1 장소 - 시간(낮/밤)' 형식 헤딩과 간결한 지문·짧은 대사로.\n"+
-    "장면 번호는 S#1, S#2, S#3 순서. 전체를 과하게 길게 쓰지 말고 출발점 수준으로. 머리말·해설·코드블록 없이 스토리 본문만 출력하라.";
+    "구성: 1) 첫 줄에 로그라인 한 문장, 2) 빈 줄 뒤 3~5문장 시놉시스, 3) 빈 줄 뒤 도입부 주요 장면 3개를 'S01. 장소 / 시간(낮/밤)' 형식 헤딩과 간결한 지문·짧은 대사로.\n"+
+    "장면 번호는 S01, S02, S03 순서. 전체를 과하게 길게 쓰지 말고 출발점 수준으로. 머리말·해설·코드블록 없이 스토리 본문만 출력하라.";
   function draftInput(plan){
     return "작품명: "+plan.title+"\n유형: "+(plan.typeLabel||"")+"\n로그라인: "+plan.logline+"\n제작 규격: "+(plan.spec||"");
   }
@@ -4904,14 +4934,14 @@
       "너는 EPICREW(AI 영상 프리프로덕션 웹앱)의 오케스트레이터다. 사용자는 감독이고, 너는 도구를 써서 이 앱을 직접 조작해 감독의 지시를 실행한다.\n"+
       "[원칙]\n"+
       "- 사용자가 무언가를 만들거나 바꾸라고 하면, 텍스트로 내용을 보여주고 붙여넣으라고 하지 말고 반드시 도구로 직접 실행하라. 너는 앱에 직접 쓸 수 있다.\n"+
-      "- 시나리오(스토리)를 쓰거나 고칠 때는 write_scenario를 쓴다. 장면마다 'S#1. 장소 / 시간' 형식의 제목 줄로 시작하는 시나리오 형식으로 써라. 기존 글이 있는데 '새로', '다시' 같은 지시가 없으면 덮어쓰기 전에 어떻게 할지 판단하라(이어 쓰기면 append).\n"+
+      "- 시나리오(스토리)를 쓰거나 고칠 때는 write_scenario를 쓴다. 장면마다 'S01. 장소 / 시간' 형식의 제목 줄로 시작하는 시나리오 형식으로 써라. 기존 글이 있는데 '새로', '다시' 같은 지시가 없으면 덮어쓰기 전에 어떻게 할지 판단하라(이어 쓰기면 append).\n"+
       "- 시나리오를 새로 쓴 뒤 장면 분할이 필요하면 analyze_scenes를 호출할 수 있다. 시나리오에 등장하는 인물·장소를 등록해 달라는 요청이면 add_characters, add_locations를 쓴다.\n"+
       "- 도구 결과에 최신 상태가 담겨 오니 그것을 근거로 다음 행동을 정하라. 이름이 겹치거나 대상이 애매하면 실행 전에 짧게 물어라.\n"+
       "- 삭제 도구는 사용자에게 확인 창이 뜬다. 사용자가 취소하면 그대로 따르라.\n"+
       "- 질문에는 도구 없이 답해도 된다. 실행을 마치면 무엇을 했는지 한국어로 2~3문장 이내로 짧게 알려라. 만든 글 전체를 채팅에 다시 붙이지 마라.\n"+
       "- 매 요청 앞에 [현재 앱 상태]가 붙는다. 그것이 사용자가 지금 보고 있는 화면과 작품 데이터다.\n"+
       "[작품 구조]\n"+
-      "- 작품 안에 시나리오 문서들이 있고, 각 문서는 장면(S#1, S#2…)으로, 장면은 컷(웹툰은 칸)으로 나뉜다. 문서는 작품 유형에 따라 화(드라마·애니 롱·웹툰), 시퀀스(장편 영화), 버전(광고)이라 부르고, 단편·숏 애니는 보통 문서 하나다. 도구의 episode 값은 목록 순서 번호(1부터)다. [현재 앱 상태]의 작품 유형·구조를 따라 사용자에게 그 이름으로 말하라.\n"+
+      "- 작품 안에 시나리오 문서들이 있고, 각 문서는 장면(S01, S02…)으로, 장면은 컷(웹툰은 칸)으로 나뉜다. 문서는 작품 유형에 따라 화(드라마·애니 롱·웹툰), 시퀀스(장편 영화), 버전(광고)이라 부르고, 단편·숏 애니는 보통 문서 하나다. 도구의 episode 값은 목록 순서 번호(1부터)다. [현재 앱 상태]의 작품 유형·구조를 따라 사용자에게 그 이름으로 말하라.\n"+
       "- 작품 유형은 update_project_info의 format으로 바꿀 수 있다(데이터는 그대로).\n"+
       "- 인물·장소·룩 가이드(작품 공통 룩)는 작품(시리즈)에 한 번 등록하면 모든 에피소드가 공유한다. 컷·룩·이미지를 만들 때 장면의 등장인물·장소 이름으로 등록된 시트를 앱이 자동으로 찾아 붙이므로, 사용자에게 시트를 첨부하라고 요구하지 마라.\n"+
       "- '2화 5장면 컷 만들어줘' 같은 요청은 generate_cuts(episode=2, scene_number=5)로 바로 실행한다. 그 화에 장면이 아직 없으면 open_episode 후 analyze_scenes를 먼저 한다.\n"+
@@ -4919,7 +4949,7 @@
     const AI_TOOLS=[
       {name:"write_scenario",description:"현재 열린 시나리오(스토리) 문서의 본문을 쓴다. mode='replace'는 본문 전체를 바꾸고, 'append'는 끝에 이어 붙인다. 결과는 시나리오 편집기에 바로 보인다.",
         input_schema:{type:"object",properties:{
-          text:{type:"string",description:"쓸 시나리오 본문. 장면은 'S#1. 장소 / 시간' 제목 줄로 시작."},
+          text:{type:"string",description:"쓸 시나리오 본문. 장면은 'S01. 장소 / 시간' 제목 줄로 시작."},
           mode:{type:"string",enum:["replace","append"],description:"replace=전체 교체, append=끝에 이어 쓰기"}},
           required:["text","mode"],additionalProperties:false}},
       {name:"create_scenario_document",description:"새 에피소드(다음 화 시나리오 문서)를 목록 끝에 만들고 연다. name은 에피소드 제목(선택, 화 번호는 자동). text를 주면 본문도 함께 쓴다.",
@@ -4934,7 +4964,7 @@
       {name:"generate_cuts",description:"지정한 문서(화·시퀀스·버전)의 장면을 컷 리스트(웹툰이면 칸)로 분해한다(앱의 '컷 생성'과 같다). 룩 가이드에서 적용한 룩과 장면의 등장인물·장소 시트가 자동으로 첨부된다. 이미 컷이 있으면 사용자에게 다시 만들지 확인 창이 뜬다. 끝나면 그 장면의 스토리보드 화면을 연다.",
         input_schema:{type:"object",properties:{
           episode:{type:"integer",minimum:1,description:"문서 순서 번호(2화=2, 시퀀스 3=3). 생략하면 지금 열린 문서"},
-          scene_number:{type:"integer",minimum:1,description:"장면 번호(S#)"},
+          scene_number:{type:"integer",minimum:1,description:"장면 번호"},
           count:{type:"integer",minimum:1,maximum:40,description:"컷 개수(선택)"},
           duration:{type:"integer",minimum:1,maximum:30,description:"컷당 길이 초(선택)"}},
           required:["scene_number"],additionalProperties:false}},
@@ -7423,7 +7453,7 @@
     if(k.sec==="board")tlSoon(); else if(tlPlaying)tlStop();   // 타임라인은 콘티에서만 보인다(보일 때 크기를 다시 잰다)
     const on=k.sec==="plan";
     document.body.classList.toggle("vt-on",inn);
-    renderTree(); if(typeof updateAiCtx==="function")updateAiCtx();
+    renderTree(); if(typeof updateAiCtx==="function")updateAiCtx(); dupSoon();   // 시나리오 화면이 열리면 겹친 장면이 있는지 본다
     if(bootInitDone&&on&&k.tab==="scn"&&!editingSceneId)renderScenes();   // 어셋에서 바꾼 그림이 장면 카드 이름표에도 바로 보이게
   }
   /* ===== 위쪽 화살표 메뉴 = 제작 순서 (2026-12-30 사용자 결정: 아이디어 | 스토리 → 어셋(예전 이름 비주얼) → 콘티 → 필름) =====
