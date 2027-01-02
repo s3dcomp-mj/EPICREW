@@ -2218,7 +2218,7 @@
     const names=list.map(t=>t.title); let sum=names.slice(0,3).join(", "); if(names.length>3)sum+=" 외 "+(names.length-3)+"개";
     ctLastSent={phrase:TASK_PHRASE+" ("+list.length+"개: "+sum+")",n:list.length};
     ctLastSent.copied=await copyText(ctLastSent.phrase);
-    ctTab="work"; ctPaint(); ctSchedule(8000); if(mpView==="video"&&!vdPlay)renderVideo();
+    ctTab="work"; ctPaint(); ctSchedule(8000); if(mpView==="video")renderVideo();
   }
   $("#td-send").addEventListener("click",sendTodos);
   document.addEventListener("epicrew-trial-login",()=>pollTasks());
@@ -8965,7 +8965,7 @@
        scene.props / propsOff (쉼표 글자)                     장면 소품, 자동으로 잡힌 소품 중 뺀 것
        cut.vids[{id,mid,name,type,size,ts}] / vidSel          예전 컷 영상. 파일은 Store 키 epicrew_media.<mid>
        cut.cid, scene.vg                                       영상 생성 노드(아래 '영상 생성 (노드 방식)') */
-  var mpView="", docSec="story", scSec="board", vdScene=null, navLast="", stId=null, stSel=null, stRaf=0, vdPlay=null, vdUp=null;
+  var mpView="", docSec="story", scSec="board", vdScene=null, navLast="", stId=null, stSel=null, stRaf=0, vdUp=null;
   function icSvg(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+navIc(k)+'</svg>'; }
   // 메뉴 아이콘. r- 로 시작하는 것은 1차 메뉴
   function navIc(k){ return {
@@ -9107,7 +9107,7 @@
       return head; }
     if(!a.some(c=>!c.off))return Object.assign(head,{p:["콘티로 →",()=>openSceneWorkspace(sc.id)]});
     const g=vgGet(sc,a), full=vgOrder(g,a).filter(n=>vgInFin(n,a)), no=full.filter(n=>!vgCur(n)), left=no.filter(n=>!vgTask(sc,n,a)&&!veTask(sc,n)), undo=(vgUndos[sc.id]||[]).length;
-    head.x=[undo?["되돌리기",vgUndo]:null,["더 보기",e=>nMenu(e,[["이어 보기",()=>linePlay()],["영상 칸 추가",()=>$(".vs-add [data-vgadd]")&&$(".vs-add [data-vgadd]").click()],["타임라인 열기",()=>{ openSceneWorkspace(sc.id); navSync(); setTimeout(()=>tlFull(true),60); }]]),"menu"]].filter(Boolean);
+    head.x=[undo?["되돌리기",vgUndo]:null,["더 보기",e=>nMenu(e,[["영상 칸 추가",()=>$(".vs-add [data-vgadd]")&&$(".vs-add [data-vgadd]").click()],["타임라인 열기",()=>{ openSceneWorkspace(sc.id); navSync(); setTimeout(()=>tlFull(true),60); }]]),"menu"]].filter(Boolean);
     if(no.length){ head.p=[AI_+(no.length<full.length?"남은 ":"")+"영상 "+(left.length||no.length)+"개 만들기",()=>{ vgCtx(true); vgAsk(left.map(n=>n.id)); }]; head.wait=left.length?"":headWait(no.map(n=>vgTask(sc,n,a)||veTask(sc,n)).filter(Boolean)); return head; }
     const i=scenes.indexOf(sc), k=scenes.slice(i+1).concat(scenes.slice(0,i)).find(s=>!flowFilm(s,arr(s)));
     head.p=k?["다음 장면 "+scNo(k.number)+" →",()=>{ if(arr(k).some(c=>!c.off)){ atScene[activeId]=k.id; navGo("video"); renderTree(); } else openSceneWorkspace(k.id); }]:["작품 이어 보기",()=>linePlay(true)];
@@ -9255,7 +9255,7 @@
   function mpClose(){
     g3Drop();
     if(tlFullOn){ tlStop(); tlFull(false); }
-    if(mpView){ vdStop(); if(mpView==="idea"&&window.EpiBoard)EpiBoard.close(); mpView=""; $("#mpage").classList.remove("show"); $("#mpage").innerHTML=""; }
+    if(mpView){ vtClose(); if(mpView==="idea"&&window.EpiBoard)EpiBoard.close(); mpView=""; $("#mpage").classList.remove("show"); $("#mpage").innerHTML=""; }
   }
   function openMp(v){
     g3Drop();
@@ -9466,7 +9466,7 @@
 
   /* ----- 지금 장면 · 장면 카드의 인물·장소·소품 ----- */
   function stSoon(){ if(!stRaf)stRaf=requestAnimationFrame(()=>{ stRaf=0;
-    navSync(); renderThings(); if(mpView&&mpView!=="plan"&&mpView!=="idea"&&!$("#mpage").contains(document.activeElement)&&!vdPlay)renderMp(); }); }
+    navSync(); renderThings(); if(mpView&&mpView!=="plan"&&mpView!=="idea"&&!$("#mpage").contains(document.activeElement))renderMp(); }); }
   function stFromCursor(){
     const p=editor.selectionStart, i=textBlocks(editor.value).findIndex(b=>p>=b.start&&p<b.end);
     if(i<0||!scenes[i])return; const id=scenes[i].id, moved=id!==stId||edRead;
@@ -9566,7 +9566,7 @@
     if(pid!==curProjectId||(board?swSceneId!==sid:mpView!=="video"||vdScene!==sid))return;
     if(board){ vgCids(cutsByScene[sid]||[]); vdScene=sid; openMp("video"); }
     const x=vgCtx(), c=x&&x.arr.find(k=>k.cid===cid); if(!c)return;
-    g3Drop(); vdStop(); const all=assetNames(x.sc.characters), txt=(c.description||"")+(c.dialogue||""), some=all.filter(n=>txt.includes(n)), dur=Math.min(30,vdDur(c)), d=c.pv&&c.pv.data?Object.assign({},c.pv.data,{dur}):g3Auto(c,x.sc,x.arr), pic=tlPic(c);
+    g3Drop(); vtClose(); const all=assetNames(x.sc.characters), txt=(c.description||"")+(c.dialogue||""), some=all.filter(n=>txt.includes(n)), dur=Math.min(30,vdDur(c)), d=c.pv&&c.pv.data?Object.assign({},c.pv.data,{dur}):g3Auto(c,x.sc,x.arr), pic=tlPic(c);
     $("#mpage").innerHTML='<div class="g3"><div class="g3-head"><button class="btn" data-g3close="1">‹ 돌아가기</button><span class="vg-t">'+scNo(x.sc.number)+' '+cutNo(c.number)+' · 3D Previz</span><span class="grow"></span><button class="btn g3-save" data-g3save="1">이 컷에 저장</button></div><div id="g3-box"></div></div>';
     g3={pid,sid:x.sc.id,cid,dur,board,sets:new Set(g3Sets(d).map(i=>i.mid))};
     try{ g3.pv=Previz.mount($("#g3-box"),d,{ratio:frameAspect(x.sc).r,dur,names:some.length?some:all,pic:pic?frameDataURI(pic):"",text:[[c.shot,c.camera].filter(Boolean).join(" · "),c.description,c.dialogue].map(t=>String(t||"").trim()).filter(Boolean),match:(men,say)=>g3Match(frameDataURI(pic),men,all,x.sc,say),pick:g3Pick,load:g3Load,say:toast,onChange:n=>{ const k=g3Cut(); if(!k)return; k.pv=Object.assign(k.pv||{},{data:n}); if(!k.pv.img)k.pv.auto=true; if(k.pv.auto)g3.redo=true; else k.pv.old=true; persistLocal(); }}); }
@@ -9620,7 +9620,7 @@
        n.rep = 대표(이어 보기에 나오는 것, vgCur), n.pin = 직접 고른 대표, n.sel = 지금 보는 버전(vgView, ""면 준비 중인 새 버전).
        만든 버전을 보다가 설정을 바꾸면 그 설정이 n으로 복사되고 n.dr=1(새 버전 준비), n.base=보던 버전. 이미 만든 버전은 바뀌지 않는다(vgTune).
      - n.out===false면 이어 보기에서 뺀 영상. 큰 팝업은 vgOpen(영상 id) 또는 vgCutAt(컷 cid) 하나만 열린다.
-     - 필름 화면 = 타임라인(2027-01-02 사용자 결정): 가로 = 영상 순서, 세로 = 같은 크기의 버전. 컷과 글은 화면에 두지 않고 팝업에만 둔다.
+     - 필름 화면 = 타임라인(2027-01-02 사용자 결정): 가로 = 영상 순서, 세로 = 같은 크기의 버전. 맨 윗줄 = 대표들(재생되는 줄, SCRATCH의 타임라인 줄), 그 아래가 다른 버전. 이름은 "Video 01". 컷과 글은 화면에 두지 않고 팝업에만 둔다.
      - 필름 화면은 버전 관리만, 설정은 버전을 눌러 들어간 큰 팝업에서만 고친다(2027-01-02 사용자 결정, SCRATCH처럼). 오른쪽 옆 창은 쓰지 않는다.
        복사·붙여넣기(vgClip)는 설정만 옮긴다: 붙인 영상에서 새 버전 준비가 된다. 다른 영상에서 온 것은 n.base="@"+버전 id.
      되돌리기(vgUndos)는 저장하지 않는다. */
@@ -9633,7 +9633,7 @@
     setTimeout(()=>{ if(/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)&&!document.activeElement.closest("#aipanel"))return;
       if(pgShown("sw"))renderSBBoard(); else if(pgShown("castpage")&&castView==="assets"&&!aeCur)renderAssets($("#cst-view")); },0); }
   function vgTasksChanged(){ cardTasksChanged(); if(mpView!=="video")return; const k=ctasks.map(t=>t.id+t.status).join(); if(k===vgSig)return;
-    setTimeout(()=>{ if(mpView!=="video"||vdPlay||$("#mpage").contains(document.activeElement)&&/^(TEXTAREA|VIDEO)$/.test(document.activeElement.tagName))return; vgSig=k; renderVideo(); },0); }
+    setTimeout(()=>{ if(mpView!=="video"||$("#mpage").contains(document.activeElement)&&/^(TEXTAREA|VIDEO)$/.test(document.activeElement.tagName))return; vgSig=k; renderVideo(); },0); }
   function vdDur(c){ return normSec(c.duration)||CUT_DEF_DUR; }
   // how "3"이면 그림이 있어도 3D 화면을 보여 준다
   function vdPicHTML(c,how){ const p=c?tlPic(c):"", d=(!p||how==="3")&&g3Img(c); return p||d?'<img alt="" draggable="false" src="'+(d||frameDataURI(p))+'">':'<div class="vd-none">아직 그림이 없어요</div>'; }
@@ -9714,7 +9714,7 @@
     if(ra.k3!==rb.k3)out.push("카메라를 "+(rb.k3?"3D로":"글로")); else if(ta!==tb)out.push("카메라 글 고침"); if(t(a.text)!==t(b.text))out.push("바라는 점 고침"); return out.join(", "); }
   // 어느 버전에서 무엇을 바꿨는지 한 줄. v가 없으면 준비 중인 새 버전
   function vgNote(x,n,v){ const fid=v?v.from:n.base, i=n.vids.findIndex(k=>k.id===fid), f=n.vids[i];
-    if(v&&v.by!=="claude")return "직접 올린 영상"; if((fid||"")[0]==="@"){ const o=vgOrder(x.g,x.arr), k=o.findIndex(m=>m.vids.some(q=>q.id===fid.slice(1))); return (k<0?"복사한 설정":"영상 "+(k+1)+" "+verLabel(o[k].vids.findIndex(q=>q.id===fid.slice(1))+1)+" 설정")+"에서 시작"; }
+    if(v&&v.by!=="claude")return "직접 올린 영상"; if((fid||"")[0]==="@"){ const o=vgOrder(x.g,x.arr), k=o.findIndex(m=>m.vids.some(q=>q.id===fid.slice(1))); return (k<0?"복사한 설정":vgNm(k)+" "+verLabel(o[k].vids.findIndex(q=>q.id===fid.slice(1))+1)+" 설정")+"에서 시작"; }
     if(!f)return !v||!n.vids.indexOf(v)?"처음 설정":v.set&&!v.est?"새 설정":"예전에 만든 영상";
     const d=vgDiff(x,n,f.set||n,v?v.set||n:n,vgResV(x,n,f),v?vgResV(x,n,v):vgRes(x,n,n)); return d?verLabel(i+1)+"에서 "+d:verLabel(i+1)+" 설정 그대로 한 번 더"; }
   // 설정 고치기. 만든 버전을 보고 있었다면 그 설정을 복사해 새 버전 준비를 시작한다. 만든 버전은 그대로 남는다
@@ -9744,20 +9744,23 @@
   function vgOff(id,vid,on){ vgEdit(g=>{ const n=g.nodes.find(k=>k.id===id), v=n&&n.vids.find(k=>k.id===vid); if(!v)return; if(!n.rep)n.rep=vgCur(n).id; if(on){ v.off=1; n.sel=vgCur(n).id; } else delete v.off; }); }
   function vgStop(id){ vgEdit((g,x)=>{ const n=g.nodes.find(k=>k.id===id); if(!n||vgLock(x,n))return; ctasks.filter(t=>t.vidNode===n.id&&t.sceneId===x.sc.id&&t.status==="draft").forEach(vgDrop); const v=vgCur(n); delete n.dr; delete n.base; if(v){ n.sel=v.id; if(v.set){ const S=vgPick(v.set); VG_K.forEach(k=>{ if(S[k]===undefined)delete n[k]; else n[k]=S[k]; }); } } }); }
   const vgShot=v=>v&&v.th?'<img alt="" draggable="false" src="'+v.th+'">':v&&vgThBad[v.id]&&fpURL(v.mid)?vgClipHTML(v):"", vgClipHTML=v=>'<video src="'+fpURL(v.mid)+'#t=0.1" muted playsinline preload="metadata"></video>', vgWait=t=>!t?"준비 중":t.status==="draft"?"전달 전":"만드는 중";
+  function vgNm(i){ return "Video "+String(i+1).padStart(2,"0"); }
   const vgCan=()=>!!vgClip&&vgClip.pid===curProjectId;
   // 아직 안 만든 버전에 보여 줄 그림: 첫 화면으로 쓰는 컷, 없으면 참고하는 컷
   function vgFirst(x,n){ const cs=vgCuts(n,x.arr), R=vgRes(x,n,n); return cs.find(c=>c.cid===R.f)||vgPics(n,cs)[0]; }
   // 타임라인의 한 칸(모두 같은 크기). 누르면 그 버전으로 들어간다. 할 수 있는 일은 ⋯ 안에 있다
-  function vgCardHTML(x,n,v,t){ const S=vgView(n), on=v?S===v:!S, i=v?n.vids.indexOf(v):n.vids.length, rep=v&&vgCur(n)===v, no=verLabel(i+1), et=!v&&veTask(x.sc,n), c=v?null:vgFirst(x,n), cs=vgCuts(n,x.arr), dn=ctDrafts().length;
+  function vgCardHTML(x,n,v,t){ const S=vgView(n), on=v?S===v:!S, i=v?n.vids.indexOf(v):n.vids.length, rep=v&&vgCur(n)===v, no=verLabel(i+1), et=!v&&veTask(x.sc,n), cs=vgCuts(n,x.arr), dn=ctDrafts().length;
     const go=v?"":et?'<span class="vs-go">끝 그림 '+(et.status==="draft"?"담음":"만드는 중")+'</span>':!cs.length?'<button class="vs-go" data-vpick="1">'+cutWord()+' 고르기</button>':!t?'<button class="vs-go" data-vgask="1">'+(i?no+" 만들기":"영상 만들기")+'</button>':t.status==="draft"?'<button class="vs-go" data-vgsend="1">'+(dn>1?"할 일 "+dn+"개 전달하기":"Claude에게 전달하기")+'</button>':'<span class="vs-go">만드는 중<i class="vs-br"></i></span>';
-    return '<div class="vs-vc'+(on?" on":"")+(v&&!rep?" dim":"")+(v&&v.off?" off":"")+'"><button class="vs-vm" data-vsel="'+(v?v.id:"")+'" aria-label="'+no+' 열기" title="'+fpA(vgNote(x,n,v))+'"><span class="vs-vt"'+(v?' data-th="'+v.id+'"':'')+'>'+(v?vgShot(v):c?vdPicHTML(c):"")+'</span><span class="vs-vx"><b>'+no+'</b>'+(rep?'<u>대표</u>':v?'':'<em>'+vgWait(t)+'</em>')+'</span></button>'+go+'<button class="vs-mn" data-vcm="'+(v?v.id:"")+'" aria-label="'+no+' 메뉴">⋯</button></div>'; }
+    return '<div class="vs-vc'+(v?"":" no")+(on?" on":"")+(v&&!rep?" dim":"")+(v&&v.off?" off":"")+'"><button class="vs-vm" data-vsel="'+(v?v.id:"")+'" aria-label="'+no+' 열기" title="'+fpA(vgNote(x,n,v))+'"><span class="vs-vt"'+(v?' data-th="'+v.id+'"':'')+'>'+(v?vgShot(v):"")+'</span><span class="vs-vx"><b>'+no+'</b>'+(rep&&n.vids.length>1?'<u>대표</u>':'')+'</span></button>'+go+'<button class="vs-mn" data-vcm="'+(v?v.id:"")+'" aria-label="'+no+' 메뉴">⋯</button></div>'; }
   function vgCardMenu(b,id,vid){ const x=vgCtx(), n=x&&x.g.nodes.find(k=>k.id===id), v=n&&n.vids.find(k=>k.id===vid), t=n&&vgTask(x.sc,n,x.arr), l=[]; if(!n)return;
     if(v&&v.off)l.push(["되살리기",()=>vgOff(id,vid,false)],["삭제",()=>vdDel(id,vid)]);
     else { if(v&&vgCur(n)!==v)l.push(["대표로",()=>vgRep(id,vid)]); l.push(["복사",()=>vgCopy(id,vid)]); if(vgCan())l.push(["붙여넣기",()=>vgPaste(id)]); if(v&&n.vids.length>1)l.push(["비교",()=>vgCmpOpen(id,vid)],["치우기",()=>vgOff(id,vid,true)]); if(!v&&n.vids.length&&!(t&&t.status==="pending"))l.push(["그만두기",()=>vgStop(id)]); }
     vgGoto(id); nMenu(b,l); }
-  function vgStackHTML(x,n,t){ const l=n.vids.slice().reverse(), off=l.filter(v=>v.off), fo=vgFo[n.id];
-    return (!n.vids.length||n.dr||t?vgCardHTML(x,n,null,t):"")+l.filter(v=>!v.off).map(v=>vgCardHTML(x,n,v,t)).join("")+(off.length?'<button class="vs-of" data-vfo="1" aria-expanded="'+!!fo+'">치운 버전 '+off.length+'개 '+(fo?"접기":"보기")+'</button>'+(fo?off.map(v=>vgCardHTML(x,n,v,t)).join(""):""):""); }
-  function vgCmpOpen(id,v){ vgOpen=vgCutAt=""; const x=vgCtx(), n=x.g.nodes.find(k=>k.id===id), c=vgCur(n), on=n.vids.filter(v=>!v.off), o=c.id!==v?c:on[on.indexOf(c)-1]||on.find(k=>k!==c)||n.vids.find(k=>k!==c); if(o){ const two=[o.id,v].sort((a,d)=>n.vids.findIndex(k=>k.id===a)-n.vids.findIndex(k=>k.id===d)); vgCmp={id,a:two[0],b:two[1]}; renderVideo(); } }
+  // 맨 위 = 대표(타임라인 줄), 그다음 준비 중인 새 버전, 그 아래로 나머지(새것부터)
+  function vgRows(x,n,t){ const c=vgCur(n), l=n.vids.filter(v=>!v.off&&v!==c).reverse(); return (c?[c]:[]).concat(!c||n.dr||t?[null]:[],l); }
+  function vgStackHTML(x,n,t){ const c=vgCur(n), off=n.vids.filter(v=>v.off&&v!==c).reverse(), fo=vgFo[n.id];
+    return vgRows(x,n,t).map(v=>vgCardHTML(x,n,v,t)).join("")+(off.length?'<button class="vs-of" data-vfo="1" aria-expanded="'+!!fo+'">치운 버전 '+off.length+'개 '+(fo?"접기":"보기")+'</button>'+(fo?off.map(v=>vgCardHTML(x,n,v,t)).join(""):""):""); }
+
   // 비교: 두 영상을 나란히, 다른 설정만 밝게
   function vgCmpHTML(x){ const n=vgCmp&&x.g.nodes.find(k=>k.id===vgCmp.id), two=n&&[vgCmp.a,vgCmp.b].map(k=>n.vids.find(v=>v.id===k)); if(!two||!two[0]||!two[1]){ vgCmp=null; return ""; }
     const row=v=>{ const S=v.set||n, R=vgResV(x,n,v), c=x.arr.find(k=>k.cid===R.f); return [["길이",R.sec+"초"],["콘티 그림",c?cutNo(c.number)+"로 시작":R.p===0?"없음":"참고만 하기"],["재료",R.as.map(k=>k.slice(k.indexOf(":")+1)).join(", ")||"없음"],["카메라",R.k3?"3D로 직접 잡기":"글"+((S.camt||"").trim()?": "+S.camt.trim():"로 설명")],["바라는 점",(S.text||"").trim()||"없음"]]; }, rs=two.map(row);
@@ -9772,7 +9775,6 @@
 
   function renderVideo(){
     if(g3){ if(g3Cut()&&g3.sid===vdScene&&$("#g3-box"))return; g3Drop(); }   // 3D로 잡는 중에는 그 화면을 지킨다
-    vdStop();
     if(!scenes.some(s=>s.id===vdScene))vdScene=(scenes.find(s=>s.id===swSceneId||s.id===selectedSceneId)||scenes.find(s=>(cutsByScene[s.id]||[]).length)||scenes[0]||{}).id||null;
     if(vdScene)atScene[activeId]=vdScene;
     const x=vgCtx(), cw=cutWord(), mp=$("#mpage");
@@ -9784,16 +9786,16 @@
     if(vgOpen&&!g.nodes.some(n=>n.id===vgOpen))vgOpen=""; if(vgCutAt&&!arr.some(c=>c.cid===vgCutAt))vgCutAt=""; if(vgPickId&&vgPickId!==vgOpen)vgPickId="";
     if(vgCutAt&&!g.nodes.some(n=>n.id===vgCutIn&&n.cuts.includes(vgCutAt)))vgCutIn=(ord.find(n=>n.cuts.includes(vgCutAt))||{}).id||"";
     if(!ord.some(n=>n.id===vgAt))vgAt=(ord[0]||{}).id||""; if(vgOpen)vgAt=vgOpen;
-    mp.innerHTML='<div class="vs'+(f=>f.h>f.w?" tall":"")(frameAspect(sc))+'" data-sc="'+sc.id+'"><div class="vs-list">'+   // 이어 보기·되돌리기·남은 영상 만들기는 새 틀(#nline, #nhead)에 있다
+    mp.innerHTML='<div class="vs'+(f=>f.h>f.w?" tall":"")(frameAspect(sc))+'" data-sc="'+sc.id+'"><div class="vs-list"><i class="vt-ph" aria-hidden="true"></i>'+   // 이어 보기·되돌리기·남은 영상 만들기는 새 틀(#nline, #nhead)에 있다
       ord.map((n,i)=>vgRowHTML(x,n,i,ord)).join("")+
-      '<div class="vs-add"><button class="btn" data-vgadd="1">＋ 영상 추가</button>'+(free.length?'<span class="s">아직 영상에 안 넣은 '+cw+': '+free.map(c=>cutNo(c.number)).join(", ")+'</span>':'')+'</div></div>'+vgSideHTML(x,ord)+vgCmpHTML(x)+'<div class="vd-player" id="vd-player" hidden></div></div>';
+      '<div class="vs-add"><button class="btn" data-vgadd="1">＋ 영상 추가</button>'+(free.length?'<span class="s">아직 영상에 안 넣은 '+cw+': '+free.map(c=>cutNo(c.number)).join(", ")+'</span>':'')+'</div></div>'+vgSideHTML(x,ord)+vgCmpHTML(x)+'</div>'; vtMount(x);
     mp.querySelectorAll(".vs-row").forEach(e=>{ const n=g.nodes.find(k=>k.id===e.dataset.vn), l=e.querySelector(".vs-vl"); if(l)l.scrollTop=n&&n.vids.length&&!vgView(n)?0:vtop[n.id]||0; }); vgThumbs();
     { const l=mp.querySelector(".vs-list"), o=l.querySelector(".vs-row.on"), k=vgOpen||vgCutAt; l.scrollTop=top; l.scrollLeft=lft; if(o&&renderVideo.at!==k)o.scrollIntoView({block:"nearest",inline:"nearest"}); renderVideo.at=k; } const s2=mp.querySelector(".vs-sb"); if(s2){ s2.scrollTop=stop; s2.querySelectorAll("textarea").forEach(mpGrow); } flowSoon();
   }
   function VS_IC(d){ return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>'; }
   function vgRowHTML(x,n,i,ord){
     const {sc,arr}=x, cs=vgCuts(n,arr), v=vgCur(n), t=vgTask(sc,n,arr), nx=ord[i+1], sec=v&&!n.dr?vgResV(x,n,v).sec:vgRes(x,n,n).sec;
-    return '<article class="vs-row'+(vgAt===n.id?" on":"")+(n.out===false?" out":"")+'" id="vs-'+n.id+'" data-vn="'+n.id+'"><div class="vs-h"><b>영상 '+(i+1)+'</b><span class="s">'+(cs.length?sec+"초":"")+(n.out===false?" · 이어 보기에서 뺌":"")+'</span><span class="grow"></span><button class="vs-mn" data-vmn="1" aria-label="영상 '+(i+1)+' 메뉴">⋯</button></div><div class="vs-vl">'+vgStackHTML(x,n,t)+'</div></article>'+
+    return '<article class="vs-row'+(vgAt===n.id?" on":"")+(n.out===false?" out":"")+'" id="vs-'+n.id+'" data-vn="'+n.id+'"><div class="vs-h"><b>'+vgNm(i)+'</b><span class="s">'+(cs.length?sec+"초":"")+(n.out===false?" · 이어 보기에서 뺌":"")+'</span><span class="grow"></span><button class="vs-mn" data-vmn="1" aria-label="'+vgNm(i)+' 메뉴">⋯</button></div><div class="vs-vl">'+vgStackHTML(x,n,t)+'</div></article>'+
       (nx&&cs.length&&vgCuts(nx,arr).length?'<div class="vs-sp"><div class="vs-ic"><button class="vs-mg" data-vgadd="'+n.id+'" aria-label="이 사이에 새 영상 넣기" data-t="새 영상 넣기">'+VS_IC('<path d="M12 5v14M5 12h14"/>')+'</button><button class="vs-mg" data-vmerge="'+n.id+'" aria-label="두 영상을 하나로 합치기" data-t="하나로 합치기">'+VS_IC('<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>')+'</button></div></div>':'<div class="vs-gap"></div>');
   }
   // 큰 팝업: 왼쪽 = 영상과 버전(컷이면 그림), 오른쪽 = 설정
@@ -9809,7 +9811,7 @@
     const n=g.nodes.find(k=>k.id===vgOpen); if(!n)return ""; const i=ord.indexOf(n), cs=vgCuts(n,arr), v=vgView(n), t=vgTask(sc,n,arr), et=veTask(sc,n), S=vgSet(n), R=v?vgResV(x,n,v):vgRes(x,n,S), lock=vgLock(x,n), ro=lock?' readonly':'', all=apAll(), as=R.as.map(k=>all.find(o=>vgKey(o)===k)).filter(Boolean);
     const seg=(k,o,on)=>'<div class="vs-seg">'+o.map(([q,l])=>'<button data-vtu="'+k+':'+q+'" aria-pressed="'+(q===on)+'">'+l+'</button>').join("")+'</div>', c0=cs[0], k3=S.cam==="3"||S.cam!=="t"&&R.k3, pics=vgPics(S,cs), vn=v?verLabel(n.vids.indexOf(v)+1):n.vids.length?verLabel(n.vids.length+1):"", nw=verLabel(n.vids.length+1);
     const tile=(a,im,l,cls)=>'<button class="vs-ti'+(cls||"")+'" '+a+'>'+(im||'<span class="vd-none">그림 없음</span>')+'<em>'+l+'</em></button>', rest=all.filter(o=>!as.includes(o));
-    return wrap("영상 "+(i+1)+" · "+(vn||nw),i&&"v:"+ord[i-1].id,ord[i+1]&&"v:"+ord[i+1].id,' data-vn="'+n.id+'"',vgPopL(x,n),
+    return wrap(vgNm(i)+" · "+(vn||nw),i&&"v:"+ord[i-1].id,ord[i+1]&&"v:"+ord[i+1].id,' data-vn="'+n.id+'"',vgPopL(x,n),
       '<section id="vq-s"><h3>몇 초로 만들까요?</h3><div class="vs-len"><button data-vtu="dur:-1" aria-label="1초 줄이기">−</button><b>'+R.sec+'초</b><button data-vtu="dur:1" aria-label="1초 늘리기">＋</button></div><p class="s">'+(S.dur&&S.dur!==vgSec(cs)?cutWord()+' 길이를 더하면 '+vgSec(cs)+'초예요. <button class="vs-ln" data-vtu="dur:0">이 길이로 맞추기</button>':cutWord()+" 길이를 더한 값이에요.")+'</p></section>'+
       '<section id="vq-r"><h3>무엇을 보고 만들까요?</h3><div class="vs-rf">'+as.map(o=>'<div class="vs-ra"><i>'+(o.x.img?'<img alt="" src="'+o.x.img+'">':'<span class="vd-none">그림 없음</span>')+'</i>'+esc(o.n)+'<button data-vtu="noA:'+fpA(vgKey(o))+'" aria-label="'+fpA(o.n)+' 빼기">✕</button></div>').join("")+(rest.length?'<button class="vs-rp2" data-vadd="1" aria-expanded="'+(vgAdd===n.id)+'" aria-label="재료 넣기">＋</button>':'')+'</div>'+(vgAdd===n.id&&rest.length?'<div class="vs-rl">'+rest.map(o=>'<button data-vtu="addA:'+fpA(vgKey(o))+'">'+(o.x.img?'<img alt="" src="'+o.x.img+'">':'')+esc(o.n)+'</button>').join("")+'</div>':'')+'<p class="s">'+(as.length?cutWord()+"에 나오는 인물과 장소예요.":"정해 둔 재료가 없어요.")+(sceneAssets(sc).style?" 룩 가이드도 함께 봐요.":"")+'</p></section>'+
       '<section id="vq-f"><h3>콘티 그림을 어떻게 쓸까요?</h3>'+(cs.some(tlPic)?seg("ref",[["0","첫 화면으로 시작"],["1","참고만 하기"]],S.ref?"1":"0")+'<div class="vs-tg">'+cs.filter(tlPic).map(c=>{ const u=pics.includes(c), f=c.cid===R.f; return tile('data-vtu="noP:'+c.cid+'" aria-pressed="'+u+'" title="'+(u?"누르면 안 써요":"누르면 다시 써요")+'"',vdPicHTML(c),cutNo(c.number)+(f?" 첫 화면":u?" 참고":" 안 씀"),f?" f":u?"":" no"); }).join("")+'</div><p class="s">'+(R.f?cutNo(c0.number)+" 그림 그대로 영상이 시작돼요.":S.ref?"그림과 똑같이 시작하지 않고, 인물 자리와 분위기만 따라가요.":!tlPic(c0)?cutNo(c0.number)+"의 그림이 없어서, 다른 그림은 참고만 해요.":"첫 "+cutWord()+" 그림을 안 써서, 다른 그림은 참고만 해요.")+'</p>':'<p class="s">아직 콘티 그림이 없어요. 글만 보고 만들어요.</p>')+'</section>'+
@@ -9864,7 +9866,7 @@
   async function veTaskOf(x,n){
     const {sc,arr}=x, c=vgCuts(n,arr)[0], img=await vgJpg(frameDataURI(tlPic(c))), no=vgOrder(x.g,arr).indexOf(n)+1;
     return {kind:"endimg",...noteContext(),sceneId:sc.id,endNode:n.id,endFrom:veFrom(c),refImgs:[img],
-      title:((projectTitle||"").trim()||"작품")+" · "+scNo(sc.number)+" 영상 "+no+" ("+cutNo(c.number)+") 끝 그림",
+      title:((projectTitle||"").trim()||"작품")+" · "+scNo(sc.number)+" "+vgNm(no-1)+" ("+cutNo(c.number)+") 끝 그림",
       guide:"영상의 마지막 화면이 될 '끝 그림' 한 장을 만든다(Higgsfield 등 그림 고치기 기능). "+VE_MAKE+" 컷 그림은 바꾸지 않는다. 사용자 메모가 있으면 지침보다 우선.",
       prompt:"[작품] "+((projectTitle||"").trim()||"(제목 없음)")+"\n[장면] "+scNo(sc.number)+" "+stripSlug(sc.title)+"\n[시작 그림] 참고 그림 1 = "+cutNo(c.number)+" 그림\n["+cutWord()+" 내용] "+String(c.description||"").trim()+
         ((n.text||"").trim()?"\n[영상에서 원하는 움직임] "+n.text.trim():"")+"\n\n[마지막 모습 — 꼭 지킬 것]\n"+(n.end&&n.end.text||"").trim(),
@@ -9875,7 +9877,7 @@
     if(!(n.end.text||"").trim()){ toast("마지막에 어떤 모습인지 먼저 적어 주세요."); const t=document.querySelector('[data-vn="'+id+'"] [data-vet]'); if(t)t.focus(); return; }
     saveActiveFromUI(); persistLocal(); showBusy("그림을 준비하는 중…"); let t; try{ t=await veTaskOf(x,n); }finally{ hideBusy(); }
     if(!t.refImgs[0]){ toast("시작 그림을 읽지 못했어요. 잠시 뒤 다시 해 주세요.",true); return; }
-    await ctAdd(t); if(mpView==="video"&&!vdPlay)renderVideo();
+    await ctAdd(t); if(mpView==="video")renderVideo();
   }
   function applyEndImgTask(t){
     const r=t.result||{}; if(!/^data:image\//.test(r.img||""))throw new Error("Claude가 보낸 그림이 없어요."); let old=null;
@@ -9896,7 +9898,7 @@
     if((vids.length||end.length)&&!(await confirmDialog("이 칸의 영상"+(vids.length?" "+vids.length+"개":"")+(end.length?"과 끝 그림":"")+"도 함께 지워져요. 휴지통에 남지 않고 되돌리기로도 돌아오지 않아요. "+cutWord()+"은 그대로 있어요.","지우기")))return; if(vdScene!==sid)return;
     vgEdit((g,y)=>{ const m=g.nodes.find(k=>k.id===id); if(m){ vgDropDraft(y.sc,m); vgOut(g,y.arr,m); } vgForget(y.arr,vids); }); vgFree(vids.concat(end)); }
   async function g3Remove(cid){ const x=vgCtx(), c=x&&x.arr.find(k=>k.cid===cid); if(!c||!c.pv||!(await confirmDialog("이 "+cutWord()+"의 3D를 지울까요? 잡아 둔 카메라와 인물 자리도 함께 지워지고 되돌릴 수 없어요.","지우기")))return; const files=g3Files(c); vgEdit((g,y)=>{ const k=y.arr.find(q=>q.cid===cid); if(k)delete k.pv; }); vgFree(files); }
-  async function vgPicAsk(cid){ const x=vgCtx(true), i=x?x.arr.findIndex(c=>c.cid===cid):-1; if(i<0||vgPicTask(x.sc,x.arr[i]))return; await delegateFrames([i],{sceneId:x.sc.id,stage:"storyboard"}); if(mpView==="video"&&!vdPlay)renderVideo(); }
+  async function vgPicAsk(cid){ const x=vgCtx(true), i=x?x.arr.findIndex(c=>c.cid===cid):-1; if(i<0||vgPicTask(x.sc,x.arr[i]))return; await delegateFrames([i],{sceneId:x.sc.id,stage:"storyboard"}); if(mpView==="video")renderVideo(); }
   // 지운 영상: 예전 자리(cut.vids)에서도 빼고, 아무 데서도 안 쓰면 파일도 지운다
   function vgForget(arr,list){ const m=new Set(list.map(v=>v.mid)); arr.forEach(c=>{ if(Array.isArray(c.vids)){ c.vids=c.vids.filter(v=>!m.has(v.mid)); if(!c.vids.some(v=>v.id===c.vidSel))delete c.vidSel; } }); }
   function vgFree(list){ if(!list.length)return; const s=JSON.stringify([scenarios,trash]); list.forEach(v=>{ if(!s.includes(v.mid))Store.removeItem(FP_MEDIA+v.mid); }); }
@@ -9941,7 +9943,7 @@
     const t={kind:"note",...noteContext(),sceneId:sc.id,vidNode:n.id,vidKeys:list.map(c=>c.cid),vidCuts:list.map(c=>c.number),vidPics:pl.map(c=>c.cid),vidCams:g3l.map(c=>c.cid),vidSet:vgPick(n),vidRes:R,vidBase:n.base||(n.vids.length?vgCur(n).id:""),endFrom:eg?veFrom(list[0]):"",refImgs:refs,guides:g3l.filter(c=>c.pv.vid).map(c=>({mid:c.pv.vid,name:g3Name(c),type:c.pv.type,size:c.pv.size})),guide:NOTE_GUIDE,
       output:"JSON 객체 {\"reply\": \"사용자에게 보여 줄 결과(글)\", \"vids\": [ {\"cut\": "+list[0].number+", \"file\": \"만든 영상 파일 경로(mp4, 50MB 이하)\"} ]"+(em?", \"end\": {\"file\": \"만든 끝 그림 파일 경로(jpg)\", \"prompt\": \"쓴 영어 프롬프트\"}":"")+"} — 영상은 하나, cut은 위 번호 그대로"};
     t.memo=t.vidMemo=scNo(sc.number)+" "+names.join(", ")+(one?"":" "+list.length+"개")+(one?" 영상을 만들어 줘.":"를 이어서 영상 하나로 만들어 줘.");
-    t.title=((projectTitle||"").trim()||"작품")+" · "+scNo(sc.number)+" 영상 "+no+" ("+(one?names[0]:names[0]+"~"+names[names.length-1])+")";
+    t.title=((projectTitle||"").trim()||"작품")+" · "+scNo(sc.number)+" "+vgNm(no-1)+" ("+(one?names[0]:names[0]+"~"+names[names.length-1])+")";
     t.prompt=notePrompt(t)+"\n\n[만들 영상] "+(one?"아래 "+cw+" 하나로 영상 하나를 만든다. "+(g3l.length?"구도와 움직임은 아래 [3D 가이드]를 따른다.":""):
       "아래 "+cw+" "+list.length+"개를 순서대로 담은 영상 '하나'를 한 번에 만든다. "+cw+" 그림은 순서대로 참고 이미지로 넣고, 프롬프트에 시간별로(Shot 1 (0-6s) …) 적어 "+cw+" 사이가 자연스럽게 이어지게 한다. 생성 모델이 이 길이를 한 번에 못 만들면 "+cw+" 경계에서 나눠 만든 뒤 이어 붙여 파일 하나로 낸다.")+
       (R.f?" 영상의 첫 프레임은 "+names[0]+" 그림(참고 그림 1)이다. 그 그림 그대로 시작한다."+(pl.length>1?" 나머지 "+cw+" 그림은 참고 이미지다.":""):pl.length?" "+cw+" 그림은 첫 프레임으로 쓰지 않고 참고 이미지로만 넣는다(인물 자리·구도·분위기만 따른다).":"")+
@@ -9956,7 +9958,7 @@
       if(veTask(x.sc,nd)){ toast("끝 그림을 만드는 일이 끝나면 영상을 맡겨 주세요."); continue; }
       showBusy("그림을 준비하는 중…"); let t; try{ t=await vgTaskOf(x,nd); }finally{ hideBusy(); }
       if(!(await ctAdd(t)))break; n++; }
-    if(n&&mpView==="video"&&!vdPlay)renderVideo();
+    if(n&&mpView==="video")renderVideo();
   }
   // 이미 '담은' 할 일은 이은 컷·글이 바뀌면 내용을 맞춰 둔다. 전달하기 직전에는 vgFlush로 마저 맞춘다.
   function vgLater(x,n){
@@ -9978,27 +9980,40 @@
     if(n.vids.length&&!n.rep)n.rep=vgCur(n).id;   // 직접 고른 대표가 없으면 새로 만든 것이 대표
     v.cuts=keys; n.vids.push(v); n.sel=v.id; if(!n.pin)n.rep=v.id; delete n.dr; delete n.base;
   }
-  // 이어 보기: 영상 칸 순서대로. 영상이 있으면 영상, 없으면 그 칸의 그림을 컷 길이만큼
-  function vdStop(){ if(!vdPlay)return; clearTimeout(vdPlay.t); vdPlay=null; const p=$("#vd-player"); if(p){ p.hidden=true; p.innerHTML=""; } }
-  function vdStart(){
-    const x=vgCtx(), p=$("#vd-player"); if(!x||!p)return; const list=[];
-    vgOrder(x.g,x.arr).forEach((n,i)=>{ const cs=vgCuts(n,x.arr), v=vgCur(n), url=v?fpURL(v.mid):""; if(!vgInFin(n,x.arr))return; if(url)list.push({url,c:cs[0],t:"영상 "+(i+1),d:vgSec(cs)}); else cs.forEach(c=>list.push({c,url:!tlPic(c)&&g3Has(c)&&c.pv.vid?fpURL(c.pv.vid):"",t:"영상 "+(i+1)+" · "+cutNo(c.number),d:vdDur(c)})); });
-    if(!list.length)return;
-    document.querySelectorAll(".vs video").forEach(v=>v.pause());
-    const run=vdPlay={t:0}; p.hidden=false;
-    p.innerHTML='<div class="vd-pm"></div><span class="vd-pl"></span><button class="vd-px" data-vplay="1">✕ 닫기</button>';
-    const step=async i=>{ if(vdPlay!==run)return; const k=list[i]; if(k&&k.url){ k.url=await Lazy.real(k.url); if(vdPlay!==run)return; } if(list[i+1]&&list[i+1].url)Lazy.real(list[i+1].url); if(!k){ vdStop(); return; }
-      const wait=()=>{ run.t=setTimeout(()=>step(i+1),k.d*1000); };
-      p.firstChild.innerHTML=k.url?'<video src="'+k.url+'" autoplay playsinline></video>':vdPicHTML(k.c); p.children[1].textContent=k.t+"  "+(i+1)+"/"+list.length;
-      const el=p.querySelector("video"); if(!el){ wait(); return; }
-      let gone=false; const next=f=>()=>{ if(!gone){ gone=true; f(); } };
-      el.onended=next(()=>step(i+1)); el.onerror=next(wait); };
-    step(0);
-  }
+  /* ----- 타임라인 재생(2027-01-02 사용자 요청, SCRATCH처럼): 아래 재생 줄, 재생하면 위에 큰 화면이 열리고 흰 재생선이 칸을 따라 움직인다 -----
+     영상이 있으면 대표 영상, 없으면 그 칸의 컷 그림을 컷 길이만큼 보여 준다. 칸 이름 줄을 누르거나 끌면 그 자리로 간다.
+     vt = {sid, id(지금 칸), f(칸 안의 자리 0~1), on(재생 중), open(큰 화면)}. 큰 화면(vtV)과 재생 줄(vtB)은 화면을 다시 그려도 그대로 옮겨 단다. */
+  var vt={sid:"",id:"",f:0,on:false,open:false,src:"",raf:0,at:0,len:{}}, vtV=null, vtB=null;
+  function vtList(x){ return vgOrder(x.g,x.arr).map((n,i)=>({n,i})).filter(k=>vgInFin(k.n,x.arr)).map(k=>{ const v=vgCur(k.n), cs=vgCuts(k.n,x.arr), url=v?fpURL(v.mid):""; return {id:k.n.id,i:k.i,v:url?v:null,url,cs,d:url&&vt.len[v.id]||(v?vgResV(x,k.n,v).sec:vgSec(cs))||1}; }); }
+  const vtT=s=>{ s=Math.max(0,Math.floor(s+.05)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }, vtI=d=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">'+d+'</svg>';
+  const VT_PLAY=vtI('<path d="M7 4.5v15l12.5-7.5z"/>'), VT_PAUSE=vtI('<path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>');
+  function vtEls(){ if(vtV)return; vtV=document.createElement("div"); vtV.className="vt-v"; vtV.hidden=true; vtV.innerHTML='<div class="vt-s"></div><span class="vt-n"></span><div class="vt-x"><button data-vt-full aria-label="전체 화면">'+VS_IC('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')+'</button><button data-vt-x aria-label="큰 화면 닫기">✕</button></div>';
+    vtB=document.createElement("div"); vtB.className="vt-b"; vtB.innerHTML='<span class="vt-t"></span><button data-vt-go="-1" aria-label="앞 영상" title="앞 영상">'+vtI('<path d="M5 5h3v14H5zM20 5v14L9 12z"/>')+'</button><button class="vt-p" data-vt-play aria-label="재생" title="재생 (스페이스)"></button><button data-vt-go="1" aria-label="다음 영상" title="다음 영상">'+vtI('<path d="M16 5h3v14h-3zM4 5v14l11-7z"/>')+'</button><span></span>'; }
+  function vtMount(x){ vtEls(); const r=$("#mpage .vs"); if(vt.sid!==x.sc.id){ Object.assign(vt,{sid:x.sc.id,id:"",f:0,on:false,open:false,src:""}); vtV.hidden=true; vtV.firstChild.innerHTML=""; }
+    const l=vtList(x); if(!l.length){ vt.on=false; vt.open=false; } r.prepend(vtV); r.append(vtB); vtB.hidden=!l.length; if(vgOpen||vgCutAt||vgCmp)vt.on=false; vtShow(); }
+  function vtClose(){ vt.on=vt.open=false; vt.src=""; if(vtV){ vtV.hidden=true; vtV.firstChild.innerHTML=""; } vtPaint(); }
+  function vtPaint(l){ const x=vgCtx(); if(!x||!vtB)return; l=l||vtList(x); const k=l.find(q=>q.id===vt.id)||l[0]; if(!k)return; let t=0; for(const q of l){ if(q===k)break; t+=q.d; }
+    vtB.firstChild.textContent=vtT(t+vt.f*k.d)+" / "+vtT(l.reduce((s,q)=>s+q.d,0)); const p=vtB.querySelector(".vt-p"), m=vt.on?"1":"0"; if(p.dataset.m!==m){ p.dataset.m=m; p.innerHTML=vt.on?VT_PAUSE:VT_PLAY; p.setAttribute("aria-label",vt.on?"멈춤":"재생"); p.title=(vt.on?"멈춤":"재생")+" (스페이스)"; }
+    const row=$("#vs-"+k.id), ph=$("#mpage .vt-ph"), c=row&&row.querySelector(".vs-vc"); if(!c||!ph)return; const w=row.parentNode, b=w.getBoundingClientRect(), r=c.getBoundingClientRect(), px=r.left-b.left+w.scrollLeft+vt.f*r.width; ph.style.transform="translateX("+px+"px)";
+    if(vt.on&&vt.seen!==k.id){ vt.seen=k.id; if(r.left<b.left||r.right>b.right)w.scrollTo({left:px-60,behavior:"smooth"}); } }
+  // 지금 자리의 화면을 큰 화면에 맞춘다
+  async function vtShow(){ const x=vgCtx(); if(!x)return; const l=vtList(x), k=l.find(q=>q.id===vt.id)||l[0]; if(!k)return; if(vt.id!==k.id){ vt.id=k.id; vt.f=0; } vtPaint(l); cancelAnimationFrame(vt.raf); if(!vt.open)return;
+    vtV.hidden=false; const s=vtV.firstChild; let c=k.cs[0]; if(!k.url){ let t=vt.f*k.cs.reduce((a,q)=>a+vdDur(q),0); for(c of k.cs){ if(t<vdDur(c))break; t-=vdDur(c); } }
+    vtV.querySelector(".vt-n").textContent=vgNm(k.i)+(k.v?" · "+verLabel(x.g.nodes.find(n=>n.id===k.id).vids.indexOf(k.v)+1):" · 아직 콘티 그림이에요"); const key=k.v?k.v.id:"c"+c.cid;
+    if(vt.src!==key){ vt.src=key; if(k.v){ const u=await Lazy.real(k.url); if(vt.src!==key||!vt.open)return; const v=document.createElement("video"); v.playsInline=true; v.preload="auto"; v.src=u; v.addEventListener("loadedmetadata",()=>{ if(isFinite(v.duration)&&v.duration>0)vt.len[k.v.id]=v.duration; v.currentTime=vt.f*(isFinite(v.duration)?v.duration:k.d); },{once:true}); v.addEventListener("ended",()=>{ if(vt.src===key)vtNext(); }); v.addEventListener("error",()=>{ if(vt.src!==key)return; s.innerHTML='<p>이 영상을 열지 못했어요</p>'; if(vt.on)setTimeout(()=>{ if(vt.src===key&&vt.on)vtNext(); },1200); }); s.replaceChildren(v); } else s.innerHTML=vdPicHTML(c); }
+    const v=s.querySelector("video"); if(v){ if(vt.on)v.play().catch(()=>{ if(vt.src===key&&v.paused&&v.isConnected&&!v.error){ vt.on=false; vtPaint(); } }); else v.pause(); } vt.at=performance.now(); if(vt.on)vt.raf=requestAnimationFrame(vtTick); }
+  function vtTick(now){ if(!vt.on)return; if(mpView!=="video"||!vtV.isConnected||!vtV.offsetParent){ vt.on=false; const v=vtV.querySelector("video"); if(v)v.pause(); return; } const x=vgCtx(), l=x?vtList(x):[], k=l.find(q=>q.id===vt.id); if(!k){ vtShow(); return; } const v=vtV.querySelector("video");
+    if(k.v){ if(v&&v.readyState>1&&!v.seeking)vt.f=Math.min(1,v.currentTime/(isFinite(v.duration)&&v.duration||k.d)); } else { vt.f+=(now-vt.at)/1000/k.d; if(vt.f>=1){ vtNext(); return; } let t=vt.f*k.d, c; for(c of k.cs){ if(t<vdDur(c))break; t-=vdDur(c); } if(vt.src!=="c"+c.cid){ vtShow(); return; } }
+    vt.at=now; vtPaint(l); vt.raf=requestAnimationFrame(vtTick); }
+  function vtNext(){ const x=vgCtx(), l=x?vtList(x):[], i=l.findIndex(q=>q.id===vt.id); if(i<0||i>=l.length-1){ vt.on=false; vt.f=1; vtPaint(l); return; } vt.id=l[i+1].id; vt.f=0; vtShow(); }
+  function vtSeek(id,f){ vt.id=id; vt.f=Math.max(0,Math.min(1,f)); const v=vtV.querySelector("video"), x=vgCtx(), k=vtList(x).find(q=>q.id===id); if(!k)return; if(v&&k.v&&vt.src===k.v.id&&v.readyState)v.currentTime=vt.f*(isFinite(v.duration)?v.duration:k.d); vt.open=true; vt.seen=""; vtShow(); }
+  function vtPlay(){ const x=vgCtx(), l=x?vtList(x):[]; if(!l.length)return; if(vt.on){ vt.on=false; vtShow(); return; } if(vt.id===l[l.length-1].id&&vt.f>=.999){ vt.id=l[0].id; vt.f=0; vt.src=""; } vt.on=vt.open=true; vt.seen=""; document.querySelectorAll("#mpage .vs video").forEach(v=>{ if(!vtV.contains(v))v.pause(); }); vtShow(); }
+  function vtGo(d){ const x=vgCtx(), l=x?vtList(x):[], i=Math.max(0,l.findIndex(q=>q.id===vt.id)), k=l[d<0&&vt.f*l[i].d>1?i:Math.max(0,Math.min(l.length-1,i+d))]; if(k){ vt.open=true; vtSeek(k.id,0); } }
   window.addEventListener("keydown",e=>{ if(mpView!=="video"||!$("#mpage .vs")||e.isComposing||e.defaultPrevented)return;
     const t=e.target, c=$("#confirm"); if(c&&getComputedStyle(c).display!=="none")return;
-    if(e.key==="Escape"){ if(vdPlay)vdStop(); else if(vgCmp){ vgCmp=null; renderVideo(); } else if(vgPickId)vgPickClose(); else if((vgOpen||vgCutAt)&&!(t&&t.closest&&t.closest("textarea")))vgShut(); return; }
-    if(t&&t.closest&&t.closest("input,textarea,select,[contenteditable=true]")||vdPlay)return;
+    if(e.key==="Escape"){ if(vgCmp){ vgCmp=null; renderVideo(); } else if(vgPickId)vgPickClose(); else if((vgOpen||vgCutAt)&&!(t&&t.closest&&t.closest("textarea")))vgShut(); else if(vt.open)vtClose(); return; }
+    if(t&&t.closest&&t.closest("input,textarea,select,[contenteditable=true]"))return;
+    if(e.code==="Space"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!vgOpen&&!vgCutAt&&!vgCmp&&!g3&&!(t&&t.closest&&t.closest("#aipanel,.fwin,[role=menu],video"))&&!(t&&t.tagName==="BUTTON"&&!t.closest("#mpage"))){ e.preventDefault(); if(!e.repeat)vtPlay(); return; }
     if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.code==="KeyZ"){ e.preventDefault(); vgUndo(); return; }
     if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.code==="KeyC"||e.code==="KeyV")&&!vgCmp&&!g3&&!(t&&t.closest&&t.closest("#aipanel,.fwin"))){ const y=vgCtx(), m=y&&y.g.nodes.find(k=>k.id===vgAt); if(!m)return;
       if(e.code==="KeyV"){ if(vgClip){ e.preventDefault(); vgPaste(m.id); } } else if(!String(getSelection())){ e.preventDefault(); vgCopy(m.id,(vgView(m)||{}).id||""); } return; }
@@ -10006,7 +10021,7 @@
     // 화살표: 위아래 = 버전, 좌우 = 옆 영상
     if(!/^Arrow/.test(e.key)||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||vgCmp||vgPickId||g3||t&&t.closest&&t.closest("video,#aipanel,.fwin,.vs-side,[role=menu]"))return; const x=vgCtx(), ord=x?vgOrder(x.g,x.arr):[], i=ord.findIndex(n=>n.id===vgAt), n=ord[i]; if(!n)return; e.preventDefault();
     if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ const m=ord[i+(e.key==="ArrowLeft"?-1:1)]; if(!m)return; if(vgOpen){ vgOpen=m.id; renderVideo(); } else { vgGoto(m.id); const el=$("#vs-"+m.id); if(el)el.scrollIntoView({block:"nearest",inline:"nearest"}); } return; }
-    const ids=(n.vids.length&&(n.dr||vgTask(x.sc,n,x.arr))?[""]:[]).concat(n.vids.filter(v=>!v.off).map(v=>v.id).reverse()), v=vgView(n), k=ids[ids.indexOf(v?v.id:"")+(e.key==="ArrowDown"?1:-1)]; if(k!==undefined){ if(k===""&&!n.dr)return; vgLook(n.id,k); } });
+    const ids=vgRows(x,n,vgTask(x.sc,n,x.arr)).map(v=>v?v.id:""), v=vgView(n), k=ids[ids.indexOf(v?v.id:"")+(e.key==="ArrowDown"?1:-1)]; if(k!==undefined){ if(k===""&&!n.dr)return; vgLook(n.id,k); } });
 
   (function(){
     const mp=$("#mpage");
@@ -10025,7 +10040,11 @@
       else if(q("[data-g3save]"))g3Save();
       else if(b=q("[data-vt]"))navGo("story");
       else if(b=q("[data-tboard]"))openSceneWorkspace(b.dataset.tboard);
-      else if(q("[data-vplay]")){ if(vdPlay)vdStop(); else vdStart(); }
+      else if(q("[data-vt-play]"))vtPlay();
+      else if(b=q("[data-vt-go]"))vtGo(+b.dataset.vtGo);
+      else if(q("[data-vt-x]"))vtClose();
+      else if(q("[data-vt-full]")){ if(document.fullscreenElement)document.exitFullscreen(); else if(vtV.requestFullscreen)vtV.requestFullscreen().catch(()=>{}); }
+      else if(q(".vt-s"))vtPlay();
       else if(q("[data-veadd]")){ const id=nodeAt(e.target); vgEdit(g=>{ const n=g.nodes.find(k=>k.id===id); if(n&&!n.end)n.end={text:""}; }); const t=mp.querySelector('[data-vn="'+id+'"] [data-vet]'); if(t)t.focus({preventScroll:true}); }
       else if(q("[data-verm]"))veRemove(nodeAt(e.target));
       else if(q("[data-veup]")){ veFor=nodeAt(e.target); if(veFor)pickFiles(fe); }
@@ -10071,9 +10090,13 @@
     mp.addEventListener("wheel",e=>{ const vl=e.target.closest(".vs-vl"); if(vl&&vl.scrollHeight>vl.clientHeight+1)return;   // 버전이 많으면 그 안에서 위아래로
       const l=mpView==="video"&&!e.ctrlKey&&!e.shiftKey&&!e.deltaX&&!e.target.closest(".vs-side,.vs-dim,.vs-cmp")&&mp.querySelector(".vs-list"); if(!l||l.scrollWidth<=l.clientWidth+1)return;
       if(e.deltaY>0?l.scrollTop+l.clientHeight<l.scrollHeight-1:l.scrollTop>0)return; glideX(l,e); e.preventDefault(); },{passive:false});
+    // 칸 이름 줄 = 시간 줄: 누르거나 끌면 그 자리로
+    { let drag=false; const seek=e=>{ const rows=[...mp.querySelectorAll(".vs-row:not(.out)")], R=rows.map(w=>[w,w.getBoundingClientRect()]), k=R.find(q=>e.clientX<q[1].right)||R[R.length-1]; if(!k||!k[0].querySelector(".vs-vc"))return; const c=k[0].querySelector(".vs-vc").getBoundingClientRect(); vtSeek(k[0].dataset.vn,(e.clientX-c.left)/c.width); };
+      mp.addEventListener("pointerdown",e=>{ if(mpView!=="video"||e.button||!e.target.closest(".vs-h")||e.target.closest("button"))return; drag=true; e.preventDefault(); vt.on=false; seek(e); });
+      window.addEventListener("pointermove",e=>{ if(drag)seek(e); }); window.addEventListener("pointerup",()=>{ drag=false; }); window.addEventListener("pointercancel",()=>{ drag=false; }); }
     let hov=null, hovT=0; const hovEnd=()=>{ clearTimeout(hovT); const v=hov&&hov.querySelector("video.vs-hv"); if(v){ v.pause(); v.remove(); } hov=null; };
     mp.addEventListener("pointerover",e=>{ if(mpView!=="video"||e.pointerType!=="mouse")return; const c=e.target.closest(".vs-vc"); if(c===hov)return; hovEnd(); hov=c; const s=c&&c.querySelector("[data-th]"); if(!s)return;
-      hovT=setTimeout(async()=>{ const x=vgCtx(), w=x&&[].concat(...x.g.nodes.map(n=>n.vids)).find(k=>k.id===s.dataset.th), u=w&&await Lazy.real(fpURL(w.mid)); if(!u||hov!==c||!c.isConnected||vgOpen||vgCutAt||vgCmp||vdPlay)return; const v=document.createElement("video"); v.className="vs-hv"; v.muted=v.loop=v.playsInline=true; v.src=u; v.onerror=()=>v.remove(); s.appendChild(v); v.play().catch(()=>{}); },250); });
+      hovT=setTimeout(async()=>{ const x=vgCtx(), w=x&&[].concat(...x.g.nodes.map(n=>n.vids)).find(k=>k.id===s.dataset.th), u=w&&await Lazy.real(fpURL(w.mid)); if(!u||hov!==c||!c.isConnected||vgOpen||vgCutAt||vgCmp)return; const v=document.createElement("video"); v.className="vs-hv"; v.muted=v.loop=v.playsInline=true; v.src=u; v.onerror=()=>v.remove(); s.appendChild(v); v.play().catch(()=>{}); },250); });
     mp.addEventListener("pointerleave",hovEnd);
     mp.addEventListener("dragover",e=>{ if(mpView!=="video"||![...(e.dataTransfer.types||[])].includes("Files"))return; e.preventDefault(); const c=e.target.closest("[data-vn]"); undrop(c); if(c)c.classList.add("drop"); });
     mp.addEventListener("dragleave",e=>{ const c=e.target.closest("[data-vn]"); if(c&&!c.contains(e.relatedTarget))c.classList.remove("drop"); });
